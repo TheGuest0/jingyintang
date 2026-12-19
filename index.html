@@ -665,6 +665,13 @@ function loadGLBAbsolute(path,useMeshopt,onLoad,onProgress,onError){
   var b64c=assetURLCandidates(path+'.b64');
   if(b64c.length&&typeof fetch==='function'){
     fetch(b64c[0]).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
+    .catch(function(){
+      var p1=assetURLCandidates(path+'.b64.1')[0],p2=assetURLCandidates(path+'.b64.2')[0];
+      return Promise.all([fetch(p1),fetch(p2)]).then(function(rs){
+        if(!rs[0].ok||!rs[1].ok)throw new Error('parts HTTP');
+        return Promise.all([rs[0].text(),rs[1].text()]).then(function(ts){return ts[0]+ts[1];});
+      });
+    })
     .then(function(t){
       var bin=atob(t.replace(/\s+/g,'')),bytes=new Uint8Array(bin.length);
       for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
