@@ -52,7 +52,7 @@
 </head>
 <body>
 <div id="app"></div>
-<div id="loading"><div>靜音堂 一號店　載入中…</div><div id="loadBarWrap"><div id="loadBar"></div></div><div id="loadMsg">建立場景中，馬上進場（人物與 miamia 會在進場後陸續載入）</div></div>
+<div id="loading"><div>靜音堂 一號店　載入中…</div><div id="loadBarWrap"><div id="loadBar"></div></div><div id="loadMsg">建立場景中，馬上進場（人物與全部機台、招牌、櫃檯會在進場後陸續載入）</div></div>
 <div id="loadStatus"></div>
 <script>
 /* 進場保險絲：主程式若卡住/出錯，載入畫面最晚 15 秒自動放行，不無限等待 */
@@ -73,63 +73,69 @@ window.__bootTimer=setTimeout(function(){
 },15000);
 </script>
 <div class="hud" id="minimapWrap" title="全圖"><canvas id="minimap" width="296" height="296"></canvas></div>
-<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v5 Blender 人物版</div></div>
+<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v10 手臂穿模修正版</div></div>
 <button type="button" class="hud" id="prompt" aria-label="互動"></button>
 <div class="hud" id="dialog"><button id="dialogClose" aria-label="關閉">✕</button><h2 id="dialogTitle"></h2><p id="dialogBody"></p><div class="closeHint">點一下關閉</div></div>
 <div class="touchUI" id="joyBase"><div id="joyKnob"></div></div>
 <div class="touchUI roundBtn" id="runBtn">跑</div>
 <div class="touchUI roundBtn" id="jumpBtn">跳</div>
-<div id="fullMap"><canvas id="fullMapCanvas" width="900" height="900"></canvas><div class="cap">靜音堂 一號店 平面圖（1 方格 = 1 塊地磚 ≈ 0.6 公尺，店面約 32×32 格）<br>紅＝實心牆／實心區　黃＝透明隔音板　灰＝玻璃牆　綠＝出入口　藍＝廁所門<br>點一下關閉</div></div>
+<div id="fullMap"><canvas id="fullMapCanvas" width="900" height="900"></canvas><div class="cap">靜音堂 一號店 平面圖（1 方格 = 1 塊地磚 ≈ 0.6 公尺，店面約 32×36 格（南北32×東西36，往東延伸）；廁所走道寬 2.5 格；舞蹈區入口＝南牆西段缺口）<br>紅＝實心牆／實心區　黃＝透明隔音板　灰＝玻璃牆　綠＝出入口　藍＝廁所門<br>點一下關閉</div></div>
 <script src="assets/three.min.js"></script>
 <script src="assets/gltf-loader.js"></script>
 <script>
 "use strict";
-/* ===== 格線座標：1 方格 = 1 塊地磚 = 0.6m；店面 32x32 格 = 19.2x19.2m =====
-   gx: 0 西 -> 32 東；gz: 0 北 -> 32 南（出入口在南側）。場景/碰撞/小地圖/全圖共用此資料。 */
-var TILE=0.6, GW=32, GD=32;
+/* ===== 格線座標：1 方格 = 1 塊地磚 = 0.6m；店面 32x36 格（南北32 x 東西36，往東延伸4格）
+   = 19.2 x 21.6m。gx: 0 西 -> 36 東；gz: 0 北 -> 32 南（出入口在南側）。
+   v9 廁所走道重分配：不再把東延全塞進 WC 深度；WC 西牆由 gx28.5 東移至 gx29.5，
+   WC 深度 7.5->6.5 格（仍 3.9m），中央實心區東緣 gx27 與 WC 西牆之間走道
+   1.5->2.5 格（1.5m），不需再延伸坪數。機台/櫃檯位置照平面圖不移。
+   場景/碰撞/小地圖/全圖共用此資料。 */
+var TILE=0.6, GW=36, GD=32;
 function X(gx){return (gx-GW/2)*TILE;}
 function Z(gz){return (gz-GD/2)*TILE;}
 var PLAN={
   /* 牆段 [gx1,gz1,gx2,gz2,型別] solid=紅實牆 glass=灰玻璃 yellow=黃隔音板 */
   walls:[
-    [0,0,10,0,'solid'],[17,0,32,0,'solid'],            /* 北牆（中段為實心區） */
+    [0,0,10,0,'solid'],[17,0,36,0,'solid'],            /* 北牆（中段為實心區，東段隨東延至 gx36） */
     [0,0,0,32,'solid'],                                 /* 西牆 */
-    [32,0,32,25,'solid'],                               /* 東牆（WC 東側） */
+    [36,0,36,25,'solid'],                               /* 東牆（新東界 gx36，WC 東側） */
     [0,32,11,32,'glass'],                               /* 南側西段玻璃牆 */
     [15.6,32,18,32,'solid'],                            /* 入口東側紅牆段 */
+    [13.67,20.5,18,20.5,'solid'],                      /* Yu 右手邊（北側）實牆貼齊櫃檯：牆南面 gz20.62 = 櫃檯檯面北端面（GLB local x-2.15），西起櫃檯西面 gx13.67、東接實心區 gx18，無縫隙（使用者更正：牆在右手邊，左邊是 L 型橫邊） */
     [0,16.5,11,16.5,'solid'],                           /* 中央島南邊紅橫牆 */
     [21.5,0,21.5,12.5,'solid'],                         /* 太鼓與舞蹈區之間的紅牆 */
     [17,12.5,21.5,12.5,'solid'],                        /* 太鼓區南牆 */
     [17,0,17,4,'solid'],                                /* 太鼓區西北轉折 */
-    [21.5,12.5,26,12.5,'solid'],                        /* 舞蹈區南牆（東段留缺口通走道） */
+    [25,12.5,28.5,12.5,'solid'],                        /* 舞蹈區南牆東段（照圖：長椅/櫃子南側實牆，接東牆封住走道北端；西段 gx21.5..25 為舞蹈區入口缺口，東接太鼓區東南轉折） */
     [28.5,0,28.5,12.5,'solid'],                         /* 舞蹈區東牆（外側紅斜線實心區，封閉無窗無開口） */
-    [28.5,12.5,28.5,16.8,'solid'],                      /* WC2 西牆 */
-    [28.5,20.2,28.5,25,'solid'],                        /* WC1 西牆（中段留門廳缺口） */
-    [28.5,16.8,29.9,16.8,'solid'],[31.3,16.8,32,16.8,'solid'], /* WC2 南牆（藍門開口） */
-    [30.0,20.2,32,20.2,'solid'],                        /* WC1 北牆（西段藍門開口） */
+    [29.5,12.5,29.5,16.8,'solid'],                      /* WC2 西牆（東移1格讓出走道） */
+    [29.5,20.2,29.5,25,'solid'],                        /* WC1 西牆（中段留門廳缺口 gz16.8..20.2） */
+    [29.5,16.8,30.9,16.8,'solid'],[32.3,16.8,36,16.8,'solid'], /* WC2 南牆（藍門開口 gx30.9..32.3） */
+    [31.0,20.2,36,20.2,'solid'],                        /* WC1 北牆（藍門開口 gx29.6..31.0） */
     /* 黃色透明隔音板 */
     [3.6,0.4,3.6,4.6,'yellow'],[0.6,4.6,3.6,4.6,'yellow'],
     [3.4,7.6,7,7.6,'yellow'],[3.4,12.4,7,12.4,'yellow'],
     [7.2,7.4,10.4,7.4,'yellow'],
     [17.4,9.6,21.2,9.6,'yellow'],
-    [21.8,5.6,28.4,5.6,'yellow'],[21.8,10.4,28.4,10.4,'yellow'],
+    [23.2,5.6,28.4,5.6,'yellow'],[23.2,10.4,28.4,10.4,'yellow'], /* 舞蹈區黃隔音板照圖：西端退至 gx23.2，留 gx21.5..23.2（1.7格）西側通道連入口 */
     [0,24.6,7.6,24.6,'yellow'],
     [7.3,28.4,7.3,31.2,'yellow']
   ],
   /* 紅斜線實心非店面區 [gx,gz,寬,深] 不可進入 */
   solids:[
     [10,0,7,4],          /* 北側實心區 */
-    [28.5,0,3.5,12.5],   /* 舞蹈區東側實心區（最新標註圖紅斜線） */
+    [28.5,0,7.5,12.5],   /* 舞蹈區東側實心區（紅斜線，隨東延加厚至 gx36；舞蹈區東牆 gx28.5 不移） */
     [18,16,9,9],         /* 中央東實心區（櫃檯東牆、走道左牆） */
-    [18,25,14,7]         /* 東南實心區 */
+    [18,25,18,7]         /* 東南實心區（東延至 gx36） */
   ],
-  doors:[ /* 藍色廁所門 [gx,gz,名稱] 位於 WC 西牆 */
-    [30.6,16.8,'WC 2'],[29.3,20.2,'WC 1']
+  doors:[ /* 藍色廁所門 [gx,gz,名稱,開啟方向]：WC2 向北開進 WC2、WC1 向南開進 WC1，皆不擋走道/門廳 */
+    [31.6,16.8,'WC 2',1],[30.3,20.2,'WC 1',-1]
   ],
-  entrance:[11,15.6] /* 綠色出入口 gx 範圍，南牆 */
+  entrance:[11,15.6], /* 綠色出入口 gx 範圍，南牆 */
+  danceEntrance:[21.5,25,12.5] /* 舞蹈區入口：南牆西段缺口 gx21.5..25 @ gz12.5（太鼓轉折東側、長椅西側） */
 };
 var colliders=[]; /* {x1,z1,x2,z2} 世界座標 AABB */
-function addCollider(gx,gz,w,d){colliders.push({x1:X(gx-w/2),z1:Z(gz-d/2),x2:X(gx+w/2),z2:Z(gz+d/2)});}
+function addCollider(gx,gz,w,d){var c={x1:X(gx-w/2),z1:Z(gz-d/2),x2:X(gx+w/2),z2:Z(gz+d/2)};colliders.push(c);return c;}
 function addColliderWorld(cx,cz,w,d){colliders.push({x1:cx-w/2,z1:cz-d/2,x2:cx+w/2,z2:cz+d/2});}
 /* 非阻擋式載入狀態（進場後 NPC / miamia GLB 進度與 fallback 提示） */
 var loadStatusEl=document.getElementById('loadStatus'),loadStatusTimer=0;
@@ -144,6 +150,17 @@ function setLoadBar(pct,msg){
   var b=document.getElementById('loadBar');if(b)b.style.width=pct+'%';
   var m=document.getElementById('loadMsg');if(m&&msg)m.textContent=msg;
 }
+/* 載入狀態合成：錯誤（sticky）> 機台模型進度 > miamia > 人物，避免互相覆蓋 */
+var statusParts={error:'',model:'',miamia:'',npc:''};
+function refreshLoadStatus(){
+  var txt=statusParts.error||statusParts.model||statusParts.miamia||statusParts.npc;
+  setLoadStatus(txt,!!(statusParts.error||statusParts.model));
+}
+function miamiaStatus(text,isError){
+  if(isError)statusParts.error=text;else statusParts.miamia=text;
+  refreshLoadStatus();
+}
+function npcStatus(text){statusParts.npc=text;refreshLoadStatus();}
 
 /* ===== renderer / scene ===== */
 var SOFT_GL=false;
@@ -185,6 +202,7 @@ pLight(0x8a5cff,14,9,9.5,2.3,12.5);    /* CHUNISUM 紫光 */
 pLight(0x3fd2ff,11,9,23,2.3,7);        /* 舞蹈區青光 */
 pLight(0x2e7bff,34,20,8,4.4,36.5);     /* 招牌藍光灑街道 */
 pLight(0xffc98a,16,12,13.3,2.8,34.2);  /* 入口暖光 */
+pLight(0xffe6c4,9,8,28.25,2.8,18.5);   /* 廁所走道/門廳暖光，走道不黑 */
 
 
 /* ===== 材質 / 幾何 helpers ===== */
@@ -290,10 +308,10 @@ function floorSlab(gx,gz,w,d,tex,rough){
 floorSlab(9,16,18,32,woodTex);                 /* 西半部木地板 */
 floorSlab(24.5,8.25,7,16.5,carpetTex,0.8);     /* 太鼓+舞蹈灰地毯 */
 floorSlab(22.5,14.25,9,4.5,woodTex);           /* 舞蹈南休息 */
-floorSlab(27.75,20.75,1.5,8.5,carpetTex,0.8);  /* WC 走道 */
-floorSlab(30.25,14.6,3.5,4.4,carpetTex,0.8);   /* WC2 */
-floorSlab(30.25,22.4,3.5,4.4,carpetTex,0.8);   /* WC1 */
-floorSlab(30.25,18.5,3.5,3.4,carpetTex,0.8);   /* WC 門廳 */
+floorSlab(28.25,18.75,2.5,12.5,carpetTex,0.8); /* WC 走道 gx27..29.5（2.5格）、gz12.5..25 */
+floorSlab(32.75,14.6,6.5,4.4,carpetTex,0.8);   /* WC2 gx29.5..36 */
+floorSlab(32.75,22.4,6.5,4.4,carpetTex,0.8);   /* WC1 gx29.5..36 */
+floorSlab(32.75,18.5,6.5,3.4,carpetTex,0.8);   /* WC 門廳 gx29.5..36 */
 var ceilTex=canvasTex(256,256,function(g,w,h){
   var cols=['#cfd2d6','#8f939a','#e3e5e8','#7c8087'];
   for(var i=0;i<2;i++)for(var j=0;j<2;j++){g.fillStyle=cols[(i+j)%2?1:0];g.fillRect(i*128,j*128,128,128);
@@ -315,8 +333,8 @@ function ceilSlab(gx,gz,w,d){
     box(ceilings,1.15,0.05,0.55,0xfff2dc,X(lx),3.17,Z(lz),0,{emissive:0xffe9c4,ei:1.6,shadow:false});
   }
 }
-ceilSlab(9,16,18,32);ceilSlab(24,8.25,14,16.5);ceilSlab(27.75,20.75,1.5,8.5);
-ceilSlab(30.25,18.5,3.5,13);
+ceilSlab(9,16,18,32);ceilSlab(24,8.25,14,16.5);ceilSlab(28.25,18.75,2.5,12.5);
+ceilSlab(32.75,18.5,6.5,13); /* WC 區天花 gx29.5..36 */
 
 /* ===== 牆 / 實心區 / 隔音板 / 玻璃（由 PLAN 生成） ===== */
 var WALL_H=3.2;
@@ -382,30 +400,286 @@ PLAN.doors.forEach(function(dr){
   var sign=plane(pivot,0.52,0.3,texMat(textTex([dr[2]],'#eaf2ff','#1c4d9e')),0.7*TILE,1.86,-0.045,{ry:Math.PI});
   sign.castShadow=false;
   box(scene,1.4*TILE,1.1,0.14,0xe8e4dc,X(dr[0]),2.65,Z(dr[1]),0,{rough:0.92});
-  wcDoors.push({pivot:pivot,open:0,target:0,name:dr[2],gx:dr[0],gz:dr[1]});
-  addCollider(dr[0],dr[1],1.4,0.35);
+  var door={pivot:pivot,open:0,target:0,name:dr[2],gx:dr[0],gz:dr[1],swing:dr[3]||-1};
+  door.collider=addCollider(dr[0],dr[1],1.4,0.35);
+  door.collider.door=door; /* 開門後碰撞停用，玩家可進 WC；關門才恢復 */
+  wcDoors.push(door);
 });
 /* WC 內部：馬桶 + 洗手台 */
 function wcInterior(gz){
   var g=new THREE.Group();scene.add(g);
-  cyl(g,0.21,0.16,0.42,0xf2f4f6,X(31.3),0.21,Z(gz-1.1),{rough:0.25});
-  cyl(g,0.24,0.24,0.07,0xffffff,X(31.3),0.45,Z(gz-1.1),{rough:0.2});
-  box(g,0.42,0.55,0.16,0xeef1f4,X(31.55),0.72,Z(gz-1.1),0,{rough:0.25});
-  box(g,0.7,0.1,0.5,0xf6f8fa,X(31.2),0.82,Z(gz+1.2),0,{rough:0.2});
-  cyl(g,0.16,0.1,0.14,0xdfe6ec,X(31.2),0.9,Z(gz+1.2),{rough:0.2});
-  plane(g,0.55,0.8,mat(0xcfe4f2,0.05,0.9),X(31.78),1.6,Z(gz+1.2),{ry:-Math.PI/2});
+  /* 設備貼東牆 gx36（馬桶水箱/洗手台/鏡面靠東牆；WC 深度 6.5 格仍寬敞） */
+  cyl(g,0.21,0.16,0.42,0xf2f4f6,X(35.0),0.21,Z(gz-1.1),{rough:0.25});
+  cyl(g,0.24,0.24,0.07,0xffffff,X(35.0),0.45,Z(gz-1.1),{rough:0.2});
+  box(g,0.42,0.55,0.16,0xeef1f4,X(35.25),0.72,Z(gz-1.1),0,{rough:0.25});
+  box(g,0.7,0.1,0.5,0xf6f8fa,X(34.9),0.82,Z(gz+1.2),0,{rough:0.2});
+  cyl(g,0.16,0.1,0.14,0xdfe6ec,X(34.9),0.9,Z(gz+1.2),{rough:0.2});
+  plane(g,0.55,0.8,mat(0xcfe4f2,0.05,0.9),X(35.7),1.6,Z(gz+1.2),{ry:-Math.PI/2});
 }
 wcInterior(14.6);wcInterior(22.4);
-/* 走道盡頭洗手台 + 鏡子（南端實心牆前） */
+/* 走道盡頭洗手台 + 鏡子（南端實心牆前，置中於 2.5 格走道 gx28.25） */
 (function(){
-  box(scene,1.15,0.09,0.5,0xf6f8fa,X(27.75),0.84,Z(24.55),0,{rough:0.2});
-  box(scene,1.05,0.78,0.42,0xd8d2c6,X(27.75),0.4,Z(24.6),0,{rough:0.7});
-  cyl(scene,0.2,0.13,0.15,0xe6edf2,X(27.75),0.93,Z(24.55),{rough:0.18});
-  cyl(scene,0.025,0.025,0.24,0xc9d2dc,X(27.75),1.05,Z(24.78),{metal:0.9,rough:0.2});
-  plane(scene,1.05,1.05,mat(0xd6ecf8,0.04,0.95),X(27.75),1.85,Z(24.93),{ry:Math.PI});
-  box(scene,1.13,1.13,0.04,0x3a3e46,X(27.75),1.85,Z(24.97),0,{rough:0.4});
-  addCollider(27.75,24.6,2,0.9);
+  box(scene,1.15,0.09,0.5,0xf6f8fa,X(28.25),0.84,Z(24.55),0,{rough:0.2});
+  box(scene,1.05,0.78,0.42,0xd8d2c6,X(28.25),0.4,Z(24.6),0,{rough:0.7});
+  cyl(scene,0.2,0.13,0.15,0xe6edf2,X(28.25),0.93,Z(24.55),{rough:0.18});
+  cyl(scene,0.025,0.025,0.24,0xc9d2dc,X(28.25),1.05,Z(24.78),{metal:0.9,rough:0.2});
+  plane(scene,1.05,1.05,mat(0xd6ecf8,0.04,0.95),X(28.25),1.85,Z(24.93),{ry:Math.PI});
+  box(scene,1.13,1.13,0.04,0x3a3e46,X(28.25),1.85,Z(24.97),0,{rough:0.4});
+  addCollider(28.25,24.6,2,0.9);
 })();
+
+
+/* ===== Blender GLB 機台 / 招牌 / 櫃檯（v6 全機台換裝） =====
+   12 項模型（10 種機台 + 招牌 + 櫃檯）各 hi/lod 兩版，依材質合併 + meshopt 壓縮，
+   原點地面中心、正面朝 +Z。全部走同一絕對 URL 載入器，進場後背景順序載入
+   （LOD 先行讓場景先有機台，再補高面數），附進度；失敗顯示錯誤並計數，
+   雙版皆失敗才用簡易代替。距離 LOD：近處 hi（全場最多 4 台、每種最多 2 台），
+   遠處 lod；共用 geometry/material（clone 只複製節點）。 */
+var MODEL_TYPES={
+  'chunisum':      {label:'CHUNISUM',    w:1.12, d:1.01,  off:0.025, hiTris:279312, loTris:56559},
+  'sond-volteks':  {label:'SOND VOLTEKS',w:1.149,d:1.045, off:0.043, hiTris:48076,  loTris:19671},
+  'beatmenia-iidy':{label:'beatmenia IIDY',w:1.556,d:1.054,off:0.047, hiTris:55712,  loTris:25929},
+  'jubeet':        {label:'jubeet',      w:0.899,d:0.949, off:-0.05, hiTris:26044,  loTris:13226},
+  'popm':          {label:"pop'm",       w:1.08, d:1.034, off:0.057, hiTris:71912,  loTris:24036},
+  'nostalgea':     {label:'Nostalgea',   w:1.14, d:1.084, off:0.062, hiTris:48572,  loTris:23589},
+  'gitadota':      {label:'GITADOTA',    w:2.372,d:1.41,  off:0.165, hiTris:43708,  loTris:25377},
+  'taiko':         {label:'太鼓之達仁',  w:1.602,d:1.276, off:0.158, xoff:0.081, hiTris:118920, loTris:31200},
+  'ddp':           {label:'DDP',         w:1.72, d:1.975, off:0.018, hiTris:44188,  loTris:24675},
+  'danserush':     {label:'Danserush Stardam',w:1.88,d:2.035,off:0.088,hiTris:63900, loTris:26596},
+  'sign':          {label:'招牌',        w:5.0,  d:0.948, off:0.134, hiTris:31852,  loTris:11976, alwaysHi:true},
+  'counter':       {label:'櫃檯',        w:5.961,d:1.27,  off:0.175, hiTris:135024, loTris:52185}
+};
+var modelSlots=[];
+var modelState={total:24,settled:0,loaded:0,failed:[],byType:{},done:false};
+Object.keys(MODEL_TYPES).forEach(function(t){
+  modelState.byType[t]={hi:'pending',lo:'pending',error:null};
+});
+function addModelSlot(type,name,gx,gz,ry,y){
+  var g=new THREE.Group();
+  g.position.set(X(gx),y||0,Z(gz));g.rotation.y=ry||0;scene.add(g);
+  var slot={type:type,name:name,group:g,hi:null,lo:null,fallback:null,mode:'none',dist:999};
+  modelSlots.push(slot);return slot;
+}
+function modelFallback(slot){
+  var mt=MODEL_TYPES[slot.type],g=new THREE.Group();
+  var h=slot.type==='sign'?1.3:(slot.type==='counter'?1.05:2.05);
+  var d=slot.type==='counter'?0.7:Math.max(0.35,mt.d*0.85);
+  box(g,mt.w,h,d,0x2a2c34,0,h/2,0,0,{rough:0.6});
+  plane(g,Math.min(mt.w*0.92,2.2),0.55,
+    texMat(textTex([mt.label,'模型載入失敗'],'#3a1420','#ffd7ec'),0.9),0,h*0.62,d/2+0.012,{});
+  slot.group.add(g);slot.fallback=g;
+}
+function tuneModelMaterials(root){
+  root.traverse(function(o){
+    if(!o.isMesh)return;
+    o.castShadow=false; /* 高面數機台不進 shadow map，省手機效能 */
+    o.receiveShadow=true;
+    var mats=Array.isArray(o.material)?o.material:[o.material];
+    mats.forEach(function(m){
+      if(!m||m._tuned)return;m._tuned=true;
+      /* 玻璃 transmission 在 three 會觸發額外 transmission render pass，改一般透明 */
+      if(m.transmission>0){m.transmission=0;m.transparent=true;m.depthWrite=false;}
+      var e=m.emissive;
+      if(m.name==='sign_faceglow'||m.name==='sign_blue')m.emissiveIntensity*=0.36;
+      else if(m.name==='sign_wallglow')m.emissiveIntensity*=0.32;
+      else if(e&&(e.r+e.g+e.b)>0.02&&m.emissiveIntensity>0&&
+         /ui|lane|note|hdr|jdg|text|marq|glow|led|slider|btn|pad|tile|disp|title/i.test(m.name||''))
+        m.emissiveIntensity*=1.3; /* 夜景下螢幕/燈條補強，不過曝；招牌面光反而調降避免泛白 */
+    });
+  });
+}
+function updateModelLOD(){
+  if(!modelSlots.length)return;
+  modelSlots.forEach(function(s){
+    s.dist=Math.hypot(s.group.position.x-camera.position.x,s.group.position.z-camera.position.z);
+  });
+  var sorted=modelSlots.slice().sort(function(a,b){return a.dist-b.dist;});
+  var hiCount=0,typeHi={};
+  sorted.forEach(function(s){
+    var mt=MODEL_TYPES[s.type];
+    var range=s.type==='counter'?11:(s.mode==='hi'?10:8.5);
+    var wantHi=!!s.hi&&(mt.alwaysHi||
+      (s.dist<range&&hiCount<4&&(typeHi[s.type]||0)<2));
+    if(wantHi&&!mt.alwaysHi){hiCount++;typeHi[s.type]=(typeHi[s.type]||0)+1;}
+    var mode=wantHi?'hi':(s.lo?'lo':(s.hi?'hi':(s.fallback?'fallback':'none')));
+    if(s.hi)s.hi.visible=(mode==='hi');
+    if(s.lo)s.lo.visible=(mode==='lo');
+    if(s.fallback)s.fallback.visible=(mode==='fallback');
+    s.mode=mode;
+  });
+}
+function installModel(type,kind,root){
+  var st=modelState.byType[type];
+  if(st[kind]==='ready')return;
+  if(st[kind]==='failed'){ /* 逾時後遲到成功：從失敗清單移除 */
+    modelState.failed=modelState.failed.filter(function(f){return !(f.type===type&&f.kind===kind);});
+    modelState.loaded++;
+  }
+  st[kind]='ready';
+  tuneModelMaterials(root);
+  modelSlots.forEach(function(s){
+    if(s.type!==type)return;
+    var clone=root.clone(true); /* 共用 geometry / material */
+    clone.visible=false;s.group.add(clone);s[kind]=clone;
+    if(s.fallback){s.group.remove(s.fallback);s.fallback=null;}
+  });
+  updateModelLOD();
+  if(window.console)console.info('模型載入成功',MODEL_TYPES[type].label,kind);
+}
+function modelLoadFailed(type,kind,err){
+  var st=modelState.byType[type];
+  if(st[kind]==='ready'||st[kind]==='failed')return;
+  st[kind]='failed';
+  st.error=String((err&&err.message)||err||'load error');
+  modelState.failed.push({type:type,kind:kind,error:st.error});
+  if(window.console)console.warn('模型載入失敗',MODEL_TYPES[type].label,kind,st.error);
+  if(st.hi==='failed'&&st.lo==='failed'){
+    modelSlots.forEach(function(s){
+      if(s.type===type&&!s.fallback)modelFallback(s);
+    });
+    updateModelLOD();
+  }
+}
+function modelProgressText(){
+  if(modelState.failed.length){
+    var names=modelState.failed.map(function(f){
+      return MODEL_TYPES[f.type].label+(f.kind==='hi'?'(高面數)':'(LOD)');}).join('、');
+    statusParts.error='模型載入失敗 '+modelState.failed.length+'/24：'+names+
+      '（已用另一版本或簡易機台代替）';
+  }else statusParts.error='';
+  refreshLoadStatus();
+}
+function loadModelGLBs(){
+  if(!THREE.GLTFLoader){
+    Object.keys(MODEL_TYPES).forEach(function(t){
+      modelLoadFailed(t,'lo',new Error('GLTFLoader 未載入'));
+      modelLoadFailed(t,'hi',new Error('GLTFLoader 未載入'));
+    });
+    modelState.settled=24;modelState.done=true;modelProgressText();return;
+  }
+  var order=['sign','counter','chunisum','sond-volteks','taiko','ddp','danserush',
+             'gitadota','beatmenia-iidy','popm','nostalgea','jubeet'];
+  /* 招牌在出生視角內，LOD 後立刻補高面數；其餘先全部 LOD 再補高面數 */
+  var jobs=[['sign','lo'],['sign','hi']];
+  order.slice(1).forEach(function(t){jobs.push([t,'lo']);});
+  order.slice(1).forEach(function(t){jobs.push([t,'hi']);});
+  var hasDecoder=typeof MeshoptDecoder!=='undefined';
+  (function next(i){
+    if(i>=jobs.length){
+      modelState.done=true;statusParts.model='';
+      if(!modelState.failed.length){
+        statusParts.model='全部機台、招牌、櫃檯已換裝（24/24）';
+        setTimeout(function(){
+          if(statusParts.model.indexOf('24/24')>=0){statusParts.model='';refreshLoadStatus();}
+        },6000);
+      }
+      modelProgressText();return;
+    }
+    var type=jobs[i][0],kind=jobs[i][1],mt=MODEL_TYPES[type];
+    var url='assets/'+type+(kind==='lo'?'-lod':'')+'.glb';
+    statusParts.model='機台模型載入中 '+modelState.settled+'/24（'+mt.label+
+      (kind==='hi'?' 高面數':' LOD')+'）';
+    refreshLoadStatus();
+    var settled=false;
+    var timer=setTimeout(function(){
+      if(settled)return;settled=true;modelState.settled++;
+      modelLoadFailed(type,kind,new Error(url+' 載入逾時 25 秒'));
+      modelProgressText();next(i+1);
+    },25000);
+    loadGLBAbsolute(url,hasDecoder,
+      function(gltf){
+        installModel(type,kind,gltf.scene);
+        if(settled){modelProgressText();return;} /* 遲到成功已安裝，佇列已前進 */
+        settled=true;clearTimeout(timer);
+        modelState.settled++;modelState.loaded++;
+        modelProgressText();next(i+1);
+      },
+      function(ev){
+        if(ev&&ev.total&&!settled){
+          statusParts.model='機台模型載入中 '+modelState.settled+'/24（'+mt.label+
+            (kind==='hi'?' 高面數':' LOD')+' '+Math.round(ev.loaded/ev.total*100)+'%）';
+          refreshLoadStatus();
+        }
+      },
+      function(err){
+        if(settled)return;settled=true;clearTimeout(timer);
+        modelState.settled++;
+        modelLoadFailed(type,kind,err);
+        modelProgressText();next(i+1);
+      });
+  })(0);
+}
+/* ===== 資產 URL 解析 =====
+   宿主 iframe/webview 環境下 document.baseURI 可能不是可解析的階層 URL，
+   three FileLoader 的 fetch(new Request('assets/xxx.glb')) 會直接拋
+   "Failed to parse URL"。改為先轉絕對 URL 再載入，錨點優先序：
+   1) 已成功載入的 assets/ script 標籤絕對位址（宿主若改寫過路徑也跟著對）
+   2) document.baseURI  3) location.href
+   每個候選依序嘗試，全部失敗才回報錯誤。全部 GLB（機台/招牌/櫃檯/miamia/人物）
+   共用此載入器。 */
+function assetURLCandidates(path){
+  if(/^(https?:|blob:|data:)/i.test(path))return [path];
+  var bases=[];
+  try{
+    var scripts=document.querySelectorAll('script[src]');
+    for(var i=0;i<scripts.length;i++){
+      var src=scripts[i].src||'';
+      var idx=src.lastIndexOf('/assets/');
+      if(idx>0){bases.push(src.slice(0,idx+1));break;}
+    }
+  }catch(e){}
+  if(document.baseURI)bases.push(document.baseURI);
+  try{if(location.href)bases.push(location.href);}catch(e){}
+  var out=[];
+  bases.forEach(function(b){
+    try{
+      var u=new URL(path,b);
+      if(/^(https?:|file:)$/.test(u.protocol)&&out.indexOf(u.href)<0)out.push(u.href);
+    }catch(e){}
+  });
+  /* 不加入原始相對路徑：宿主環境正是它解析失敗的地方，重試只會重現
+     "Failed to parse URL"。無絕對候選時回空陣列，由呼叫端回報錯誤。 */
+  return out;
+}
+function loadGLBAbsolute(path,useMeshopt,onLoad,onProgress,onError){
+  /* GitHub 匯出版：GLB 以 base64 文字（.glb.b64，miamia-web-plain 分 .1/.2 兩片）
+     存放，抓回解碼後 parse。 */
+  var isB64=/^assets\/.+\.glb$/.test(path);
+  var split=path.indexOf('miamia-web-plain')>=0;
+  var candidates=assetURLCandidates(isB64?path+'.b64':path),errors=[];
+  (function tryCandidate(i){
+    if(i>=candidates.length){
+      onError(new Error(errors.join('；')||('無法載入 '+path)));
+      return;
+    }
+    var url=candidates[i];
+    try{
+      var loader=new THREE.GLTFLoader();
+      if(useMeshopt&&typeof MeshoptDecoder!=='undefined')loader.setMeshoptDecoder(MeshoptDecoder);
+      if(isB64){
+        var grab=function(u){return fetch(u).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();});};
+        (split?Promise.all([grab(url+'.1'),grab(url+'.2')]).then(function(p){return p[0]+p[1];}):grab(url))
+        .then(function(t){
+          var bin=atob(t.replace(/\s+/g,'')),buf=new Uint8Array(bin.length);
+          for(var k=0;k<bin.length;k++)buf[k]=bin.charCodeAt(k);
+          loader.parse(buf.buffer,'',function(gltf){onLoad(gltf,url);},function(err){
+            errors.push(url+'：'+String((err&&err.message)||err||'parse error'));tryCandidate(i+1);
+          });
+        }).catch(function(err){
+          errors.push(url+'：'+String((err&&err.message)||err));tryCandidate(i+1);
+        });
+      }else{
+        loader.load(url,function(gltf){onLoad(gltf,url);},onProgress,function(err){
+          errors.push(url+'：'+String((err&&err.message)||err||'load error'));
+          tryCandidate(i+1);
+        });
+      }
+    }catch(e){
+      errors.push(url+'：'+String((e&&e.message)||e));
+      tryCandidate(i+1);
+    }
+  })(0);
+}
 
 /* ===== 店外夜景 ===== */
 (function storefront(){
@@ -415,22 +689,22 @@ wcInterior(14.6);wcInterior(22.4);
     for(var i=0;i<2200;i++){c.fillStyle=Math.random()<.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.25)';
       c.fillRect(Math.random()*w,Math.random()*h,2.4,2.4);}});
   asph.wrapS=asph.wrapT=THREE.RepeatWrapping;asph.repeat.set(16,5);
-  var road=new THREE.Mesh(new THREE.BoxGeometry(34,0.05,9),
+  var road=new THREE.Mesh(new THREE.BoxGeometry(40,0.05,9),
     new THREE.MeshStandardMaterial({map:asph,roughness:0.22,metalness:0.35}));
   road.position.set(0,-0.055,Z(39.5));road.receiveShadow=true;g.add(road);
   var walkTex=canvasTex(256,256,function(c,w,h){c.fillStyle='#6d6f74';c.fillRect(0,0,w,h);
     c.strokeStyle='rgba(30,30,34,.65)';c.lineWidth=4;c.strokeRect(0,0,w,h);
     for(var i=0;i<900;i++){c.fillStyle='rgba(0,0,0,.14)';c.fillRect(Math.random()*w,Math.random()*h,3,2);}});
   walkTex.wrapS=walkTex.wrapT=THREE.RepeatWrapping;walkTex.repeat.set(26,3);
-  var walk=new THREE.Mesh(new THREE.BoxGeometry(32,0.09,3*TILE),
+  var walk=new THREE.Mesh(new THREE.BoxGeometry(38,0.09,3*TILE),
     new THREE.MeshStandardMaterial({map:walkTex,roughness:0.35,metalness:0.15}));
   walk.position.set(0,-0.02,Z(33.5));walk.receiveShadow=true;g.add(walk);
-  box(g,32,0.13,0.22,0xf2c41c,0,0.02,Z(35.05),0,{rough:0.6});           /* 黃路緣 */
+  box(g,38,0.13,0.22,0xf2c41c,0,0.02,Z(35.05),0,{rough:0.6});           /* 黃路緣 */
   for(var i=0;i<7;i++)box(g,1.5,0.012,0.16,0xe8ecf2,X(2+i*4.4),0.005,Z(37.6),0,{rough:0.5,shadow:false});
   box(g,7,0.012,0.14,0xf2c41c,X(13),0.005,Z(36.2),0,{rough:0.5,shadow:false});
   /* 上層深灰立面 + 窗 */
   box(g,19.6,3.6,0.5,0x3d4046,X(8),5.0,Z(32.1),0,{rough:0.9});
-  box(g,9,3.6,0.5,0x33363d,X(22.5),5.0,Z(32.1),0,{rough:0.9});
+  box(g,15,3.6,0.5,0x33363d,X(25.5),5.0,Z(32.1),0,{rough:0.9}); /* 上層立面東段隨東延至 gx38 */
   for(var wx=0;wx<6;wx++){var lit=wx%3===1;
     box(g,1.15,1.35,0.08,lit?0xffd9a0:0x141a28,X(1.6+wx*3.1),5.35,Z(32.38),0,
       lit?{emissive:0xffbe78,ei:0.9}:{rough:0.15,metal:0.4});}
@@ -440,30 +714,13 @@ wcInterior(14.6);wcInterior(22.4);
   plane(g,3.4,2.9,texMat(shut),X(-3.4),1.45,Z(32.2),{});
   box(g,4.4,3.6,0.5,0x4a423c,X(-3.4),5.0,Z(32.1),0,{rough:0.95});
   box(g,0.5,3.2,0.6,0x8d8478,X(-0.6),1.6,Z(32.15),0,{rough:0.9});
-  /* 招牌燈箱：厚 3D、左方塊標誌 + 靜音堂 + 右圓標誌 */
-  var signTex=canvasTex(1400,300,function(c,w,h){
-    var gr=c.createLinearGradient(0,0,w,0);gr.addColorStop(0,'#0a2f9e');gr.addColorStop(.55,'#1250e0');gr.addColorStop(1,'#0a2f9e');
-    c.fillStyle=gr;c.fillRect(0,0,w,h);
-    c.shadowColor='#bfe0ff';c.shadowBlur=26;c.fillStyle='#fff';
-    c.strokeStyle='#fff';c.lineWidth=10;c.strokeRect(56,66,168,168);
-    c.beginPath();c.moveTo(140,96);c.lineTo(196,204);c.lineTo(84,204);c.closePath();c.stroke();
-    c.beginPath();c.arc(140,172,30,0,7);c.stroke();
-    c.font='900 172px "PingFang TC","Microsoft JhengHei",sans-serif';c.textAlign='center';c.textBaseline='middle';
-    c.fillText('靜 音 堂',660,158);
-    c.beginPath();c.arc(1216,150,112,0,7);c.fillStyle='#eef6ff';c.fill();
-    c.shadowBlur=0;c.strokeStyle='#1250c8';c.lineWidth=11;
-    c.beginPath();c.moveTo(1216,74);c.lineTo(1284,208);c.lineTo(1148,208);c.closePath();c.stroke();
-    c.beginPath();c.arc(1216,174,32,0,7);c.stroke();
-  });
-  var signMats=[mat(0x0a2470,0.5),mat(0x0a2470,0.5),mat(0x0a2470,0.5),mat(0x0a2470,0.5),
-    texMat(signTex,1.5),mat(0x0a2470,0.5)];
-  var sign=new THREE.Mesh(new THREE.BoxGeometry(7.0,1.2,0.42),signMats);
-  sign.position.set(X(9.4),3.95,Z(32.55));sign.castShadow=true;g.add(sign);
+  /* 招牌：Blender GLB 燈箱（寬 5m，左方塊標誌 + 靜音堂 + 右圓標誌），掛載高度偏移 3.45m */
+  addModelSlot('sign','店面招牌',9.4,32.55,0,3.45);
   /* 雨遮 + 崁燈 */
   box(g,12.4,0.16,1.7,0x2c2f36,X(8),3.18,Z(32.95),0,{rough:0.7});
   for(var li=0;li<7;li++)cyl(g,0.075,0.09,0.05,0xfff0d0,X(1.4+li*2.2),3.08,Z(33.35),
     {emissive:0xffdfae,ei:2.2,shadow:false});
-  /* 入口東側：條紋柱 + 木門 + 黃 NO.18 牌 */
+  /* 入口東側：條紋柱 + 木門 */
   var stripe=canvasTex(128,256,function(c,w,h){for(var x=0;x<w;x+=18){c.fillStyle=(x/18)%2?'#26282e':'#c8b490';c.fillRect(x,0,18,h);}});
   stripe.wrapS=THREE.RepeatWrapping;
   var pillar=new THREE.Mesh(new THREE.BoxGeometry(0.62,3.1,0.5),
@@ -472,12 +729,16 @@ wcInterior(14.6);wcInterior(22.4);
   var woodDoor=canvasTex(128,256,function(c,w,h){c.fillStyle='#a87c4e';c.fillRect(0,0,w,h);
     c.strokeStyle='rgba(70,42,16,.55)';for(var x=8;x<w;x+=16){c.beginPath();c.moveTo(x,0);c.lineTo(x+4,h);c.stroke();}});
   plane(g,0.78,2.25,texMat(woodDoor),X(17.0),1.13,Z(32.32),{});
-  plane(g,0.72,0.92,texMat(textTex(['文武一街','NO.18'],'#f7d34a','#222'),0.55),X(16.15),1.85,Z(32.88),{});
-  /* 東側鄰牆（實心區南面）深色立面 */
-  box(g,5.6,3.2,0.4,0x3a3436,X(24.6),1.6,Z(32.15),0,{rough:0.9});
+  /* 東側鄰牆（東南實心區南面 gx18..36）深色立面，隨東延整段貼齊 */
+  box(g,10.8,3.2,0.4,0x3a3436,X(27),1.6,Z(32.15),0,{rough:0.9});
   box(g,1.3,1.7,0.08,0x1a2030,X(20.6),1.75,Z(32.38),0,{rough:0.15,metal:0.4});
   box(g,1.3,1.7,0.08,0xffd9a0,X(24.2),1.75,Z(32.38),0,{emissive:0xffbe78,ei:0.55});
-  addCollider(16.15,32.35,1.1,0.9);addCollider(-3.4,32.2,6,0.8);addCollider(22.2,32.15,14,0.8);
+  box(g,1.3,1.7,0.08,0xffd9a0,X(28.6),1.75,Z(32.38),0,{emissive:0xffbe78,ei:0.55});
+  box(g,1.3,1.7,0.08,0x1a2030,X(32.8),1.75,Z(32.38),0,{rough:0.15,metal:0.4});
+  [21,25,29,33].forEach(function(wx2,wi){
+    box(g,1.15,1.35,0.08,wi%2?0x141a28:0xffd9a0,X(wx2),5.35,Z(32.38),0,
+      wi%2?{rough:0.15,metal:0.4}:{emissive:0xffbe78,ei:0.9});});
+  addCollider(16.15,32.35,1.1,0.9);addCollider(-3.4,32.2,6,0.8);addCollider(25.6,32.15,20.8,0.8);
   /* 紅白 A 字牌（不堵門口） */
   var aSign=new THREE.Group();aSign.position.set(X(17.6),0,Z(34.4));aSign.rotation.y=-0.35;g.add(aSign);
   var aTex=textTex(['靜音堂','營業中'],'#f6f2ea','#c0392b','#c0392b');
@@ -530,21 +791,6 @@ var slideDoors=[];
 })();
 /* ===== 機台 builders（local: 正面朝 +z，玩家站在 +z） ===== */
 var interactables=[]; /* {name,desc,gx,gz} */
-function speaker(parent,x,y,z,r,color){
-  cyl(parent,r,r,0.05,color||0x1a1c22,x,y,z,{rx:Math.PI/2,rough:0.6});
-  cyl(parent,r*0.55,r*0.7,0.06,0x3a3e48,x,y,z+0.01,{rx:Math.PI/2,rough:0.5});
-  cyl(parent,r*0.22,r*0.22,0.07,0x111318,x,y,z+0.02,{rx:Math.PI/2,rough:0.4});
-}
-function marquee(parent,w,text,bg,fg,x,y,z){
-  box(parent,w,0.34,0.1,0x22242c,x,y,z-0.03,0,{rough:0.5});
-  plane(parent,w-0.06,0.3,texMat(textTex([text],bg,fg),1.15),x,y,z+0.03,{});
-}
-function coinPanel(parent,x,y,z){
-  box(parent,0.3,0.42,0.05,0x2c2f38,x,y,z,0,{rough:0.45,metal:0.4});
-  box(parent,0.05,0.1,0.03,0xd8dde6,x-0.07,y+0.1,z+0.03,0,{metal:0.85,rough:0.25});
-  cyl(parent,0.035,0.035,0.03,0xffc93c,x+0.07,y+0.1,z+0.03,{rx:Math.PI/2,emissive:0xffaa00,ei:0.7});
-  box(parent,0.16,0.1,0.02,0x101820,x,y-0.1,z+0.03,0,{emissive:0x3fd2ff,ei:0.8});
-}
 var CAB={};
 /* ===== miamia：Blender 網頁版 GLB（miamia-web 274,272 面 / miamia-lod 102,886 面） =====
    寬 1.74m 高 2.205m、正面朝 +Z、原點地面機身中心、地墊前緣 z=1.38（可踩）、
@@ -607,10 +853,10 @@ function installMiamia(kind,root,src){
   updateMiamiaLOD();
   if(window.console)console.info('miamia GLB 載入成功',kind,src);
   if(miamiaState.hi==='ready'&&miamiaState.lo==='ready')
-    setLoadStatus('miamia 四台已換裝（近處高面數／遠處 LOD）');
+    miamiaStatus('miamia 四台已換裝（近處高面數／遠處 LOD）');
   else if(miamiaState.hi==='failed'||miamiaState.lo==='failed')
-    setLoadStatus('miamia 一種版本載入失敗，已用另一版本顯示四台',true);
-  else setLoadStatus('miamia '+(kind==='hi'?'高面數':'LOD')+'版已載入，另一版載入中…',true);
+    miamiaStatus('miamia 一種版本載入失敗，已用另一版本顯示四台');
+  else miamiaStatus('miamia '+(kind==='hi'?'高面數':'LOD')+'版已載入，另一版載入中…');
 }
 function miamiaLoadFailed(kind,err){
   if(miamiaState[kind]==='ready')return;
@@ -623,87 +869,11 @@ function miamiaLoadFailed(kind,err){
       if(!s.fallback){var f=new THREE.Group();miamiaFallback(f);s.group.add(f);s.fallback=f;}
     });
     updateMiamiaLOD();
-    setLoadStatus('miamia 模型載入失敗，已用簡易機台代替（'+miamiaState.error+'）',true);
+    miamiaStatus('miamia 模型載入失敗，已用簡易機台代替（'+miamiaState.error+'）',true);
   }else if(miamiaState.hi==='ready'||miamiaState.lo==='ready'){
     updateMiamiaLOD();
-    setLoadStatus('miamia 一種版本載入失敗，已用另一版本顯示四台',true);
+    miamiaStatus('miamia 一種版本載入失敗，已用另一版本顯示四台');
   }
-}
-/* ===== 資產 URL 解析 =====
-   宿主 iframe/webview 環境下 document.baseURI 可能不是可解析的階層 URL，
-   three FileLoader 的 fetch(new Request('assets/xxx.glb')) 會直接拋
-   "Failed to parse URL"。改為先轉絕對 URL 再載入，錨點優先序：
-   1) 已成功載入的 assets/ script 標籤絕對位址（宿主若改寫過路徑也跟著對）
-   2) document.baseURI  3) location.href  4) 原始相對路徑
-   每個候選依序嘗試，全部失敗才回報錯誤。 */
-function assetURLCandidates(path){
-  if(/^(https?:|blob:|data:)/i.test(path))return [path];
-  var bases=[];
-  try{
-    var scripts=document.querySelectorAll('script[src]');
-    for(var i=0;i<scripts.length;i++){
-      var src=scripts[i].src||'';
-      var idx=src.lastIndexOf('/assets/');
-      if(idx>0){bases.push(src.slice(0,idx+1));break;}
-    }
-  }catch(e){}
-  if(document.baseURI)bases.push(document.baseURI);
-  try{if(location.href)bases.push(location.href);}catch(e){}
-  var out=[];
-  bases.forEach(function(b){
-    try{
-      var u=new URL(path,b);
-      if(/^https?:$/.test(u.protocol)&&out.indexOf(u.href)<0)out.push(u.href);
-    }catch(e){}
-  });
-  /* 不加入原始相對路徑：宿主環境正是它解析失敗的地方，重試只會重現
-     "Failed to parse URL"。無絕對候選時回空陣列，由呼叫端回報錯誤。 */
-  return out;
-}
-function loadGLBAbsolute(path,useMeshopt,onLoad,onProgress,onError){
-  /* GitHub 版：GLB 以 base64 文字檔存放，先抓 .b64 解碼成 blob 再載入 */
-  var b64c=assetURLCandidates(path+'.b64');
-  if(b64c.length&&typeof fetch==='function'){
-    fetch(b64c[0]).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
-    .catch(function(){
-      var p1=assetURLCandidates(path+'.b64.1')[0],p2=assetURLCandidates(path+'.b64.2')[0];
-      return Promise.all([fetch(p1),fetch(p2)]).then(function(rs){
-        if(!rs[0].ok||!rs[1].ok)throw new Error('parts HTTP');
-        return Promise.all([rs[0].text(),rs[1].text()]).then(function(ts){return ts[0]+ts[1];});
-      });
-    })
-    .then(function(t){
-      var bin=atob(t.replace(/\s+/g,'')),bytes=new Uint8Array(bin.length);
-      for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
-      var url=URL.createObjectURL(new Blob([bytes],{type:'model/gltf-binary'}));
-      var loader=new THREE.GLTFLoader();
-      if(useMeshopt&&typeof MeshoptDecoder!=='undefined')loader.setMeshoptDecoder(MeshoptDecoder);
-      loader.load(url,function(g){onLoad(g,path);},onProgress,function(e){loadGLBDirect(path,useMeshopt,onLoad,onProgress,onError);});
-    }).catch(function(){loadGLBDirect(path,useMeshopt,onLoad,onProgress,onError);});
-    return;
-  }
-  loadGLBDirect(path,useMeshopt,onLoad,onProgress,onError);
-}
-function loadGLBDirect(path,useMeshopt,onLoad,onProgress,onError){
-  var candidates=assetURLCandidates(path),errors=[];
-  (function tryCandidate(i){
-    if(i>=candidates.length){
-      onError(new Error(errors.join('；')||('無法載入 '+path)));
-      return;
-    }
-    var url=candidates[i];
-    try{
-      var loader=new THREE.GLTFLoader();
-      if(useMeshopt&&typeof MeshoptDecoder!=='undefined')loader.setMeshoptDecoder(MeshoptDecoder);
-      loader.load(url,function(gltf){onLoad(gltf,url);},onProgress,function(err){
-        errors.push(url+'：'+String((err&&err.message)||err||'load error'));
-        tryCandidate(i+1);
-      });
-    }catch(e){
-      errors.push(url+'：'+String((e&&e.message)||e));
-      tryCandidate(i+1);
-    }
-  })(0);
 }
 function loadMiamiaGLB(){
   /* 載入鏈：meshopt 壓縮版優先（小、快）；失敗自動改抓無壓縮版（不需 WASM，
@@ -716,7 +886,7 @@ function loadMiamiaGLB(){
   }
   var hasDecoder=typeof MeshoptDecoder!=='undefined';
   if(!hasDecoder&&window.console)console.warn('MeshoptDecoder 未載入，直接用無壓縮版 GLB');
-  setLoadStatus('miamia 模型載入中…',true);
+  miamiaStatus('miamia 模型載入中…');
   [['lo','LOD','assets/miamia-lod.glb','assets/miamia-lod-plain.glb'],
    ['hi','高面數','assets/miamia-web.glb','assets/miamia-web-plain.glb']].forEach(function(job){
     var kind=job[0],label=job[1];
@@ -735,7 +905,7 @@ function loadMiamiaGLB(){
         var msg=url+' 載入逾時 20 秒，換備援';
         miamiaState.errors.push({kind:kind,msg:msg});
         if(window.console)console.warn('miamia GLB',kind,msg);
-        setLoadStatus('miamia '+label+'版逾時，改抓備援版…',true);
+        miamiaStatus('miamia '+label+'版逾時，改抓備援版…');
         tryAttempt(i+1);
       },20000);
       loadGLBAbsolute(url,hasDecoder&&url.indexOf('-plain')<0,
@@ -745,14 +915,14 @@ function loadMiamiaGLB(){
         },
         function(ev){
           if(ev&&ev.total&&miamiaState[kind]!=='ready')
-            setLoadStatus('miamia '+label+'版載入中… '+Math.round(ev.loaded/ev.total*100)+'%',true);
+            miamiaStatus('miamia '+label+'版載入中… '+Math.round(ev.loaded/ev.total*100)+'%');
         },
         function(err){
           if(done)return;done=true;clearTimeout(timer);
           var msg=String((err&&err.message)||err||'load error');
           miamiaState.errors.push({kind:kind,msg:msg});
           if(window.console)console.warn('miamia GLB 載入失敗',kind,msg);
-          setLoadStatus('miamia '+label+'版載入失敗，改抓備援版…',true);
+          miamiaStatus('miamia '+label+'版載入失敗，改抓備援版…');
           tryAttempt(i+1);
         });
     })(0);
@@ -761,224 +931,6 @@ function loadMiamiaGLB(){
 CAB.miamia=function(g){
   miamiaSlots.push({name:currentCabName,group:g,hi:null,lo:null,fallback:null,mode:'none',dist:999});
   return {w:1.74,d:0.95}; /* 機身碰撞盒；地墊不擋人 */
-};
-CAB.chunisum=function(g){
-  box(g,1.08,0.95,0.78,0xe9e7e2,0,0.52,-0.05,0,{rough:0.45});
-  box(g,1.14,0.14,0.84,0x1e2026,0,0.07,-0.05,0,{rough:0.6});
-  var ledTex=canvasTex(128,256,function(c,w,h){c.fillStyle='#160a33';c.fillRect(0,0,w,h);
-    for(var y=8;y<h;y+=13)for(var x=8;x<w;x+=13){c.fillStyle=['#b45cff','#7a3cff','#ff5fd2'][(x+y)%3];
-      c.beginPath();c.arc(x,y,3.4,0,7);c.fill();}});
-  var upper=box(g,1.02,1.05,0.16,0x17181f,0,1.52,-0.3,0,{rx:-0.16,rough:0.4});
-  plane(g,0.86,0.92,texMat(ledTex,1.35),0,1.54,-0.2,{rx:-0.16});
-  [-1,1].forEach(function(sd){
-    var side=box(g,0.04,1.15,0.62,0,0,0,0,0,{mat:acrylicMat,shadow:false});
-    side.position.set(sd*0.56,1.45,-0.05);side.rotation.x=-0.08;
-    box(g,0.07,0.5,0.5,0x24262e,sd*0.53,1.95,-0.28,0,{rough:0.5});
-    speaker(g,sd*0.4,1.98,-0.18,0.09);
-  });
-  marquee(g,1.0,'CHUNISUM','#d8f6ff','#1466a8',0,2.22,-0.3);
-  box(g,0.92,0.62,0.07,0x14161e,0,1.18,0.3,0,{rx:-0.5,rough:0.35});
-  plane(g,0.84,0.54,texMat(screenTex('#123a8e','#5a1e9e','CHUNISUM'),1.25),0,1.2,0.34,{rx:-0.5});
-  box(g,0.96,0.07,0.24,0xf2f0ea,0,0.98,0.42,0,{rough:0.4});       /* 滑條台 */
-  box(g,0.88,0.025,0.09,0xffd23c,0,1.03,0.42,0,{emissive:0xffc400,ei:0.9});
-  for(var i=0;i<16;i++)box(g,0.045,0.02,0.07,i%2?0x3fd2ff:0xff5f9e,-0.4+i*0.053,1.045,0.42,0,{emissive:0xffffff,ei:0.3});
-  [-0.3,0.3].forEach(function(x){cyl(g,0.05,0.05,0.04,0x2c2f38,x,0.9,0.36,{rx:Math.PI/2});});
-  box(g,0.2,0.5,0.035,0xffd23c,0.6,0.72,0.18,0,{rough:0.95,rz:0.06}); /* 黃毛巾 */
-  coinPanel(g,-0.34,0.62,0.36);
-  return {w:1.2,d:1.05};
-};
-CAB.sond=function(g){
-  box(g,1.05,1.95,0.8,0x15171d,0,1.02,-0.12,0,{rough:0.42});
-  box(g,1.12,0.16,0.86,0x0e1015,0,0.08,-0.1,0,{rough:0.6});
-  [-1,1].forEach(function(sd){
-    box(g,0.1,1.7,0.14,0x1e8a4c,sd*0.55,1.1,0.18,0,{emissive:0x1fd66a,ei:0.75,rz:sd*0.06});
-    box(g,0.16,0.62,0.3,0x1b1e26,sd*0.5,1.78,-0.05,0,{rough:0.45});
-    speaker(g,sd*0.38,1.92,0.22,0.11);speaker(g,sd*0.38,1.62,0.22,0.09);
-    cyl(g,0.13,0.13,0.05,0x0e2a1a,sd*0.32,0.42,0.3,{rx:Math.PI/2,emissive:0x1fd66a,ei:0.55});
-  });
-  marquee(g,0.98,'SOND VOLTEKS','#0d2a1a','#5fff9e',0,2.14,-0.15);
-  box(g,0.78,0.95,0.07,0x0c0e14,0,1.42,0.26,0,{rx:-0.1,rough:0.35});
-  plane(g,0.7,0.87,texMat(screenTex('#0a3a2a','#123a8e','SOND VOLTEKS'),1.25),0,1.42,0.3,{rx:-0.1});
-  box(g,0.95,0.08,0.42,0x1e212b,0,0.92,0.4,0,{rx:0.16,rough:0.45});
-  [-0.3,0.3].forEach(function(x){
-    cyl(g,0.075,0.085,0.07,0xd8dde6,x,1.02,0.34,{metal:0.8,rough:0.3});
-    cyl(g,0.02,0.02,0.05,0xff5f5f,x,1.07,0.34,{emissive:0xff3333,ei:0.8});
-  });
-  var cols=[0xff5f9e,0x3fd2ff,0xffd23c,0x7dff6a];
-  for(var r=0;r<2;r++)for(var i=0;i<4;i++)
-    box(g,0.11,0.035,0.11,cols[i],-0.27+i*0.18,0.99-r*0.02,0.52-r*0.15,0,{emissive:cols[i],ei:0.55,rx:0.16});
-  coinPanel(g,0,0.62,0.3);
-  return {w:1.2,d:1.1};
-};
-CAB.iidy=function(g){
-  box(g,1.65,1.85,0.72,0x191b22,0,0.98,-0.14,0,{rough:0.42});
-  box(g,1.72,0.16,0.8,0x101218,0,0.08,-0.12,0,{rough:0.6});
-  box(g,1.7,0.13,0.3,0x2c3550,0,2.0,-0.1,0,{emissive:0x5f8dff,ei:0.8});
-  marquee(g,1.3,'beatmenia IIDY','#141a33','#9fd0ff',0,2.2,-0.18);
-  [-0.42,0.42].forEach(function(cx){
-    box(g,0.76,0.62,0.07,0x0c0e14,cx,1.55,0.22,0,{rx:-0.08,rough:0.35});
-    plane(g,0.68,0.54,texMat(screenTex('#1a2a6e','#6e1a4e','IIDY'),1.2),cx,1.55,0.26,{rx:-0.08});
-    cyl(g,0.19,0.19,0.045,0x2c2f38,cx+(cx<0?-0.52:0.52),0.98,0.42,{rough:0.4,metal:0.4});
-    cyl(g,0.13,0.13,0.05,0xd8dde6,cx+(cx<0?-0.52:0.52),0.99,0.42,{rough:0.3,metal:0.6});
-    for(var i=0;i<7;i++)box(g,0.085,0.04,0.2,i%2?0x22242e:0xf2f2f4,cx-0.27+i*0.09,0.99,0.44,0,{rough:0.4});
-  });
-  box(g,1.66,0.09,0.5,0x22242e,0,0.93,0.4,0,{rough:0.45});
-  [-0.72,0.72].forEach(function(x){speaker(g,x,1.85,0.2,0.1);});
-  coinPanel(g,0,0.6,0.24);
-  return {w:1.8,d:1.1};
-};
-CAB.jubeet=function(g){
-  box(g,0.95,0.5,0.8,0x191b22,0,0.3,-0.05,0,{rough:0.5});
-  var cube=box(g,0.92,0.92,0.55,0x22242e,0,1.18,0.02,0,{rx:-0.42,rough:0.42});
-  var padTex=canvasTex(256,256,function(c,w,h){c.fillStyle='#14161e';c.fillRect(0,0,w,h);
-    var cols=['#3fd2ff','#ff5f9e','#ffd23c','#7dff6a','#c07dff','#fff'];
-    for(var i=0;i<4;i++)for(var j=0;j<4;j++){c.fillStyle=(i+j)%3? '#232838':cols[(i*4+j)%6];
-      c.fillRect(8+i*62,8+j*62,54,54);c.strokeStyle='rgba(255,255,255,.5)';c.strokeRect(8+i*62,8+j*62,54,54);}});
-  plane(g,0.8,0.8,texMat(padTex,1.1),0,1.3,0.24,{rx:-0.42});
-  box(g,0.7,0.44,0.06,0x0c0e14,0,0.52,0.36,0,{rx:-0.35,rough:0.35});
-  plane(g,0.62,0.37,texMat(textTex(['jubeet'],'#101a3a','#8fd4ff'),1.1),0,0.53,0.4,{rx:-0.35});
-  var dia=box(g,0.62,0.62,0.09,0xffd23c,0,2.0,-0.22,0,{rz:Math.PI/4,emissive:0xffaa00,ei:0.5});
-  plane(g,0.5,0.2,texMat(textTex(['jubeet'],'#c0392b','#fff'),0.9),0,2.0,-0.16,{});
-  [-0.38,0.38].forEach(function(x){speaker(g,x,1.72,0.12,0.08);});
-  coinPanel(g,0.3,0.32,0.38);
-  return {w:1.05,d:1.0};
-};
-CAB.popm=function(g){
-  box(g,1.05,1.8,0.72,0x2a3a8e,0,0.95,-0.12,0,{rough:0.45});
-  box(g,1.12,0.16,0.8,0x1a2456,0,0.08,-0.1,0,{rough:0.6});
-  marquee(g,1.0,"pop'm",'#c0392b','#fff',0,2.02,-0.14);
-  box(g,0.72,0.6,0.07,0x0c0e14,0,1.5,0.24,0,{rx:-0.08,rough:0.35});
-  plane(g,0.64,0.52,texMat(screenTex('#8e1a3a','#2a3a8e',"pop'm"),1.2),0,1.5,0.28,{rx:-0.08});
-  [-1,1].forEach(function(sd){
-    cyl(g,0.17,0.17,0.08,sd<0?0xc0392b:0x2e6fd8,sd*0.44,1.78,0.18,{rx:Math.PI/2,rough:0.5});
-    speaker(g,sd*0.44,1.78,0.23,0.11);
-  });
-  box(g,1.0,0.1,0.46,0xf2f0ea,0,0.94,0.38,0,{rx:0.14,rough:0.45});
-  var cols=[0x7dff6a,0x3fd2ff,0xffd23c,0xff5f5f,0xffffff,0xff5f5f,0xffd23c,0x3fd2ff,0x7dff6a];
-  for(var i=0;i<9;i++){var a=(i-4)*0.24;
-    cyl(g,0.062,0.068,0.045,cols[i],Math.sin(a)*0.62,1.02-Math.abs(i-4)*0.008,0.38+Math.cos(a)*0.16-0.16,
-      {emissive:cols[i],ei:0.4,rough:0.35});}
-  coinPanel(g,0,0.58,0.26);
-  return {w:1.18,d:1.05};
-};
-CAB.nostalgea=function(g){
-  box(g,1.1,1.82,0.74,0x17181e,0,0.96,-0.12,0,{rough:0.42});
-  box(g,1.16,0.16,0.82,0x0e0f14,0,0.08,-0.1,0,{rough:0.6});
-  box(g,1.12,0.07,0.5,0xc9a24a,0,1.9,-0.08,0,{metal:0.75,rough:0.3,emissive:0x8a6a1e,ei:0.35});
-  marquee(g,1.0,'Nostalgea','#1a1608','#ffd97a',0,2.08,-0.16);
-  box(g,0.8,0.66,0.07,0x0c0e14,0,1.52,0.24,0,{rx:-0.08,rough:0.35});
-  plane(g,0.72,0.58,texMat(screenTex('#3a2a08','#123a5e','Nostalgea'),1.2),0,1.52,0.28,{rx:-0.08});
-  [-1,1].forEach(function(sd){
-    cyl(g,0.16,0.16,0.06,0xc9a24a,sd*0.44,1.06,0.24,{rx:Math.PI/2,metal:0.7,rough:0.3});
-    speaker(g,sd*0.44,1.06,0.28,0.12);
-  });
-  box(g,1.04,0.09,0.44,0x22242e,0,0.92,0.4,0,{rx:0.1,rough:0.45});
-  for(var i=0;i<15;i++)box(g,0.058,0.035,0.3,0xf6f2e8,-0.44+i*0.063,0.98,0.42,0,{rough:0.35});
-  for(var j=0;j<10;j++)box(g,0.036,0.05,0.18,0x14161c,-0.41+j*0.09,1.0,0.34,0,{rough:0.35});
-  coinPanel(g,0,0.56,0.26);
-  return {w:1.22,d:1.08};
-};
-CAB.drum=function(g){
-  box(g,1.35,1.7,0.62,0x1c1e28,0,0.92,-0.3,0,{rough:0.45});
-  marquee(g,1.2,'GITADOTA DrumMenya','#3a0d2a','#ff9fd2',0,1.98,-0.34);
-  box(g,0.95,0.72,0.07,0x0c0e14,0,1.42,-0.02,0,{rx:-0.06,rough:0.35});
-  plane(g,0.87,0.64,texMat(screenTex('#6e1a4e','#1a2a6e','GITADOTA'),1.2),0,1.42,0.02,{rx:-0.06});
-  [-0.55,0.55].forEach(function(x){speaker(g,x,1.8,0.0,0.1);});
-  var padCols=[0xff5f5f,0xffd23c,0x3fd2ff,0x7dff6a,0xc07dff];
-  var padPos=[[-0.52,0.78,0.42],[-0.26,0.86,0.52],[0,0.9,0.56],[0.26,0.86,0.52],[0.52,0.78,0.42]];
-  padPos.forEach(function(p,i){
-    cyl(g,0.16,0.17,0.07,padCols[i],p[0],p[1],p[2],{rx:0.5,rough:0.5,emissive:padCols[i],ei:0.25});
-    cyl(g,0.02,0.02,0.6,0x8a909c,p[0],0.42,p[2]-0.05,{metal:0.7,rough:0.35});
-  });
-  box(g,0.3,0.05,0.42,0x2c2f38,0.25,0.05,0.62,0,{rx:-0.18,rough:0.5}); /* 踏板 */
-  coinPanel(g,-0.5,0.5,0.02);
-  return {w:1.45,d:1.35};
-};
-CAB.guitar=function(g){
-  box(g,1.25,1.7,0.62,0x1c1e28,0,0.92,-0.3,0,{rough:0.45});
-  marquee(g,1.15,'GITADOTA GuitarFreeks','#0d2a3a','#8fd4ff',0,1.98,-0.34);
-  box(g,0.9,0.7,0.07,0x0c0e14,-0.08,1.42,-0.02,0,{rx:-0.06,rough:0.35});
-  plane(g,0.82,0.62,texMat(screenTex('#123a6e','#6e1a4e','GITADOTA'),1.2),-0.08,1.42,0.02,{rx:-0.06});
-  [-0.52,0.4].forEach(function(x){speaker(g,x,1.8,0.0,0.1);});
-  /* 吉他控制器靠右側 */
-  var gt=new THREE.Group();gt.position.set(0.52,0.95,0.28);gt.rotation.z=0.5;gt.rotation.x=-0.25;g.add(gt);
-  sph(gt,0.21,0xc0392b,0,-0.18,0,{sy:1.25,sz:0.32,rough:0.35});
-  sph(gt,0.15,0xa93226,0,0.02,0,{sy:1.1,sz:0.32,rough:0.35});
-  box(gt,0.07,0.62,0.045,0x6e4a2a,0,0.42,0,0,{rough:0.5});
-  box(gt,0.09,0.16,0.05,0x3a2a1a,0,0.78,0,0,{rough:0.5});
-  [0xff5f5f,0xffd23c,0x3fd2ff,0x7dff6a,0xc07dff].forEach(function(c,i){
-    box(gt,0.055,0.07,0.03,c,0,0.18+i*0.1,0.045,0,{emissive:c,ei:0.5});});
-  cyl(gt,0.05,0.05,0.03,0xf2f2f4,0.05,-0.1,0.06,{rx:Math.PI/2});
-  coinPanel(g,-0.45,0.5,0.02);
-  return {w:1.35,d:1.05};
-};
-CAB.taiko=function(g){
-  box(g,1.5,0.78,0.85,0xf4efe6,0,0.42,-0.18,0,{rough:0.5});
-  box(g,1.54,0.14,0.9,0xc0392b,0,0.82,-0.18,0,{rough:0.5});
-  plane(g,1.3,0.55,texMat(textTex(['太鼓之達仁'],'#fff4e0','#c0392b'),0.5),0,0.42,0.26,{});
-  box(g,1.35,1.0,0.4,0xf8f4ec,0,1.42,-0.42,0,{rough:0.45});
-  box(g,0.92,0.62,0.07,0x0c0e14,0,1.5,-0.2,0,{rx:-0.06,rough:0.35});
-  plane(g,0.84,0.54,texMat(screenTex('#8e3a1a','#c0392b','太鼓之達仁'),1.2),0,1.5,-0.16,{rx:-0.06});
-  marquee(g,1.3,'太鼓之達仁','#fff0d8','#c0392b',0,2.12,-0.4);
-  [-0.42,0.42].forEach(function(cx){
-    sph(g,0.19,0xff8a3c,cx,2.32,-0.4,{sy:0.95,rough:0.5});
-    sph(g,0.05,0x22242c,cx-0.07,2.36,-0.23,{shadow:false});
-    sph(g,0.05,0x22242c,cx+0.07,2.36,-0.23,{shadow:false});
-    var drum=cyl(g,0.34,0.3,0.42,0xe8762a,cx,1.06,0.22,{rx:Math.PI/2-0.42,rough:0.5});
-    cyl(g,0.315,0.315,0.045,0xfff3dc,cx,1.15,0.4,{rx:Math.PI/2-0.42,rough:0.55});
-    box(g,0.3,0.16,0.3,0x8a4a2a,cx,0.86,0.14,0,{rough:0.7});
-  });
-  coinPanel(g,0,0.55,0.27);
-  return {w:1.6,d:1.25};
-};
-CAB.ddp=function(g){
-  box(g,1.55,2.0,0.72,0xf2f0ea,0,1.04,-0.42,0,{rough:0.42});
-  box(g,1.6,0.16,0.8,0xd8d4cc,0,0.08,-0.4,0,{rough:0.55});
-  marquee(g,1.45,'DanceDanceRevolusion','#d8f6ff','#1466a8',0,2.2,-0.46);
-  [-0.4,0.4].forEach(function(cx){
-    box(g,0.74,0.62,0.07,0x0c0e14,cx,1.62,-0.04,0,{rx:-0.06,rough:0.35});
-    plane(g,0.66,0.54,texMat(screenTex('#123a8e','#8e1a6e','DDP'),1.2),cx,1.62,0.0,{rx:-0.06});
-    cyl(g,0.15,0.15,0.05,0x2c2f38,cx,0.5,-0.03,{rx:Math.PI/2,emissive:0x3fd2ff,ei:0.6});
-    speaker(g,cx,0.5,0.0,0.11);
-  });
-  coinPanel(g,0,1.05,-0.03);
-  /* 雙人踏板舞台 + U 型扶手（粉/藍） */
-  var stage=new THREE.Group();stage.position.set(0,0,0.85);g.add(stage);
-  box(stage,1.7,0.14,1.15,0xb9bec8,0,0.07,0,0,{rough:0.35,metal:0.55});
-  var arrowTex=function(col,rot){return canvasTex(128,128,function(c,w,h){
-    c.fillStyle='#dfe3ea';c.fillRect(0,0,w,h);c.fillStyle=col;c.save();c.translate(64,64);c.rotate(rot);
-    c.beginPath();c.moveTo(0,-42);c.lineTo(34,-2);c.lineTo(14,-2);c.lineTo(14,42);c.lineTo(-14,42);
-    c.lineTo(-14,-2);c.lineTo(-34,-2);c.closePath();c.fill();c.restore();});};
-  [-0.42,0.42].forEach(function(cx,pi){
-    var col=pi?'#2e8fe8':'#f05f9e';
-    [[0,-0.34,0],[0,0.34,Math.PI],[-0.34,0,-Math.PI/2],[0.34,0,Math.PI/2]].forEach(function(p){
-      plane(stage,0.34,0.34,texMat(arrowTex(col,p[2]),0.55),cx+p[0],0.145,p[1],{rx:-Math.PI/2});
-    });
-    plane(stage,0.3,0.3,mat(0x9aa2ae,0.3,0.6),cx,0.145,0,{rx:-Math.PI/2});
-    [-0.24,0.24].forEach(function(dx){
-      cyl(stage,0.028,0.028,0.95,pi?0x2e8fe8:0xf05f9e,cx+dx,0.6,0.52,{rough:0.35,metal:0.4});
-    });
-    var bar=cyl(stage,0.028,0.028,0.48,0x1c1e24,cx,1.08,0.52,{rz:Math.PI/2,rough:0.5});
-  });
-  return {w:1.75,d:2.3};
-};
-CAB.danserush=function(g){
-  box(g,1.5,2.05,0.7,0x1a1c26,0,1.06,-0.45,0,{rough:0.42});
-  marquee(g,1.4,'Danserush Stardam','#101a3a','#8fd4ff',0,2.26,-0.5);
-  box(g,1.05,0.78,0.07,0x0c0e14,0,1.62,-0.07,0,{rx:-0.06,rough:0.35});
-  plane(g,0.97,0.7,texMat(screenTex('#1a2a8e','#8e1a6e','Danserush'),1.25),0,1.62,-0.03,{rx:-0.06});
-  [-0.62,0.62].forEach(function(x){speaker(g,x,1.95,-0.05,0.1);
-    box(g,0.07,1.5,0.1,0x3fd2ff,x,1.05,-0.05,0,{emissive:0x3fd2ff,ei:0.9});});
-  coinPanel(g,0,0.95,-0.06);
-  /* LED 舞台 */
-  var stage=new THREE.Group();stage.position.set(0,0,0.8);g.add(stage);
-  box(stage,1.65,0.13,1.5,0x22242e,0,0.065,0,0,{rough:0.4,metal:0.4});
-  var tileCols=[0xff9fd2,0x9fe8ff,0xfff3b0,0xb0ffc8];
-  for(var i=0;i<4;i++)for(var j=0;j<4;j++){
-    var c=tileCols[(i+j)%4];
-    box(stage,0.36,0.025,0.32,c,-0.6+i*0.4,0.14,-0.55+j*0.37,0,{emissive:c,ei:0.65,rough:0.3});
-  }
-  return {w:1.7,d:2.4};
 };
 /* 機台配置：[型別,名稱,gx,gz,朝向,說明] 朝向 S/N/E/W = 正面（玩家側）方向 */
 var CABINETS=[
@@ -990,15 +942,15 @@ var CABINETS=[
   ['chunisum','CHUNISUM 3',8.7,11.7,'E','CHUNISUM：滑條加 AIR 手勢，黃毛巾是玩家擦手用的。'],
   ['chunisum','CHUNISUM 2',8.7,13.7,'E','CHUNISUM：滑條加 AIR 手勢，黃毛巾是玩家擦手用的。'],
   ['chunisum','CHUNISUM 1',8.7,15.6,'E','CHUNISUM：滑條加 AIR 手勢，黃毛巾是玩家擦手用的。'],
-  ['drum','GITADOTA DrumMenya',2.7,19.4,'N','GITADOTA 鼓機：五個鼓墊加踏板，拿鼓棒敲。'],
-  ['guitar','GITADOTA GuitarFreeks',5.8,19.4,'N','GITADOTA 吉他機：按弦加撥片，旁邊掛著吉他控制器。'],
-  ['sond','SOND VOLTEKS 1',1.9,22.2,'S','SOND VOLTEKS：黑綠稜角機身、四顆喇叭、雙旋鈕加六鍵。'],
-  ['sond','SOND VOLTEKS 2',4.1,22.2,'S','SOND VOLTEKS：黑綠稜角機身、四顆喇叭、雙旋鈕加六鍵。'],
-  ['sond','SOND VOLTEKS 3',6.3,22.2,'S','SOND VOLTEKS：黑綠稜角機身、四顆喇叭、雙旋鈕加六鍵。'],
+  ['gitadota','GITADOTA DrumMenya',3.05,19.4,'N','GITADOTA 鼓機：五個鼓墊加踏板，拿鼓棒敲。','drum'],
+  ['gitadota','GITADOTA GuitarFreeks',5.45,19.4,'N','GITADOTA 吉他機：按弦加撥片，旁邊掛著吉他控制器。','guitar'],
+  ['sond-volteks','SOND VOLTEKS 1',1.9,22.2,'S','SOND VOLTEKS：黑綠稜角機身、四顆喇叭、雙旋鈕加六鍵。'],
+  ['sond-volteks','SOND VOLTEKS 2',4.1,22.2,'S','SOND VOLTEKS：黑綠稜角機身、四顆喇叭、雙旋鈕加六鍵。'],
+  ['sond-volteks','SOND VOLTEKS 3',6.3,22.2,'S','SOND VOLTEKS：黑綠稜角機身、四顆喇叭、雙旋鈕加六鍵。'],
   ['nostalgea','Nostalgea',2.9,26.6,'E','Nostalgea：黑金琴鍵機，照著琴鍵彈。'],
   ['jubeet','jubeet 2',5.0,25.9,'W','jubeet：傾斜立方體，4×4 面板拍拍拍。'],
   ['jubeet','jubeet 1',5.0,27.7,'W','jubeet：傾斜立方體，4×4 面板拍拍拍。'],
-  ['iidy','beatmenia IIDY',2.7,29.9,'N','beatmenia IIDY：寬身雙螢幕，七鍵加轉盤，兩個人一起刷。'],
+  ['beatmenia-iidy','beatmenia IIDY',2.7,29.9,'N','beatmenia IIDY：寬身雙螢幕，七鍵加轉盤，兩個人一起刷。'],
   ["popm","pop'm",6.0,29.9,'N',"pop'm：九顆彩色大按鈕，紅藍喇叭罩。"],
   ['taiko','太鼓之達仁 1',19.7,3.0,'W','太鼓之達仁：雙橘鼓，拿鼓棒敲面和邊。'],
   ['taiko','太鼓之達仁 2',19.7,7.0,'W','太鼓之達仁：雙橘鼓，拿鼓棒敲面和邊。'],
@@ -1008,84 +960,71 @@ var CABINETS=[
 var FACE_RY={S:0,N:Math.PI,E:Math.PI/2,W:-Math.PI/2};
 var FACE_VEC={S:[0,1],N:[0,-1],E:[1,0],W:[-1,0]};
 CABINETS.forEach(function(c){
-  var g=new THREE.Group();g.position.set(X(c[2]),0,Z(c[3]));g.rotation.y=FACE_RY[c[4]];scene.add(g);
-  currentCabName=c[1];
-  var size=CAB[c[0]](g);
-  var horiz=(c[4]==='E'||c[4]==='W');
-  /* miamia 碰撞盒中心沿正面偏移 0.025m（機身 z -0.45..0.50），地墊可踩不擋 */
-  var off=c[0]==='miamia'?0.025/TILE:0;
-  addCollider(c[2]+FACE_VEC[c[4]][0]*off,c[3]+FACE_VEC[c[4]][1]*off,
-    horiz?size.d/TILE:size.w/TILE,horiz?size.w/TILE:size.d/TILE);
-  interactables.push({name:c[1],desc:c[5],gx:c[2]+FACE_VEC[c[4]][0]*1.6,gz:c[3]+FACE_VEC[c[4]][1]*1.6});
+  var face=c[4],fv=FACE_VEC[face],sv=[fv[1],-fv[0]]; /* fv=正面方向, sv=機台 local +X 方向 */
+  if(c[0]==='miamia'){
+    var g=new THREE.Group();g.position.set(X(c[2]),0,Z(c[3]));g.rotation.y=FACE_RY[face];scene.add(g);
+    currentCabName=c[1];
+    var size=CAB.miamia(g);
+    var horizM=(face==='E'||face==='W');
+    /* miamia 碰撞盒中心沿正面偏移 0.025m（機身 z -0.45..0.50），地墊可踩不擋 */
+    var offM=0.025/TILE;
+    addCollider(c[2]+fv[0]*offM,c[3]+fv[1]*offM,
+      horizM?size.d/TILE:size.w/TILE,horizM?size.w/TILE:size.d/TILE);
+    interactables.push({name:c[1],desc:c[5],gx:c[2]+fv[0]*1.6,gz:c[3]+fv[1]*1.6});
+    return;
+  }
+  /* 其餘機台：Blender GLB，碰撞盒 = 模型實際佔地（含正面偏移） */
+  var mt=MODEL_TYPES[c[0]];
+  var io2=(mt.d/2+0.55)/TILE;
+  interactables.push({name:c[1],desc:c[5],gx:c[2]+fv[0]*io2,gz:c[3]+fv[1]*io2});
+  if(c[0]==='gitadota'){
+    /* 鼓+吉他合併檔整組放平面圖位置（中心 gx4.25 朝北，鼓西吉他東），碰撞分開包兩台 */
+    if(c[6]==='drum')addModelSlot('gitadota','GITADOTA',4.25,c[3],FACE_RY[face],0);
+    addCollider(c[2]+fv[0]*mt.off/TILE,c[3]+fv[1]*mt.off/TILE,1.19/TILE,mt.d/TILE);
+    return;
+  }
+  addModelSlot(c[0],c[1],c[2],c[3],FACE_RY[face],0);
+  var horiz=(face==='E'||face==='W');
+  var cox=fv[0]*mt.off/TILE+sv[0]*(mt.xoff||0)/TILE;
+  var coz=fv[1]*mt.off/TILE+sv[1]*(mt.xoff||0)/TILE;
+  addCollider(c[2]+cox,c[3]+coz,
+    horiz?mt.d/TILE:mt.w/TILE,horiz?mt.w/TILE:mt.d/TILE);
 });
 
-/* ===== 櫃檯（深約 1 格＝0.6m，不要太厚）+ Yu + 簽名橫幅 + 展示櫃 ===== */
+/* ===== L 型櫃檯（Blender GLB 主段 + 轉角延伸段）+ Yu ===== */
 var yu=null;
 (function counter(){
   var g=new THREE.Group();scene.add(g);
-  var cx=14.3,cz=24.8,len=7.2; /* 長 7.2 格，深 1.1 格 */
-  box(g,0.66,1.02,len*TILE,0x17181d,X(cx),0.51,Z(cz),0,{rough:0.5});
-  box(g,0.78,0.055,len*TILE+0.12,0x26282f,X(cx),1.05,Z(cz),0,{rough:0.32,metal:0.15});
-  for(var i=0;i<5;i++)box(g,0.03,0.8,0.72,0x22242c,X(cx)-0.35,0.5,Z(cz-2.8+i*1.4),0,{rough:0.55});
-  addCollider(cx,cz,1.35,len);
-  /* 檯面雜物：螢幕、鍵盤、卡片架、公告、飲料、零錢盤 */
-  [22.6,26.8].forEach(function(gz){
-    box(g,0.06,0.42,0.66,0x14161c,X(cx+0.12),1.32,Z(gz),0,{rough:0.35});
-    plane(g,0.6,0.36,texMat(screenTex('#123a5e','#1a4e3a','靜音堂'),0.9),X(cx+0.08),1.32,Z(gz),{ry:-Math.PI/2});
-    box(g,0.16,0.03,0.5,0xe8e6e0,X(cx-0.08),1.1,Z(gz),0,{rough:0.6});
-    box(g,0.1,0.16,0.06,0x2c2f38,X(cx+0.14),1.16,Z(gz),0,{rough:0.5});
-  });
-  var cardTex=canvasTex(256,256,function(c,w,h){c.fillStyle='#22242c';c.fillRect(0,0,w,h);
-    var cols=['#ffd7ec','#d7ecff','#fff3b0','#d8ffd8','#ffe0c8','#e6d7ff'];
-    for(var i=0;i<3;i++)for(var j=0;j<4;j++){c.fillStyle=cols[(i*4+j)%6];c.fillRect(14+j*60,16+i*78,50,66);}});
-  box(g,0.05,0.52,0.78,0x2c2f38,X(cx-0.1),1.34,Z(24.6),0,{rough:0.5,rz:0.1});
-  plane(g,0.72,0.46,texMat(cardTex,0.35),X(cx-0.14),1.34,Z(24.6),{ry:-Math.PI/2});
-  plane(g,0.4,0.55,texMat(textTex(['公告','儲值卡優惠'],'#f4f1e8','#222','#c0392b')),X(cx)-0.36,1.45,Z(21.6),{ry:-Math.PI/2});
-  cyl(g,0.05,0.045,0.17,0xf6d8e8,X(cx-0.15),1.17,Z(27.8),{rough:0.4});
-  cyl(g,0.012,0.012,0.2,0xff5f9e,X(cx-0.13),1.3,Z(27.8),{rz:0.25});
-  cyl(g,0.13,0.1,0.035,0x8a909c,X(cx-0.18),1.1,Z(23.6),{metal:0.8,rough:0.3});
-  for(var ci=0;ci<7;ci++)cyl(g,0.028,0.028,0.008,0xd8b25a,X(cx-0.18)+(ci%3-1)*0.05,1.125,Z(23.6)+(Math.floor(ci/3)-1)*0.05,{metal:0.85,rough:0.25});
-  box(g,0.34,0.24,0.5,0xe8e2d4,X(cx),1.2,Z(28.3),0,{rough:0.8,ry:0.2});
-  /* 地上安全帽 + 紙箱 + 袋子 */
-  sph(g,0.17,0xf2f2f4,X(13.2),0.1,Z(27.6),{sy:0.72,rough:0.3});
-  cyl(g,0.19,0.2,0.035,0xe2e2e6,X(13.2),0.03,Z(27.6),{rough:0.4});
-  sph(g,0.17,0x3a4a6e,X(13.2),0.1,Z(22.2),{sy:0.72,rough:0.3});
-  [[13.1,20.6,0.55],[13.15,29.3,0.62],[15.9,28.9,0.5]].forEach(function(b){
-    box(g,b[2],b[2]*0.72,b[2],0xc8a878,X(b[0]),b[2]*0.36,Z(b[1]),0.3,{rough:0.9});
-    box(g,b[2]+0.02,0.04,b[2]*0.4,0xb89868,X(b[0]),b[2]*0.73,Z(b[1]),0.3,{rough:0.9});
-    addCollider(b[0],b[1],1,1);
-  });
-  /* 展示櫃靠東牆（實心區西牆） */
-  var dc=new THREE.Group();dc.position.set(X(17.45),0,Z(21.8));scene.add(dc);
-  box(dc,0.5,1.9,1.7,0x2a2118,0,0.95,0,0,{rough:0.6});
-  var dcGlass=box(dc,0.04,1.6,1.55,0,0,0,0,0,{mat:glassMat,shadow:false});dcGlass.position.set(-0.27,1.02,0);
-  for(var sh=0;sh<3;sh++){box(dc,0.42,0.04,1.55,0x8a6a42,0,0.45+sh*0.55,0,0,{rough:0.6});
-    for(var it=0;it<4;it++)box(dc,0.2,0.3,0.26,[0xffd7ec,0xd7ecff,0xfff3b0,0xd8ffd8][(sh+it)%4],
-      -0.02,0.62+sh*0.55,-0.58+it*0.39,0.15,{rough:0.7});}
-  addCollider(17.45,21.8,1,3);
-  /* 簽名橫幅：滿版簽名塗鴉，掛實心區西牆（櫃檯後） */
-  var bannerTex=canvasTex(1400,620,function(c,w,h){
-    c.fillStyle='#0c0c10';c.fillRect(0,0,w,h);
-    c.strokeStyle='#f2f2f4';c.lineWidth=26;c.shadowColor='rgba(255,255,255,.5)';c.shadowBlur=8;
-    c.beginPath();c.moveTo(300,70);c.lineTo(540,540);c.lineTo(60,540);c.closePath();c.stroke();
-    c.beginPath();c.arc(300,400,95,0,7);c.stroke();
-    c.shadowBlur=0;c.fillStyle='#fff';c.textAlign='center';
-    c.font='900 150px "PingFang TC","Microsoft JhengHei",sans-serif';
-    c.fillText('靜 音 堂',980,470);
-    c.font='800 54px sans-serif';c.fillText('JING YIN TANG',980,545);
-    var words=['Soda','KK','睡了','Jack','9/13','ALBERT','Chair','Nyoron','里歐','Gulle','Mika','狂三','YUBI','Lin','Kei','Taro','Peko','88','FC','AP','SSS','100.5%','好玩','再來','讚','Momo','Rin','Kuma','Hana','Yuki'];
-    var cols=['#f5d97a','#ffffff','#ffd7ec','#bfe8ff','#ffe9b0'];
-    for(var i=0;i<130;i++){
-      c.save();var x=Math.random()*w,y=Math.random()*h;
-      c.translate(x,y);c.rotate((Math.random()-0.5)*0.7);
-      c.fillStyle=cols[i%5];c.globalAlpha=0.55+Math.random()*0.45;
-      c.font=(i%3?'italic 700 ':'800 ')+(26+Math.random()*40)+'px "Comic Sans MS","PingFang TC",cursive';
-      c.textAlign='center';c.fillText(words[i%words.length],0,0);c.restore();
-    }
-    c.globalAlpha=1;
-  });
-  var banner=plane(g,7.6,3.35,texMat(bannerTex,0.22),X(17.93),1.78,Z(25.2),{ry:-Math.PI/2});
-  banner.material.side=THREE.DoubleSide;
+  /* 櫃檯：Blender GLB（本體長 4.2m + 南端展示櫃 + 北端紙箱/袋子 + 檯面雜物 + 公告板），
+     正面朝西（顧客側），Yu 站東側。中心 gx14.3 / gz24.2。 */
+  addModelSlot('counter','櫃檯',14.3,24.2,-Math.PI/2,0);
+  /* 碰撞分兩段：櫃檯本體+雜物（gz19.6..27.7）與展示櫃（gz28.0..29.5），
+     兩段之間與展示櫃西側留門口北行通道，不用單一 AABB 堵死入口 */
+  addCollider(14.05,23.65,2.1,8.1);
+  addCollider(14.4,28.75,1.0,1.5);
+  /* L 型橫邊（Yu 左手邊/南側）：自主櫃檯西面 gx13.67 向東伸至實心區西牆 gx18 貼齊
+     （gz27.15..27.85），東端與牆面無縫隙；西端與主櫃檯西面齊平，不再向西突出堵入口走道。
+     Yu 右手邊（北側）由 PLAN 實牆（gz20.5，牆面貼齊櫃檯北端）封住，櫃檯區南北兩端皆貼牆。 */
+  var foot=new THREE.Group();scene.add(foot);
+  var fcx=X(15.835),fcz=Z(27.5); /* 橫邊 gx13.67..18.0，寬 4.33 格 = 2.6m */
+  box(foot,2.6,1.02,0.66,0x17181d,fcx,0.51,fcz,0,{rough:0.5});
+  box(foot,2.66,0.055,0.78,0x26282f,fcx,1.05,fcz,0,{rough:0.32,metal:0.15});
+  box(foot,2.6,0.14,0.03,0x101114,fcx,0.07,fcz+0.345,0,{rough:0.6});
+  for(var fi=0;fi<6;fi++)
+    box(foot,0.34,0.8,0.03,0x22242c,fcx-1.05+fi*0.42,0.5,fcz+0.345,0,{rough:0.55});
+  /* 橫邊檯面雜物（靠西端顧客側）：刷卡機 + 小立牌 + 零錢盤 */
+  var fwx=X(14.3);
+  box(foot,0.16,0.1,0.22,0x2c2f38,fwx+0.34,1.13,fcz-0.08,0.3,{rough:0.45});
+  plane(foot,0.13,0.09,texMat(screenTex('#123a5e','#1a4e3a','靜音堂'),0.9),
+    fwx+0.34,1.19,fcz-0.08,{rx:-0.9,ry:0.3});
+  box(foot,0.3,0.34,0.03,0xf4f1e8,fwx-0.28,1.25,fcz-0.12,-0.15,{rough:0.8});
+  plane(foot,0.26,0.3,texMat(textTex(['儲值','兌幣'],'#f4f1e8','#222','#c0392b')),
+    fwx-0.28,1.25,fcz-0.1,{ry:-0.15});
+  cyl(foot,0.13,0.1,0.035,0x8a909c,fwx+0.02,1.1,fcz+0.14,{metal:0.8,rough:0.3});
+  for(var fj=0;fj<5;fj++)
+    cyl(foot,0.028,0.028,0.008,0xd8b25a,fwx+0.02+(fj%3-1)*0.05,1.125,
+      fcz+0.14+(Math.floor(fj/3)-0.5)*0.06,{metal:0.85,rough:0.25});
+  addCollider(15.835,27.5,4.33,1.3); /* L 型橫邊碰撞：東端貼實心牆 gx18，西端 gx13.67 留門口北行通道 */
 })();
 
 /* ===== 家具：長椅 / 桌椅 / 置物櫃 / 立扇 ===== */
@@ -1099,7 +1038,7 @@ function bench(gx,gz,ry){
   addCollider(gx,gz,horiz?1:3.3,horiz?3.3:1);
 }
 bench(1.1,9.2,Math.PI/2);bench(1.1,12.6,Math.PI/2);
-bench(4.2,31.2,0);bench(7.6,31.2,0);bench(25,11.3,0);
+bench(4.2,31.2,0);bench(7.6,31.2,0);bench(25.6,11.3,0); /* 舞蹈區長椅貼南牆東段，入口西側不擋 */
 function tableSet(gx,gz,ry){
   var g=new THREE.Group();g.position.set(X(gx),0,Z(gz));g.rotation.y=ry;scene.add(g);
   box(g,1.7,0.06,0.85,0xf0eee8,0,0.74,0,0,{rough:0.55});
@@ -1142,7 +1081,7 @@ function standingFan(gx,gz,ry){
   addCollider(gx,gz,0.8,0.8);
 }
 standingFan(10.6,12.6,-Math.PI/2);standingFan(3.2,17.6,0.6);
-standingFan(22.6,10.2,2.6);standingFan(17.9,8.6,-Math.PI/2);
+standingFan(20.6,13.9,2.6); /* 立扇移出舞蹈區入口西側通道 */standingFan(17.9,8.6,-Math.PI/2);
 /* ===== Muse 人物版（v4）：舊白熊 / 真人 NPC 模型全部刪除 =====
    玩家、Yu、所有 NPC 共用 Muse 預設替身 Jolly 基底：奶油米色毛茸茸圓潤身體、
    淺奶油圓臉、黑色圓眼睛、粉紅腮紅、小微笑、短手短腳。
@@ -1279,7 +1218,7 @@ function addCharAccessory(h,j){
   }
   if(o.bag&&j.body){
     var bag=new THREE.Mesh(new THREE.SphereGeometry(0.13,16,12),mat(o.bag));
-    bag.scale.set(0.8,1.05,0.55);bag.position.set(0.34,0.42,0.05);j.body.add(bag);
+    bag.scale.set(0.8,1.05,0.55);bag.position.set(0.38,0.42,-0.08);j.body.add(bag); /* 包包退到身側後方，外展擺臂不穿包 */
     var strap=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.018,8,24),mat(0x2c2f38));
     strap.position.set(0.05,0.62,0.08);strap.rotation.set(0.4,0.5,0.7);j.body.add(strap);
   }
@@ -1303,6 +1242,21 @@ function installCharacterGLB(h,scene){
     thighL:findJoint(inst,'thighL'),shinL:findJoint(inst,'shinL'),footL:findJoint(inst,'footL'),
     thighR:findJoint(inst,'thighR'),shinR:findJoint(inst,'shinR'),footR:findJoint(inst,'footR')
   };
+  /* v10 手臂穿模修正：GLB 原肩關節 (±0.295, 0.72) 藏在圓身 (半寬 0.365) 與臉頰內，
+     手臂一往內收就穿進肚子/頭。肩關節外移到 ±0.36、微升至 0.74，肩球內緣仍與身體
+     重疊銜接不脫節；整臂放大 1.1 倍（上臂 0.253m + 前臂 0.264m），IK 目標距離才合理、
+     肘部保持自然彎曲不打直。程序化骨架同步改同座標（見 arm()），兩邊共用一套幾何。 */
+  [[h.joints.upperArmL,-1],[h.joints.upperArmR,1]].forEach(function(pr){
+    if(pr[0]){pr[0].position.set(pr[1]*0.36,0.74,0.02);pr[0].scale.setScalar(1.1);}
+  });
+  /* 鼓棒/手機/抹布原本掛在程序化手腕（舊肩高 1.02m），與 GLB 手錯位約 0.3m 會穿機台/漂浮；
+     換入 GLB 後改掛 GLB 手關節，保留原本相對手掌的位置/角度 */
+  [[h.armL,h.joints.handL],[h.armR,h.joints.handR]].forEach(function(pr){
+    if(!pr[1])return;
+    pr[0].wr.children.slice().forEach(function(c){
+      if(c.userData.keepVisible)pr[1].add(c);
+    });
+  });
   if(h.role==='npc')addCharAccessory(h,h.joints);
   syncGLBJoints(h);
 }
@@ -1451,23 +1405,26 @@ function makeMuse(o){
   });
   /* ---- 短手：肩→肘→圓掌（無手指，拍打介面用整掌） ---- */
   function arm(side){
-    var sh=grp(chest,side*0.3,0.3,0.02);sh.rotation.order='YXZ';
+    /* 肩座標對齊 GLB 修正後關節：chest 原點在根座標 y0.72，肩 (±0.36, 0.74, 0.02)
+       → chest 局部 (±0.36, 0.02, 0.02)；上臂 0.25m、前臂 0.26m 與 GLB 放大後一致，
+       程序化佔位與 GLB 共用同一套 IK/姿勢，不再一邊穿模一邊正常 */
+    var sh=grp(chest,side*0.36,0.02,0.02);sh.rotation.order='YXZ';
     var UP=new Part(VC_FUR);
-    UP.ell(fur,0,0,0,0.12,0.135,0.115);
-    UP.cap(fur,0,-0.13,0,0.105,0.14);
-    if(o.sleeve==='long')UP.tor(furD,0,-0.24,0,0.1,0.022,Math.PI/2);
+    UP.ell(fur,0,0,0,0.1,0.115,0.1);
+    UP.cap(fur,0,-0.12,0,0.092,0.13);
+    if(o.sleeve==='long')UP.tor(furD,0,-0.22,0,0.088,0.02,Math.PI/2);
     UP.build(sh);
-    var el=grp(sh,0,-0.28,0);
+    var el=grp(sh,0,-0.25,0);
     var FP=new Part(VC_FUR);
-    FP.cap(fur,0,-0.1,0,0.095,0.12);
-    FP.ell(o.gloves?0xf6f6f8:furL,0,-0.26,0.01,0.095,0.105,0.085);           /* 圓掌 */
-    [-0.035,0.035].forEach(function(x){
-      FP.ell(furD,x,-0.315,0.075,0.012,0.03,0.012);});                       /* 掌紋小線 */
-    if(o.watch&&side<0){FP.tor(0x22242c,0,-0.19,0,0.1,0.025,Math.PI/2);
-      FP.box(0x3fd2ff,0,-0.19,0.1,0.055,0.065,0.02);}
-    if(o.gloves)FP.tor(0xf6f6f8,0,-0.18,0,0.098,0.024,Math.PI/2);
+    FP.cap(fur,0,-0.11,0,0.082,0.11);
+    FP.ell(o.gloves?0xf6f6f8:furL,0,-0.25,0.01,0.082,0.095,0.075);           /* 圓掌 */
+    [-0.032,0.032].forEach(function(x){
+      FP.ell(furD,x,-0.3,0.068,0.011,0.027,0.011);});                        /* 掌紋小線 */
+    if(o.watch&&side<0){FP.tor(0x22242c,0,-0.18,0,0.088,0.023,Math.PI/2);
+      FP.box(0x3fd2ff,0,-0.18,0.09,0.05,0.06,0.018);}
+    if(o.gloves)FP.tor(0xf6f6f8,0,-0.17,0,0.086,0.022,Math.PI/2);
     FP.build(el);
-    var wr=grp(el,0,-0.27,0);
+    var wr=grp(el,0,-0.26,0);
     return {sh:sh,el:el,wr:wr,fingers:[],thumb:grp(wr,0,0,0)};
   }
   /* ---- 短腳：髖→膝→圓腳 ---- */
@@ -1517,21 +1474,35 @@ function makeMuse(o){
   return h;
 }
 var frameDt=0.016;
+/* 肩部 Z 軸符號（v10 穿模修正，勿寫反）：手臂下垂時，左臂 shz<0 / 右臂 shz>0 = 向外展，
+   反號 = 向身體內收（圓身半寬 0.365m，內收超過約 0.15 就穿肚子/髖部）。
+   只有雙手在身前操作（手機/吉他撥弦/擦櫃檯掃動）才允許小角度內收，且手掌必須在肚皮前方。 */
 function setArm(a,shx,shz,elx,wrx,wrz){
   a.sh.rotation.x=shx;a.sh.rotation.z=shz;a.el.rotation.x=elx;
   a.wr.rotation.x=wrx||0;a.wr.rotation.z=wrz||0;
 }
-/* 雙骨 IK：手掌精確追蹤操作介面目標點（胸部局部座標），肘部自然下垂 */
+/* 雙骨 IK：手掌追蹤操作介面目標點，肘部朝外下垂（不穿身體/頭）
+   v10 穿模根源修正：舊版用程序化舊骨架算 IK（肩高 1.02m、臂長 0.28+0.27m），
+   再把方向套到 GLB 實際關節（肩高 0.72m、臂長 0.23+0.24m），手掌落點比介面低約
+   0.3m，直接穿進機台下半部/板凳/自己肚子。改用角色根座標 + GLB 修正後幾何：
+   肩 (±0.36, 0.74, 0.02)、上臂 0.253m、前臂 0.264m（GLB 放大 1.1 倍後）。 */
+var ikStool=0; /* 站踏台時手部目標扣回踏台高，手仍貼介面、不懸空 overshoot */
+var ikYaw=0,ikPitch=0,ikOffX=0,ikOffY=0; /* 身體搖晃補償（上一幀姿勢，連續動作誤差可忽略） */
 function ikArm(a,side,tx,ty,tz,wrx){
-  /* 目標沿用舊介面座標（以舊胸高 1.15m 為基準），換算到 Muse 胸部（0.72m）：
-     圓掌落點的世界高度/前方距離不變，仍貼在機台介面上 */
-  var S=new THREE.Vector3(side*0.3,0.3,0.02),T=new THREE.Vector3(tx,ty+0.43,tz);
-  var A=0.28,B=0.27;
-  var toT=T.clone().sub(S),d=Math.min(toT.length(),A+B-0.006);
+  /* 目標沿用介面座標：ty 以 1.15m 基準高換算根座標，tz 為前方距離；
+     掌心退後 0.065m（約掌厚），掌面貼按鈕/螢幕但不穿進去 */
+  var S=new THREE.Vector3(side*0.36,0.74,0.02);
+  var T=new THREE.Vector3(tx-ikOffX,ty+1.15-ikStool-ikOffY,tz-0.065);
+  /* 身體 yaw/pitch 會把手臂方向一起轉走，先把目標反轉回身體局部，手才留在介面上 */
+  var pivot=new THREE.Vector3(0,0.74,0);
+  T.sub(pivot).applyAxisAngle(new THREE.Vector3(0,1,0),-ikYaw)
+   .applyAxisAngle(new THREE.Vector3(1,0,0),-ikPitch).add(pivot);
+  var A=0.253,B=0.264;
+  var toT=T.clone().sub(S),d=Math.max(0.18,Math.min(toT.length(),A+B-0.01));
   var dir=toT.normalize();
   T=S.clone().add(dir.clone().multiplyScalar(d));
   var alpha=Math.acos(Math.max(-1,Math.min(1,(A*A+d*d-B*B)/(2*A*d))));
-  var pole=new THREE.Vector3(side*0.25,-1,-0.35);
+  var pole=new THREE.Vector3(side*0.45,-1,-0.4); /* 肘部朝外、向下、微向後，避開圓身與臉頰 */
   var perp=pole.sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize();
   var u=dir.clone().multiplyScalar(Math.cos(alpha)).add(perp.multiplyScalar(Math.sin(alpha)));
   var elbowPos=S.clone().add(u.clone().multiplyScalar(A));
@@ -1547,6 +1518,8 @@ function setLeg(l,hx,hz,kx,ax){
   l.hip.rotation.x=hx;l.hip.rotation.z=hz||0;l.knee.rotation.x=kx;l.ankle.rotation.x=ax||0;
 }
 function animateHuman(h,t){
+  ikStool=h.stoolH||0;
+  ikYaw=h._ikYaw||0;ikPitch=h._ikPitch||0;ikOffX=h._ikOffX||0;ikOffY=h._ikOffY||0;
   var s=h.speed,p=h.phase;
   var beat=t*2.2*s+p;
   h.hips.position.y=h.baseY+Math.sin(beat)*0.014;
@@ -1567,7 +1540,7 @@ function animateHuman(h,t){
     var raise=pulse(t*0.22*s+p)>0.92?1:0;
     ikArm(L,-1,-0.26+Math.sin(a1)*0.08,-0.12+Math.cos(a1)*0.2,0.32,-0.35);
     ikArm(R,1,0.26-Math.sin(a2)*0.08,-0.12+Math.cos(a2)*0.2,0.32,-0.35);
-    if(raise)ikArm(R,1,0.36,0.72,0.26,-0.15);
+    if(raise)ikArm(R,1,0.46,0.62,0.3,-0.15);
     h.hips.rotation.y=Math.sin(a1)*0.09;h.chest.rotation.y=Math.sin(a1+0.5)*0.12;
     h.hips.position.y=h.baseY+Math.abs(Math.sin(a1))*0.025;
     h.curlL=0.25+Math.max(0,Math.sin(a1+1.2))*0.4;h.curlR=0.25+Math.max(0,Math.sin(a2+1.2))*0.4;
@@ -1577,7 +1550,7 @@ function animateHuman(h,t){
     var raise=pulse(t*0.22*s+p)>0.92?1:0;
     ikArm(L,-1,-0.3+Math.cos(a1)*0.14,-0.05+Math.sin(a1)*0.14,0.44,-0.35);
     ikArm(R,1,0.3+Math.cos(a2)*0.14,-0.05+Math.sin(a2)*0.14,0.44,-0.35);
-    if(raise)ikArm(R,1,0.36,0.72,0.26,-0.15);
+    if(raise)ikArm(R,1,0.46,0.62,0.3,-0.15);
     h.hips.rotation.y=Math.sin(a1)*0.09;h.chest.rotation.y=Math.sin(a1+0.5)*0.12;
     h.hips.position.y=h.baseY+Math.abs(Math.sin(a1))*0.025;
     h.curlL=0.25+Math.max(0,Math.sin(a1+1.2))*0.4;h.curlR=0.25+Math.max(0,Math.sin(a2+1.2))*0.4;
@@ -1588,8 +1561,8 @@ function animateHuman(h,t){
     var sweep=Math.sin(t*2.6*s+p);
     ikArm(L,-1,-0.16+sweep*0.11,-0.12,0.4,-0.5);
     ikArm(R,1,0.16+sweep*0.11,-0.12,0.4,-0.5);
-    if(airL)ikArm(L,-1,-0.34,0.72,0.26,-0.12);
-    if(airR)ikArm(R,1,0.34,0.72,0.26,-0.12);
+    if(airL)ikArm(L,-1,-0.46,0.62,0.3,-0.12);
+    if(airR)ikArm(R,1,0.46,0.62,0.3,-0.12);
     h.hips.position.x=sweep*0.035;h.hips.rotation.y=sweep*0.14;
     h.chest.rotation.y=sweep*0.18;h.head.rotation.y=sweep*0.1;
     h.curlL=airL?0.05:0.3;h.curlR=airR?0.05:0.3;h.curlWave=0.22;
@@ -1634,8 +1607,8 @@ function animateHuman(h,t){
     if(ty==='drum')h.toeR=Math.max(0,Math.sin(t*fr*s+p))*0.5;
     h.curlL=h.curlR=0.85;
   }else if(ty==='guitar'){
-    setArm(L,-0.62,0.95,-0.55+Math.sin(t*2.4*s+p)*0.14,-0.3);
-    setArm(R,-0.68,-0.28,-0.85+Math.sin(t*9.5*s+p)*0.3,-0.4);
+    setArm(L,-0.72,-0.42,-0.4+Math.sin(t*2.4*s+p)*0.12,-0.3);
+    setArm(R,-0.62,-0.18,-0.75+Math.sin(t*9.5*s+p)*0.28,-0.4);
     h.hips.rotation.z=Math.sin(t*2.2*s+p)*0.055;h.chest.rotation.y=Math.sin(t*2.2*s+p)*0.09;
     h.head.rotation.z=Math.sin(t*2.2*s+p+0.8)*0.07;
     h.curlL=0.7;h.curlR=0.45;h.curlWave=0.2;
@@ -1644,8 +1617,8 @@ function animateHuman(h,t){
     var st=Math.sin(t*4.6*s+p),st2=Math.sin(t*4.6*s+p+Math.PI);
     h.hips.position.y=h.baseY-0.05+Math.abs(Math.cos(t*4.6*s+p))*0.055;
     h.hips.position.x=st*0.05;h.hips.rotation.y=st*0.16;h.chest.rotation.y=st*0.1;
-    setArm(L,0.55+st*0.12,0.42,-0.35,-0.2);
-    setArm(R,0.55-st*0.12,-0.42,-0.35,-0.2);
+    setArm(L,0.55+st*0.12,-0.42,-0.35,-0.2);
+    setArm(R,0.55-st*0.12,0.42,-0.35,-0.2);
     setLeg(h.legL,Math.max(0,st)*0.55-0.12,0.1,0.25+Math.max(0,-st)*0.75,-0.1+st*0.25);
     setLeg(h.legR,Math.max(0,st2)*0.55-0.12,-0.1,0.25+Math.max(0,-st2)*0.75,-0.1+st2*0.25);
     h.toeL=Math.max(0,-st)*0.6;h.toeR=Math.max(0,-st2)*0.6;
@@ -1655,8 +1628,8 @@ function animateHuman(h,t){
     h.hips.position.y=h.baseY-0.04+Math.abs(Math.sin(db))*0.075;
     h.hips.position.x=ds*0.07;h.hips.rotation.y=ds*0.3;h.hips.rotation.z=ds*0.07;
     h.chest.rotation.y=-ds*0.22;h.chest.rotation.z=-ds*0.06;
-    setArm(L,-0.55+ds*0.75,0.65+Math.cos(db)*0.35,-0.55+Math.max(0,ds)*0.4,-0.25);
-    setArm(R,-0.55-ds*0.75,-0.65+Math.cos(db)*0.35,-0.55+Math.max(0,-ds)*0.4,-0.25);
+    setArm(L,-0.55+ds*0.75,-(0.6+Math.cos(db)*0.3),-0.55+Math.max(0,ds)*0.4,-0.25);
+    setArm(R,-0.55-ds*0.75,0.6+Math.cos(db)*0.3,-0.55+Math.max(0,-ds)*0.4,-0.25);
     setLeg(h.legL,ds*0.55,0.16+Math.max(0,ds)*0.22,0.2+Math.max(0,-ds)*0.85,-0.08+ds*0.3);
     setLeg(h.legR,-ds*0.55,-0.16-Math.max(0,-ds)*0.22,0.2+Math.max(0,ds)*0.85,-0.08-ds*0.3);
     h.toeL=Math.max(0,-ds)*0.65;h.toeR=Math.max(0,ds)*0.65;
@@ -1667,8 +1640,8 @@ function animateHuman(h,t){
     setLeg(h.legL,-1.42,0.1,1.38,-0.12);
     setLeg(h.legR,-1.42,-0.1,1.38,-0.12+Math.sin(t*3.1*s+p)*0.14);
     h.toeR=Math.max(0,Math.sin(t*3.1*s+p))*0.4;
-    setArm(L,-0.52,0.24,-1.05,-0.35);
-    setArm(R,-0.52,-0.24,-1.08+Math.sin(t*1.7*s+p)*0.05,-0.35);
+    setArm(L,-0.62,0.16,-1.18,-0.35);
+    setArm(R,-0.62,-0.16,-1.22+Math.sin(t*1.7*s+p)*0.05,-0.35);
     h.head.rotation.x=0.46+Math.sin(t*0.7*s+p)*0.04;
     h.curlL=0.75;h.curlR=0.8;h.curlWave=0.12;
   }else if(ty==='walk'&&h.walk){
@@ -1688,16 +1661,16 @@ function animateHuman(h,t){
     h.hips.position.y=h.baseY-0.02+Math.abs(Math.cos(gp))*0.04;
     h.hips.position.x=gait*0.025;h.hips.rotation.y=gait*0.13;h.hips.rotation.z=gait*0.045;
     h.chest.rotation.y=-gait*0.16;h.spine.rotation.x=0.07;
-    setArm(L,gait*0.55,0.14,-0.35-Math.max(0,-gait)*0.4,-0.1);
-    setArm(R,-gait*0.55,-0.14,-0.35-Math.max(0,gait)*0.4,-0.1);
+    setArm(L,gait*0.55,-0.18,-0.35-Math.max(0,-gait)*0.4,-0.1);
+    setArm(R,-gait*0.55,0.18,-0.35-Math.max(0,gait)*0.4,-0.1);
     setLeg(h.legL,gait*0.62,0.035,0.12+Math.max(0,Math.cos(gp))*0.75,-0.05+gait*0.28);
     setLeg(h.legR,-gait*0.62,-0.035,0.12+Math.max(0,-Math.cos(gp))*0.75,-0.05-gait*0.28);
     h.toeL=Math.max(0,-gait)*0.55;h.toeR=Math.max(0,gait)*0.55;
     h.head.rotation.y=Math.sin(t*0.45+p)*0.3;h.head.rotation.x=0.05;
     h.curlL=h.curlR=0.3;
   }else{ /* idle 看手機 */
-    setArm(L,-0.55,0.22,-1.12,-0.3);
-    setArm(R,-0.55,-0.22,-1.18+Math.sin(t*1.9*s+p)*0.05,-0.3);
+    setArm(L,-0.62,0.16,-1.18,-0.3);
+    setArm(R,-0.62,-0.16,-1.22+Math.sin(t*1.9*s+p)*0.05,-0.3);
     h.head.rotation.x=0.44;h.curlL=0.75;h.curlR=0.8;
   }
   /* ---- 次級運動：呼吸 / 眨眼 / 髮束 / 手指 / 趾 ---- */
@@ -1722,38 +1695,65 @@ function animateHuman(h,t){
   var dx=h.g.position.x-camera.position.x,dz=h.g.position.z-camera.position.z;
   var near=!SOFT_GL&&dx*dx+dz*dz<36; /* 6m 內才顯示手指/眼皮等小部件 */
   if(h._near!==near){h._near=near;h.detail.forEach(function(d){d.visible=near&&!h.glb;});}
+  /* 記錄本幀身體姿勢供下一幀 IK 補償（分支在 IK 之後才改 hips/chest 搖晃） */
+  h._ikYaw=h.hips.rotation.y+h.chest.rotation.y;
+  h._ikPitch=h.hips.rotation.x+h.spine.rotation.x+h.chest.rotation.x;
+  h._ikOffX=h.hips.position.x;h._ikOffY=h.hips.position.y-h.baseY;
   syncGLBJoints(h); /* GLB 關節跟隨程序化骨架（打機台/走動/坐姿） */
 }
 /* NPC 玩家：Muse 基底，站在機台正面圓掌貼介面，毛色/圍巾/配件各異（分幀建構不堵載入） */
 var npcs=[],npcQueue=[];
+/* 小板凳/踏台：高機台（miamia 按鍵環上緣、CHUNISUM AIR、jubeet 上排）與櫃檯太高時，
+   小人站黑踏台上，腳貼凳面；碰撞只包凳身，不擋玩家走道 */
+function addStool(gx,gz,ry,hgt,round){
+  var g=new THREE.Group();g.position.set(X(gx),0,Z(gz));g.rotation.y=ry;scene.add(g);
+  if(round){ /* 櫃檯後黑高腳凳 */
+    cyl(g,0.27,0.27,0.055,0x1c1e24,0,hgt-0.028,0,{rough:0.45});
+    cyl(g,0.035,0.035,hgt-0.05,0x2c2f38,0,(hgt-0.05)/2,0,{rough:0.35,metal:0.6});
+    cyl(g,0.24,0.26,0.035,0x23262e,0,0.018,0,{rough:0.5});
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.19,0.014,8,28),mat(0x3a3e46,0.35,0.7));
+    ring.rotation.x=Math.PI/2;ring.position.y=0.11;g.add(ring);
+  }else{ /* 低踏台：防滑面 + 四腳 + 側板 */
+    box(g,0.68,0.05,0.54,0x1c1e24,0,hgt-0.025,0,{rough:0.55});
+    box(g,0.6,0.018,0.46,0x2e323c,0,hgt+0.004,0,{rough:0.9,shadow:false});
+    [[-0.29,-0.21],[0.29,-0.21],[-0.29,0.21],[0.29,0.21]].forEach(function(q){
+      box(g,0.055,hgt-0.05,0.055,0x23262e,q[0],(hgt-0.05)/2,q[1],0,{rough:0.5});});
+    box(g,0.62,0.035,0.035,0x2c2f38,0,0.045,0.21,0,{rough:0.5});
+    box(g,0.62,0.035,0.035,0x2c2f38,0,0.045,-0.21,0,{rough:0.5});
+  }
+  return g;
+}
 function placeNPC(gx,gz,face,type,o){
-  var h=makeMuse(Object.assign({type:type},o||{}));
-  h.g.position.set(X(gx),0,Z(gz));
+  o=o||{};
+  var h=makeMuse(Object.assign({type:type},o));
+  if(o.stool){addStool(gx,gz,FACE_RY[face]+Math.PI,o.stool,false);
+    h.stoolH=o.stool;addCollider(gx,gz,0.95,0.8);}
+  h.g.position.set(X(gx),o.stool||0,Z(gz));
   h.g.rotation.y=FACE_RY[face]+Math.PI; /* 面向機台 */
   h.faceYaw=h.g.rotation.y;
   scene.add(h.g);npcs.push(h);return h;
 }
-npcQueue.push(function(){placeNPC(5.43,2.68,'S','miamia',{shirt:0xf2f2f4,accent:0x2c3550,pants:0x22242c,gloves:true,height:1.02,watch:true});});
-npcQueue.push(function(){placeNPC(6.77,2.68,'S','miamia',{shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,gloves:true,hairStyle:'cap',capColor:0x2c2f38,height:0.97,graphic:'disc'});});
-npcQueue.push(function(){placeNPC(2.48,1.93,'E','miamia',{shirt:0x3a6ea8,accent:0xffd23c,pants:0x1c1e24,gloves:true,hairStyle:'pony',hair:0x3d2a1a,bottom:'shorts',height:0.95});});
-npcQueue.push(function(){placeNPC(4.47,10.27,'W','miamia',{shirt:0xf6d8e8,accent:0xd84a8e,pants:0x2c3550,hairStyle:'bun',hair:0x4a2e1e,gloves:true,height:0.96,bag:0x8a5a7a});});
-npcQueue.push(function(){placeNPC(4.47,13.73,'W','miamia',{shirt:0x22242c,accent:0x3fd2ff,pants:0x3a3e4a,gloves:true,height:1.04,graphic:'zip',sleeve:'long'});});
-npcQueue.push(function(){placeNPC(9.85,9.7,'E','slide',{shirt:0xf2f2f4,accent:0x7a3cff,pants:0x22242c,bottom:'shorts',height:1.0,graphic:'stripe'});});
-npcQueue.push(function(){placeNPC(9.85,11.7,'E','slide',{shirt:0x2e4a3a,accent:0xffd23c,pants:0x1c1e24,headphones:true,height:1.03});});
-npcQueue.push(function(){placeNPC(9.85,13.7,'E','slide',{shirt:0x4a4a3a,accent:0xe8e2d4,pants:0x2c2f38,hairStyle:'long',hair:0x2a2018,height:0.98,bottom:'skirt'});});
-npcQueue.push(function(){placeNPC(9.85,15.6,'E','slide',{shirt:0x9aa0aa,accent:0x22242c,pants:0x22242c,height:1.05,mask:true});});
-npcQueue.push(function(){placeNPC(1.9,23.35,'S','sond',{shirt:0x1e3a2a,accent:0x1fd66a,pants:0x22242c,height:1.01,graphic:'zip',sleeve:'long'});});
-npcQueue.push(function(){placeNPC(6.3,23.35,'S','sond',{shirt:0x2c3550,accent:0x8fd4ff,pants:0x1c1e24,height:0.98,watch:true});});
-npcQueue.push(function(){placeNPC(2.7,18.05,'N','drum',{shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,sticks:true,hairStyle:'cap',capColor:0x6e4a2a,height:1.0});});
-npcQueue.push(function(){placeNPC(5.8,18.15,'N','guitar',{shirt:0xf2f2f4,accent:0x22242c,pants:0x22242c,height:1.03,graphic:'disc'});});
-npcQueue.push(function(){placeNPC(18.15,3.0,'W','taiko',{shirt:0xc0392b,accent:0xffffff,pants:0x2c2f38,sticks:true,hairStyle:'cap',capColor:0x22242c,height:0.99});});
-npcQueue.push(function(){placeNPC(18.15,7.0,'W','taiko',{shirt:0x2a3a5e,accent:0xffd23c,pants:0x1c1e24,sticks:true,height:1.04});});
-npcQueue.push(function(){placeNPC(24.7,7.9,'W','ddp',{shirt:0x9aa0aa,accent:0xf05f9e,pants:0x22242c,bottom:'shorts',height:1.0,shoes:0xff8fb8});});
-npcQueue.push(function(){placeNPC(24.85,3.1,'W','danserush',{shirt:0x3a6ea8,accent:0x9fe8ff,pants:0x22242c,hairStyle:'bun',hair:0x2a2018,height:0.97,graphic:'stripe'});});
-npcQueue.push(function(){placeNPC(4.05,26.6,'E','piano',{shirt:0x2a2418,accent:0xc9a24a,pants:0x22242c,hairStyle:'long',hair:0x1c1510,height:0.96,sleeve:'long'});});
-npcQueue.push(function(){placeNPC(4.0,27.7,'W','jubeet',{shirt:0x22242c,accent:0xffd23c,pants:0x3a3e4a,height:1.02,headphones:true});});
-npcQueue.push(function(){placeNPC(2.7,28.7,'N','iidy',{shirt:0x5e2a3a,accent:0xff9fd2,pants:0x22242c,height:1.0,graphic:'zip'});});
-npcQueue.push(function(){placeNPC(6.0,28.8,'N','popm',{shirt:0xf2e8d8,accent:0x2e6fd8,pants:0x3a4a6e,hairStyle:'pony',hair:0x5a3d24,height:0.95,bottom:'skirt'});});
+npcQueue.push(function(){placeNPC(5.43,2.68,'S','miamia',{stool:0.16,shirt:0xf2f2f4,accent:0x2c3550,pants:0x22242c,gloves:true,height:1.02,watch:true});});
+npcQueue.push(function(){placeNPC(6.77,2.68,'S','miamia',{stool:0.16,shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,gloves:true,hairStyle:'cap',capColor:0x2c2f38,height:0.97,graphic:'disc'});});
+npcQueue.push(function(){placeNPC(2.48,1.93,'E','miamia',{stool:0.16,shirt:0x3a6ea8,accent:0xffd23c,pants:0x1c1e24,gloves:true,hairStyle:'pony',hair:0x3d2a1a,bottom:'shorts',height:0.95});});
+npcQueue.push(function(){placeNPC(4.47,10.27,'W','miamia',{stool:0.16,shirt:0xf6d8e8,accent:0xd84a8e,pants:0x2c3550,hairStyle:'bun',hair:0x4a2e1e,gloves:true,height:0.96,bag:0x8a5a7a});});
+npcQueue.push(function(){placeNPC(4.47,13.73,'W','miamia',{stool:0.16,shirt:0x22242c,accent:0x3fd2ff,pants:0x3a3e4a,gloves:true,height:1.04,graphic:'zip',sleeve:'long'});});
+npcQueue.push(function(){placeNPC(10.1,9.7,'E','slide',{stool:0.22,shirt:0xf2f2f4,accent:0x7a3cff,pants:0x22242c,bottom:'shorts',height:1.0,graphic:'stripe'});});
+npcQueue.push(function(){placeNPC(10.1,11.7,'E','slide',{stool:0.22,shirt:0x2e4a3a,accent:0xffd23c,pants:0x1c1e24,headphones:true,height:1.03});});
+npcQueue.push(function(){placeNPC(10.1,13.7,'E','slide',{stool:0.22,shirt:0x4a4a3a,accent:0xe8e2d4,pants:0x2c2f38,hairStyle:'long',hair:0x2a2018,height:0.98,bottom:'skirt'});});
+npcQueue.push(function(){placeNPC(10.1,15.6,'E','slide',{stool:0.22,shirt:0x9aa0aa,accent:0x22242c,pants:0x22242c,height:1.05,mask:true});});
+npcQueue.push(function(){placeNPC(1.9,23.6,'S','sond',{shirt:0x1e3a2a,accent:0x1fd66a,pants:0x22242c,height:1.01,graphic:'zip',sleeve:'long'});});
+npcQueue.push(function(){placeNPC(6.3,23.6,'S','sond',{shirt:0x2c3550,accent:0x8fd4ff,pants:0x1c1e24,height:0.98,watch:true});});
+npcQueue.push(function(){placeNPC(3.05,17.55,'N','drum',{shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,sticks:true,hairStyle:'cap',capColor:0x6e4a2a,height:1.0});});
+npcQueue.push(function(){placeNPC(5.45,18.0,'N','guitar',{shirt:0xf2f2f4,accent:0x22242c,pants:0x22242c,height:1.03,graphic:'disc'});});
+npcQueue.push(function(){placeNPC(17.85,3.0,'W','taiko',{shirt:0xc0392b,accent:0xffffff,pants:0x2c2f38,sticks:true,hairStyle:'cap',capColor:0x22242c,height:0.99});});
+npcQueue.push(function(){placeNPC(17.85,7.0,'W','taiko',{shirt:0x2a3a5e,accent:0xffd23c,pants:0x1c1e24,sticks:true,height:1.04});});
+npcQueue.push(function(){placeNPC(25.5,7.9,'W','ddp',{shirt:0x9aa0aa,accent:0xf05f9e,pants:0x22242c,bottom:'shorts',height:1.0,shoes:0xff8fb8});});
+npcQueue.push(function(){placeNPC(25.5,3.1,'W','danserush',{shirt:0x3a6ea8,accent:0x9fe8ff,pants:0x22242c,hairStyle:'bun',hair:0x2a2018,height:0.97,graphic:'stripe'});});
+npcQueue.push(function(){placeNPC(4.5,26.6,'E','piano',{shirt:0x2a2418,accent:0xc9a24a,pants:0x22242c,hairStyle:'long',hair:0x1c1510,height:0.96,sleeve:'long'});});
+npcQueue.push(function(){placeNPC(3.85,27.7,'W','jubeet',{stool:0.18,shirt:0x22242c,accent:0xffd23c,pants:0x3a3e4a,height:1.02,headphones:true});});
+npcQueue.push(function(){placeNPC(2.7,28.3,'N','iidy',{shirt:0x5e2a3a,accent:0xff9fd2,pants:0x22242c,height:1.0,graphic:'zip'});});
+npcQueue.push(function(){placeNPC(6.0,28.35,'N','popm',{shirt:0xf2e8d8,accent:0x2e6fd8,pants:0x3a4a6e,hairStyle:'pony',hair:0x5a3d24,height:0.95,bottom:'skirt'});});
 npcQueue.push(function(){placeNPC(11.55,7.2,'E','sit',{shirt:0x2c2f38,accent:0x8fd4ff,pants:0x22242c,phone:true,height:1.0});});
 npcQueue.push(function(){placeNPC(13.65,10.6,'W','sit',{shirt:0x6a707c,accent:0xffd23c,pants:0x2c2f38,phone:true,hairStyle:'bun',hair:0x3d2a1a,height:0.97});});
 /* 走動 NPC：中央走道與舞蹈區南休息區來回 */
@@ -1773,10 +1773,12 @@ var yuCloth=null;
 var YU_LINES=['想吃竹筍炒肉絲嗎 拎老北一定會招待你','給我過來','到底是誰借店裡安全帽又沒還！','NiMaSBGA'];
 var yuLineIdx=0;
 npcQueue.push(function(){yu=makeMuse({type:'yu',fur:0xe3cda6,shirt:0x5e7a9e,accent:0x2c4a6e,fringe:true,glasses:true,beard:true,height:1.03,phone:true});
-yu.g.position.set(X(15.55),0,Z(24.8));yu.g.rotation.y=-Math.PI/2;yu.faceYaw=-Math.PI/2;scene.add(yu.g);
-interactables.push({name:'Yu',desc:'',gx:13.6,gz:24.8,yu:true});
-interactables.push({name:'兌幣 / 儲值',desc:'櫃檯南端可以兌幣和儲值卡加值，半夜進門也靠這張卡。',gx:13.6,gz:28.7});
-interactables.push({name:'展示櫃',desc:'玻璃展示櫃裡放著景品和店內周邊，簽名橫幅就在旁邊。',gx:16.5,gz:21.8});
+addStool(15.55,25.87,-Math.PI/2,0.3,true); /* Yu 站黑高腳凳，眼睛/胸口高出 1.05m 檯面看得到玩家 */
+yu.stoolH=0.3;
+yu.g.position.set(X(15.55),0.3,Z(25.87));yu.g.rotation.y=-Math.PI/2;yu.faceYaw=-Math.PI/2;scene.add(yu.g);
+interactables.push({name:'Yu',desc:'',gx:12.9,gz:25.9,yu:true});
+interactables.push({name:'兌幣 / 儲值',desc:'櫃檯零錢盤旁可以兌幣和儲值卡加值，半夜進門也靠這張卡。',gx:12.9,gz:25.0});
+interactables.push({name:'展示櫃',desc:'櫃檯南端玻璃展示櫃裡放著景品和店內周邊，旁邊是 L 型櫃檯轉角。',gx:12.9,gz:28.8});
 interactables.push({name:'休息區',desc:'長椅休息區，排隊等機台或吃東西都坐這邊。',gx:5.9,gz:30.4});
 interactables.push({name:'置物櫃',desc:'置物櫃可以放包包和外套，打機前先寄放。',gx:2.2,gz:14.8});
 interactables.push({name:'出入口',desc:'感應自動門，靠近就會開。半夜要用儲值卡進門。',gx:12.6,gz:35.4});
@@ -1784,7 +1786,9 @@ yuCloth=(function(){
   var CL=new Part();
   CL.ell(0xf2f2f4,0,-0.03,0,0.055,0.02,0.07);
   CL.ell(0xdfe6ec,0.02,-0.05,0.03,0.04,0.018,0.05);
-  var m=CL.build(yu.armR.wr);m.userData.keepVisible=true;m.position.set(0,-0.08,0.02);m.visible=false;return m;
+  var m=CL.build(yu.armR.wr);m.userData.keepVisible=true;m.position.set(0,-0.08,0.02);m.visible=false;
+  if(yu.joints&&yu.joints.handR)yu.joints.handR.add(m); /* GLB 已先換入時直接掛 GLB 手，不留在舊手腕 */
+  return m;
 })();
 });
 function animateYu(t){
@@ -1809,20 +1813,20 @@ function animateYu(t){
   if(yuCloth)yuCloth.visible=(cycle===1);
   if(cycle===0){ /* 滑手機 */
     yu.head.rotation.x=distP<2.2?0.12:0.45;
-    setArm(yu.armL,-0.55,0.22,-1.12,-0.3);
-    setArm(yu.armR,-0.55,-0.22,-1.18+Math.sin(t*2.3)*0.06,-0.3);
+    setArm(yu.armL,-0.62,0.16,-1.18,-0.3);
+    setArm(yu.armR,-0.62,-0.16,-1.22+Math.sin(t*2.3)*0.06,-0.3);
     yu.curlL=0.75;yu.curlR=0.8;
   }else if(cycle===1){ /* 擦櫃檯 */
     yu.head.rotation.x=0.3;
     var wipe=Math.sin(t*3.4);
-    setArm(yu.armR,-0.88,-0.2+wipe*0.4,-0.22,-0.55);
-    setArm(yu.armL,-0.42,0.3,-0.45,-0.3);
+    setArm(yu.armR,-1.3,-0.05+wipe*0.35,-0.5,-0.55);
+    setArm(yu.armL,-1.25,-0.35,-0.5,-0.3);
     yu.hips.rotation.z=wipe*0.045;yu.chest.rotation.y=wipe*0.12;
     yu.curlL=0.4;yu.curlR=0.85;
   }else{ /* 揮手 */
     yu.head.rotation.x=0.04;
-    setArm(yu.armR,-2.72,-0.4+Math.sin(t*7)*0.38,-0.28+Math.sin(t*7+0.6)*0.28,-0.15);
-    setArm(yu.armL,-0.16,0.14,-0.32,-0.1);
+    setArm(yu.armR,-2.72,0.42+Math.sin(t*7)*0.3,-0.28+Math.sin(t*7+0.6)*0.28,-0.15);
+    setArm(yu.armL,-0.16,-0.18,-0.32,-0.1);
     yu.curlL=0.3;yu.curlR=0.08;yu.curlWave=0.15;
   }
   /* 共用次級運動（呼吸/眨眼/髮/指）借 animateHuman 尾段邏輯 */
@@ -1870,8 +1874,8 @@ function updatePlayer(t,dt){
   var swing=Math.sin(ph)*(0.8+runAmp*0.45)*amp;
   h.armL.sh.rotation.x=swing+(air?-2.5:0.05);
   h.armR.sh.rotation.x=-swing+(air?-2.5:0.05);
-  h.armL.sh.rotation.z=0.3+Math.sin(t*1.7)*0.05+amp*0.14+(air?0.6:0);
-  h.armR.sh.rotation.z=-0.3-Math.sin(t*1.7+1)*0.05-amp*0.14-(air?0.6:0);
+  h.armL.sh.rotation.z=-(0.28+Math.sin(t*1.7)*0.04+amp*0.12+(air?0.42:0));
+  h.armR.sh.rotation.z=0.28-Math.sin(t*1.7+1)*0.04+amp*0.12+(air?0.42:0);
   h.armL.el.rotation.x=-0.4-Math.max(0,-swing)*0.6-(air?0.3:0);
   h.armR.el.rotation.x=-0.4-Math.max(0,swing)*0.6-(air?0.3:0);
   h.legL.hip.rotation.x=-swing*1.05+(air?0.6:0);
@@ -1944,31 +1948,70 @@ bindBtn('runBtn',function(){runHeld=true;},function(){runHeld=false;});
   },true);
   update();
 })();
-/* 拖曳轉鏡頭：往右拖，鏡頭往右轉 */
+/* 鏡頭縮放：目標距離 + 緩動跟隨（主迴圈每幀趨近，不跳格）。
+   手機雙指捏合：指距比即時對應距離，捏多少縮多少；
+   電腦滾輪：乘法步進，近看細節與拉遠全景手感一致；
+   單指/滑鼠拖曳轉視角（往右拖，鏡頭往右轉）。
+   搖桿與跑/跳鈕是獨立元素、各自捕捉指標，不會誤觸縮放；
+   一指搖桿移動 + 一指畫面拖曳轉視角可同時進行。 */
+var CAM_MIN=1.5,CAM_MAX=15; /* 最近近看機台/人物細節，最遠看全店與店外招牌 */
+var camDist=10.2,camDistTarget=10.2,camFracSm=null;
+function clampCamDist(d){return Math.max(CAM_MIN,Math.min(CAM_MAX,d));}
 var drag={id:null,x:0,y:0,moved:0};
+var camPtrs=new Map(); /* canvas 上的指標 id -> {x,y} */
+var pinch=null; /* {d0:起始指距, dist0:起始目標距離} */
+function pinchDist(){
+  var p=Array.from(camPtrs.values());
+  return Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+}
 renderer.domElement.addEventListener('pointerdown',function(e){
-  drag.id=e.pointerId;drag.x=e.clientX;drag.y=e.clientY;drag.moved=0;
+  try{renderer.domElement.setPointerCapture(e.pointerId);}catch(_){}
+  camPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(camPtrs.size===2){
+    pinch={d0:Math.max(pinchDist(),1),dist0:camDistTarget};
+    drag.id=null;drag.moved=999; /* 捏合不算點按，不誤關對話 */
+  }else if(camPtrs.size===1){
+    drag.id=e.pointerId;drag.x=e.clientX;drag.y=e.clientY;drag.moved=0;
+  }
 });
 renderer.domElement.addEventListener('pointermove',function(e){
+  if(camPtrs.has(e.pointerId))camPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&camPtrs.size>=2){
+    var d=pinchDist();
+    if(d>8)camDistTarget=clampCamDist(pinch.dist0*pinch.d0/d);
+    return; /* 捏合中只縮放，不與轉視角打架 */
+  }
   if(drag.id!==e.pointerId)return;
   var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
   drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
   player.yaw-=dx*0.0052;
   player.pitch=Math.max(0.05,Math.min(1.25,player.pitch+dy*0.004));
 });
-renderer.domElement.addEventListener('pointerup',function(e){
-  if(drag.id===e.pointerId&&drag.moved<6&&document.body.classList.contains('dialogOpen'))closeDialog();
-  drag.id=null;
-});
+function camPtrEnd(e){
+  var wasDrag=drag.id===e.pointerId;
+  camPtrs.delete(e.pointerId);
+  if(camPtrs.size<2)pinch=null;
+  if(wasDrag&&drag.moved<6&&document.body.classList.contains('dialogOpen'))closeDialog();
+  if(camPtrs.size===1){
+    /* 捏合放開一指：剩下那指接手拖曳，錨點重置、視角不跳 */
+    var id=camPtrs.keys().next().value,p=camPtrs.get(id);
+    drag.id=id;drag.x=p.x;drag.y=p.y;drag.moved=999;
+  }else if(camPtrs.size===0){drag.id=null;}
+}
+renderer.domElement.addEventListener('pointerup',camPtrEnd);
+renderer.domElement.addEventListener('pointercancel',camPtrEnd);
 renderer.domElement.addEventListener('wheel',function(e){
-  camDist=Math.max(3.2,Math.min(10,camDist+e.deltaY*0.01));
-},{passive:true});
-var camDist=10.2;
+  e.preventDefault();
+  var dy=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?innerHeight:1);
+  /* 一般滾輪一格約 ±17%；觸控板捏合送 ctrl+wheel 且 delta 小，放大倍率 */
+  camDistTarget=clampCamDist(camDistTarget*Math.exp(dy*(e.ctrlKey?0.008:0.0016)));
+},{passive:false});
 /* 碰撞：圓 vs AABB 推擠 */
 function collide(px,pz,r){
   for(var iter=0;iter<3;iter++){
     for(var i=0;i<colliders.length;i++){
       var c=colliders[i];
+      if(c.door&&c.door.open>0.65)continue; /* WC 門開著不擋路 */
       var nx=Math.max(c.x1,Math.min(px,c.x2)),nz=Math.max(c.z1,Math.min(pz,c.z2));
       var dx=px-nx,dz=pz-nz,d2=dx*dx+dz*dz;
       if(d2<r*r){
@@ -1982,12 +2025,13 @@ function collide(px,pz,r){
       }
     }
   }
-  px=Math.max(X(-7),Math.min(X(33),px));
+  px=Math.max(X(-7),Math.min(X(37),px));
   pz=Math.max(Z(-0.6),Math.min(Z(41.5),pz));
   return [px,pz];
 }
 function pointBlocked(px,pz,pad){
   for(var i=0;i<colliders.length;i++){var c=colliders[i];
+    if(c.door&&c.door.open>0.65)continue;
     if(px>c.x1-pad&&px<c.x2+pad&&pz>c.z1-pad&&pz<c.z2+pad)return true;}
   return false;
 }
@@ -2051,13 +2095,13 @@ var mini=document.getElementById('minimap').getContext('2d');
 var full=document.getElementById('fullMapCanvas').getContext('2d');
 function drawPlanShape(g,scale,ox,oy,labels){
   function px(gx){return ox+gx*scale;}function pz(gz){return oy+gz*scale;}
-  g.fillStyle='#23262e';g.fillRect(px(-6),pz(32),44*scale,11*scale);
-  g.fillStyle='#5a5e66';g.fillRect(px(-6),pz(32),44*scale,3*scale);
-  g.fillStyle='#f2c41c';g.fillRect(px(-6),pz(35),44*scale,scale*0.28);
-  g.fillStyle='#1d2a4d';g.fillRect(px(0),pz(0),32*scale,32*scale);
+  g.fillStyle='#23262e';g.fillRect(px(-6),pz(32),48*scale,11*scale);
+  g.fillStyle='#5a5e66';g.fillRect(px(-6),pz(32),48*scale,3*scale);
+  g.fillStyle='#f2c41c';g.fillRect(px(-6),pz(35),48*scale,scale*0.28);
+  g.fillStyle='#1d2a4d';g.fillRect(px(0),pz(0),36*scale,32*scale); /* 店面 36(東西) x 32(南北) */
   g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=1;
-  for(var i=0;i<=32;i++){g.beginPath();g.moveTo(px(i),pz(0));g.lineTo(px(i),pz(32));g.stroke();
-    g.beginPath();g.moveTo(px(0),pz(i));g.lineTo(px(32),pz(i));g.stroke();}
+  for(var i=0;i<=36;i++){g.beginPath();g.moveTo(px(i),pz(0));g.lineTo(px(i),pz(32));g.stroke();}
+  for(var j=0;j<=32;j++){g.beginPath();g.moveTo(px(0),pz(j));g.lineTo(px(36),pz(j));g.stroke();}
   PLAN.solids.forEach(function(s){
     g.fillStyle='#4a2a30';g.fillRect(px(s[0]),pz(s[1]),s[2]*scale,s[3]*scale);
     g.strokeStyle='rgba(230,60,45,.75)';g.lineWidth=Math.max(1.4,scale*0.09);
@@ -2066,27 +2110,57 @@ function drawPlanShape(g,scale,ox,oy,labels){
       g.moveTo(px(s[0]+k),pz(s[1]+s[3]));g.lineTo(px(s[0]+k+s[3]),pz(s[1]));g.stroke();}
     g.restore();
   });
+  /* 廁所走道（2.5 格）+ 門廳 + 走道端洗手台，與場景/碰撞同座標 */
+  g.fillStyle='#2b5a78';g.fillRect(px(27),pz(12.5),2.5*scale,12.5*scale);
+  g.fillRect(px(29.5),pz(16.8),6.5*scale,3.4*scale);
+  g.fillStyle='#bfe6ff';g.fillRect(px(27.3),pz(24.15),1.9*scale,0.85*scale);
+  if(labels){g.save();g.translate(px(28.25),pz(14.6));g.rotate(Math.PI/2);
+    g.fillStyle='#dff2ff';g.font='700 '+Math.max(11,scale*0.5)+'px sans-serif';g.textAlign='center';
+    g.fillText('廁所走道 2.5格',0,0);g.restore();
+    g.fillStyle='#dff2ff';g.font='700 '+Math.max(10,scale*0.44)+'px sans-serif';g.textAlign='center';
+    g.fillText('洗手台',px(28.25),pz(23.55));}
   CABINETS.forEach(function(c){
     g.fillStyle=c[0]==='miamia'?'#ff8fd8':'#5fb8e8';
-    var horiz=(c[4]==='E'||c[4]==='W');
-    /* miamia 地圖 footprint = GLB 實際佔地 1.74m 寬 x (機身+地墊)1.83m 深，中心沿正面偏 0.465m */
-    var w=c[0]==='miamia'?(horiz?3.05:2.9):(horiz?1.9:2.9);
-    var d=c[0]==='miamia'?(horiz?2.9:3.05):(horiz?2.9:1.9);
-    var ox=c[0]==='miamia'?FACE_VEC[c[4]][0]*0.775:0,oz=c[0]==='miamia'?FACE_VEC[c[4]][1]*0.775:0;
+    var horiz=(c[4]==='E'||c[4]==='W'),fv=FACE_VEC[c[4]],sv=[fv[1],-fv[0]];
+    var w,d,ox,oz;
+    if(c[0]==='miamia'){
+      /* miamia 地圖 footprint = GLB 實際佔地 1.74m 寬 x (機身+地墊)1.83m 深，中心沿正面偏 0.465m */
+      w=horiz?3.05:2.9;d=horiz?2.9:3.05;ox=fv[0]*0.775;oz=fv[1]*0.775;
+    }else{
+      /* 其餘機台 footprint = Blender GLB 實際佔地（GITADOTA 分兩半） */
+      var mt=MODEL_TYPES[c[0]];
+      var mw=c[0]==='gitadota'?1.19:mt.w;
+      w=(horiz?mt.d:mw)/TILE;d=(horiz?mw:mt.d)/TILE;
+      ox=(fv[0]*mt.off+sv[0]*(mt.xoff||0))/TILE;
+      oz=(fv[1]*mt.off+sv[1]*(mt.xoff||0))/TILE;
+    }
     g.fillRect(px(c[2]+ox-w/2),pz(c[3]+oz-d/2),w*scale,d*scale);
     if(labels){g.fillStyle='#dff2ff';g.font='700 '+Math.max(11,scale*0.52)+'px sans-serif';
-      g.textAlign='center';g.fillText(c[1].replace('DanceDanceRevolusion','DDP').replace('Danserush Stardam','Danserush'),
+      g.textAlign='center';g.fillText(c[1].replace('DanceDanceRevolusion','DDP').replace('Danserush Stardam','Danserush')
+        .replace('GITADOTA DrumMenya','DrumMenya').replace('GITADOTA GuitarFreeks','GuitarFreeks')
+        .replace('SOND VOLTEKS','VOLTEKS').replace('beatmenia IIDY','IIDY'),
         px(c[2]),pz(c[3])+scale*0.18);}
   });
-  g.fillStyle='#f5c86b';g.fillRect(px(13.75),pz(21.2),1.1*scale,7.2*scale);
+  /* 招牌（店外南牆） */
+  g.fillStyle='#2e7bff';g.fillRect(px(5.23),pz(32.1),8.33*scale,1.58*scale);
+  if(labels){g.fillStyle='#dff2ff';g.font='700 '+scale*0.55+'px sans-serif';g.textAlign='center';
+    g.fillText('招牌',px(9.4),pz(33.05));}
+  g.fillStyle='#f5c86b';g.fillRect(px(13.67),pz(20.62),1.26*scale,8.88*scale); /* 主櫃檯 gz20.62..29.5 */
+  g.fillRect(px(13.67),pz(27.15),4.33*scale,0.7*scale); /* L 型橫邊東伸貼實心牆 gx18 */
   if(labels){g.fillStyle='#ffe9b0';g.font='700 '+scale*0.6+'px sans-serif';g.textAlign='center';
-    g.fillText('櫃檯',px(14.3),pz(24.8));g.fillText('WC 2',px(30.2),pz(14.6));
-    g.fillText('WC 1',px(30.2),pz(22.4));g.fillText('出入口',px(13.3),pz(31.2));}
+    g.fillText('櫃檯',px(16.4),pz(24.2));g.fillText('WC 2',px(32.75),pz(14.6));
+    g.fillText('WC 1',px(32.75),pz(22.4));g.fillText('出入口',px(13.3),pz(31.2));}
   PLAN.walls.forEach(function(s){
     g.strokeStyle=s[4]==='solid'?'#e63c2d':(s[4]==='yellow'?'#f7d34a':'#aab4c2');
     g.lineWidth=Math.max(2,scale*0.16);g.lineCap='round';
     g.beginPath();g.moveTo(px(s[0]),pz(s[1]));g.lineTo(px(s[2]),pz(s[3]));g.stroke();
   });
+  /* 舞蹈區入口缺口標示（南牆西段，照標註圖） */
+  g.strokeStyle='#35e0d0';g.lineWidth=Math.max(3,scale*0.24);g.lineCap='round';
+  g.beginPath();g.moveTo(px(PLAN.danceEntrance[0]),pz(PLAN.danceEntrance[2]));
+  g.lineTo(px(PLAN.danceEntrance[1]),pz(PLAN.danceEntrance[2]));g.stroke();
+  if(labels){g.fillStyle='#a8fff4';g.font='700 '+Math.max(11,scale*0.5)+'px sans-serif';g.textAlign='center';
+    g.fillText('舞蹈區入口',px(23.25),pz(13.85));}
   g.strokeStyle='#3ddc6a';g.lineWidth=Math.max(3,scale*0.24);
   g.beginPath();g.moveTo(px(PLAN.entrance[0]),pz(32));g.lineTo(px(PLAN.entrance[1]),pz(32));g.stroke();
   g.strokeStyle='#4a9eff';
@@ -2107,12 +2181,12 @@ function drawMinimap(){
   mini.closePath();mini.fill();mini.stroke();mini.restore();
 }
 function drawFullMap(){
-  var S=900,scale=S/35;
+  var S=900,scale=S/40; /* 36 格寬 + 邊距 */
   full.clearRect(0,0,S,S);full.fillStyle='#101a33';full.fillRect(0,0,S,S);
-  drawPlanShape(full,scale,scale*1.5,scale*1.2,true);
+  drawPlanShape(full,scale,scale*1.5,scale*1.0,true);
   var pg=playerGrid();
   full.fillStyle='#fff';full.strokeStyle='#1250c8';full.lineWidth=3;
-  full.beginPath();full.arc(scale*1.5+pg[0]*scale,scale*1.2+pg[1]*scale,11,0,7);full.fill();full.stroke();
+  full.beginPath();full.arc(scale*1.5+pg[0]*scale,scale*1.0+pg[1]*scale,11,0,7);full.fill();full.stroke();
 }
 function toggleMap(){
   document.body.classList.toggle('mapOpen');
@@ -2145,18 +2219,34 @@ var VIEWS={
   mai4:{gx:2.6,gz:14.4,yaw:Math.PI/2,pitch:0.28,dist:3.6},
   maihand:{gx:3.3,gz:10.27,yaw:Math.PI/2,pitch:0.16,dist:2.1},
   chun:{gx:11.6,gz:12.6,yaw:-Math.PI/2,pitch:0.3,dist:5.4},
-  counter:{gx:11.9,gz:24.8,yaw:-Math.PI/2,pitch:0.3,dist:5.2},
-  taiko:{gx:16.2,gz:5,yaw:-Math.PI/2,pitch:0.32,dist:5.6},
-  dance:{gx:21.8,gz:5.6,yaw:-Math.PI/2,pitch:0.34,dist:6},
-  wc:{gx:27.75,gz:18.6,yaw:Math.PI,pitch:0.3,dist:4.6},
+  counter:{gx:11.6,gz:25.9,yaw:Math.PI/2,pitch:0.3,dist:5.2},
+  countern:{gx:11.4,gz:20.6,yaw:Math.PI/2,pitch:0.35,dist:4.8},
+  stoolchun:{gx:10.1,gz:14.9,yaw:Math.PI,pitch:0.3,dist:3.8},
+  stoolmai:{gx:4.47,gz:12.3,yaw:Math.PI,pitch:0.3,dist:3.6},
+  counterl:{gx:11.4,gz:30.6,yaw:2.08,pitch:0.5,dist:5.0},
+  wceast:{gx:28.25,gz:18.6,yaw:Math.PI/2,pitch:0.3,dist:4.6},
+  wccorridor:{gx:28.25,gz:13.6,yaw:0,pitch:0.32,dist:4.2},
+  wcwash:{gx:28.25,gz:22.6,yaw:0,pitch:0.3,dist:3.6},
+  taiko:{gx:16.2,gz:5,yaw:Math.PI/2,pitch:0.32,dist:5.6},
+  dance:{gx:22.9,gz:5.5,yaw:Math.PI/2,pitch:0.34,dist:6},
+  danceentrance:{gx:23.2,gz:14.9,yaw:Math.PI,pitch:0.32,dist:4.6},
+  wc:{gx:28.25,gz:18.6,yaw:0,pitch:0.3,dist:4.6},
   konomi:{gx:8.8,gz:28,yaw:Math.PI/2,pitch:0.32,dist:5.6},
-  overview:{gx:16,gz:34,yaw:Math.PI,pitch:1.25,dist:26,ceil:false}
+  sond:{gx:4.1,gz:25.8,yaw:Math.PI,pitch:0.3,dist:4.6},
+  gitadota:{gx:4.25,gz:15.9,yaw:0,pitch:0.3,dist:4.8},
+  iidy:{gx:2.7,gz:26.6,yaw:0,pitch:0.3,dist:4.2},
+  popm:{gx:6.0,gz:26.6,yaw:0,pitch:0.3,dist:4.2},
+  nostalgea:{gx:6.4,gz:26.6,yaw:-Math.PI/2,pitch:0.3,dist:4.2},
+  jubeet:{gx:2.0,gz:26.8,yaw:Math.PI/2,pitch:0.3,dist:4.2},
+  ddp:{gx:23.2,gz:7.9,yaw:Math.PI/2,pitch:0.32,dist:5.2},
+  danserush:{gx:23.2,gz:3.1,yaw:Math.PI/2,pitch:0.32,dist:5.2},
+  overview:{gx:18,gz:34,yaw:Math.PI,pitch:1.25,dist:30,ceil:false}
 };
 var q=new URLSearchParams(location.search);
 if(q.get('view')&&VIEWS[q.get('view')]){
   var v=VIEWS[q.get('view')];
   player.x=X(v.gx);player.z=Z(v.gz);player.yaw=v.yaw;player.face=v.yaw;
-  player.pitch=v.pitch;camDist=v.dist;
+  player.pitch=v.pitch;camDist=camDistTarget=v.dist;camFracSm=null;
   if(v.ceil===false)ceilings.visible=false;
 }
 if(q.get('map')==='1'){document.body.classList.add('mapOpen');drawFullMap();}
@@ -2213,7 +2303,7 @@ function animate(){
   slideDoors.forEach(function(d){d.g.position.x=d.base+d.sd*doorOpen*1.32;});
   wcDoors.forEach(function(dr){
     dr.open+=(dr.target-dr.open)*Math.min(1,dt*6);
-    dr.pivot.rotation.y=-dr.open*1.85;
+    dr.pivot.rotation.y=dr.swing*dr.open*1.85; /* 向 WC 內開啟，不掃走道/門廳 */
   });
   /* 互動提示 */
   if(!document.body.classList.contains('dialogOpen')){
@@ -2224,16 +2314,23 @@ function animate(){
     }else promptEl.style.display='none';
   }
   zoneEl.textContent=zoneName(pg[0],pg[1]);
-  /* 鏡頭：第三人稱 + 碰撞收縮不穿牆 */
+  /* 鏡頭：第三人稱 + 碰撞收縮不穿牆；縮放距離緩動跟隨目標（焦點保持玩家） */
+  camDist+=(camDistTarget-camDist)*(1-Math.exp(-dt*11));
+  if(Math.abs(camDistTarget-camDist)<0.002)camDist=camDistTarget;
   var camH=1.55+Math.sin(player.pitch)*camDist*0.72;
   var camBack=Math.cos(player.pitch*0.72)*camDist;
   var desiredX=player.x-fwdX*camBack,desiredZ=player.z-fwdZ*camBack;
   var frac=1;
-  for(var s=1;s>=0.12;s-=0.04){
+  var minFrac=Math.min(1,Math.max(0.12,0.7/camDist)); /* 再貼牆也不鑽進人物身體 */
+  for(var s=1;s>=minFrac;s-=0.02){
     var tx=player.x+(desiredX-player.x)*s,tz=player.z+(desiredZ-player.z)*s;
     if(!pointBlocked(tx,tz,0.22)){frac=s;break;}
     frac=s;
   }
+  /* 碰撞收縮：往內即時貼齊安全距離（絕不穿牆隔板）、往外緩動放出（過門框不彈跳） */
+  if(camFracSm===null||frac<camFracSm)camFracSm=frac;
+  else camFracSm+=(frac-camFracSm)*(1-Math.exp(-dt*5));
+  frac=camFracSm;
   var camX=player.x+(desiredX-player.x)*frac;
   var camZ=player.z+(desiredZ-player.z)*frac;
   var camY=player.y+1.35+(camH-1.35)*Math.max(frac,0.35);
@@ -2244,7 +2341,7 @@ function animate(){
   if(dt>0)fpsEMA+=(1/Math.max(dt,0.001)-fpsEMA)*0.05;
   /* miamia LOD 距離切換（每 0.3 秒檢查一次） */
   lodTimer+=dt;
-  if(lodTimer>0.3){lodTimer=0;updateMiamiaLOD();}
+  if(lodTimer>0.3){lodTimer=0;updateMiamiaLOD();updateModelLOD();}
   /* 第一幀畫出來就進場：不等 NPC / GLB，載入畫面不再卡人 */
   if(!entered){
     entered=true;
@@ -2252,6 +2349,7 @@ function animate(){
     setLoadBar(100,'進場！');
     document.getElementById('loading').style.display='none';
     loadMiamiaGLB();
+    loadModelGLBs();
     setTimeout(processNPCQueue,350);
   }
   /* 自適應解析度：幀率太低才降，上限 3x；太低再關陰影保流暢 */
@@ -2267,31 +2365,36 @@ addEventListener('resize',function(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={player:player,keys:keys,colliders:colliders,PLAN:PLAN,CABINETS:CABINETS,npcs:npcs,get yu(){return yu;},playerChar:playerChar,charStats:charStats,
-  renderer:renderer,scene:scene,camera:camera,tryInteract:tryInteract,
-  miamiaSlots:miamiaSlots,miamiaState:miamiaState,updateMiamiaLOD:updateMiamiaLOD,CHAR_GLB:CHAR_GLB,loadCharacterGLB:loadCharacterGLB,
+window.__game={player:player,keys:keys,colliders:colliders,PLAN:PLAN,CABINETS:CABINETS,grid:{GW:GW,GD:GD,TILE:TILE},X:X,Z:Z,npcs:npcs,get yu(){return yu;},playerChar:playerChar,charStats:charStats,
+  renderer:renderer,scene:scene,camera:camera,tryInteract:tryInteract,wcDoors:wcDoors,collide:collide,pointBlocked:pointBlocked,
+  miamiaSlots:miamiaSlots,miamiaState:miamiaState,updateMiamiaLOD:updateMiamiaLOD,
+  modelSlots:modelSlots,modelState:modelState,updateModelLOD:updateModelLOD,MODEL_TYPES:MODEL_TYPES,CHAR_GLB:CHAR_GLB,loadCharacterGLB:loadCharacterGLB,
   entered:function(){return entered;},fps:function(){return Math.round(fpsEMA);},
   npcPending:function(){return npcQueue.length;},
   renderInfo:function(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     fps:Math.round(fpsEMA),dpr:DPR,entered:entered,
     miamia:miamiaSlots.map(function(s){return {name:s.name,mode:s.mode,dist:+s.dist.toFixed(2)};}),
-    miamiaState:miamiaState,npcs:npcs.length,npcPending:npcQueue.length};},
-  setPos:function(gx,gz,yaw){player.x=X(gx);player.z=Z(gz);if(yaw!=null){player.yaw=yaw;player.face=yaw;}}};
+    miamiaState:miamiaState,npcs:npcs.length,npcPending:npcQueue.length,
+    models:modelSlots.map(function(s){return {name:s.name,type:s.type,mode:s.mode,dist:+s.dist.toFixed(2)};}),
+    modelState:{settled:modelState.settled,loaded:modelState.loaded,done:modelState.done,
+      failed:modelState.failed.map(function(f){return f.type+'/'+f.kind;})}};},
+  setPos:function(gx,gz,yaw){player.x=X(gx);player.z=Z(gz);if(yaw!=null){player.yaw=yaw;player.face=yaw;}},
+  setView:function(gx,gz,yaw,pitch,dist){player.x=X(gx);player.z=Z(gz);
+    if(yaw!=null){player.yaw=yaw;player.face=yaw;}
+    if(pitch!=null)player.pitch=pitch;if(dist!=null){camDist=camDistTarget=dist;camFracSm=null;}},
+  camDist:function(){return camDist;},camDistTarget:function(){return camDistTarget;}};
 /* NPC 分幀建構：進場後才開始，每幀最多 1 個（低面數 Muse 人物，建構快），
    單個失敗只跳過該 NPC 並記錄，絕不卡住進場或後續載入 */
 var npcTotal=npcQueue.length,npcDone=0,npcFailed=0;
 function processNPCQueue(){
   if(!npcQueue.length){
-    if(miamiaState.hi==='ready'&&miamiaState.lo==='ready')
-      setLoadStatus(npcFailed?('人物載入完成（'+npcFailed+' 個失敗已跳過）'):'');
-    else if(npcFailed)setLoadStatus('人物載入完成（'+npcFailed+' 個失敗已跳過）',true);
+    npcStatus(npcFailed?('人物載入完成（'+npcFailed+' 個失敗已跳過）'):'');
     return;
   }
   try{npcQueue.shift()();}
   catch(e){npcFailed++;if(window.console)console.warn('NPC 建構失敗，已跳過',e);}
   npcDone++;
-  if(miamiaState.hi==='ready'&&miamiaState.lo==='ready')
-    setLoadStatus('人物載入中 '+npcDone+'/'+npcTotal,true);
+  npcStatus('人物載入中 '+npcDone+'/'+npcTotal);
   requestAnimationFrame(processNPCQueue);
 }
 setLoadBar(70,'場景完成，準備進場…');
