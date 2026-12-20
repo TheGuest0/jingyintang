@@ -352,7 +352,7 @@ function applyDayNight(){
   /* FOG 遮擋未渲染/未建範圍：霧距與串流/已建半徑同步。
      已建建築圈 1750m（第十圈）、全市道路串流 1050m；近處清晰、遠處漸霧，
      超出已建圈（只有道路）霧更近，不露未建空地。平滑過渡。 */
-  var _pg=(typeof player!=='undefined'&&player.group&&typeof playerGrid==='function')?playerGrid():[13.3,32];
+  var _pg=(typeof player!=='undefined'&&typeof playerGrid==='function')?playerGrid():[13.3,32];
   var _dEnt=Math.hypot(_pg[0]-13.3,_pg[1]-32)*TILE;
   var _built=(typeof RING10_RADIUS_M!=='undefined')?RING10_RADIUS_M:1750;
   var _farT,_nearT;
@@ -363,8 +363,8 @@ function applyDayNight(){
   hemiLight.intensity=L(2)*(SOFT_GL?1.55:1);
   hemiLight.color.copy(scene.background).lerp(_cB.setHex(0xffffff),0.45);
   renderer.toneMappingExposure=L(5);
-  var px=(typeof player!=='undefined'&&player.group)?player.group.position.x:0;
-  var pz=(typeof player!=='undefined'&&player.group)?player.group.position.z:0;
+  var px=(typeof player!=='undefined')?player.x:0;
+  var pz=(typeof player!=='undefined')?player.z:0;
   var ha=(h-6)/12*Math.PI;
   var shx=0.34*Math.cos(ha)+0.94*0.35*Math.sin(ha),shz=-0.94*Math.cos(ha)+0.34*0.35*Math.sin(ha);
   var sy=Math.sin(ha)*0.95+0.06;
@@ -1657,7 +1657,7 @@ function startRingLoad(entry){
   });
 }
 function updateRingStreaming(){
-  if(typeof playerGrid!=='function'||typeof player==='undefined'||!player.group)return;
+  if(typeof playerGrid!=='function'||typeof player==='undefined')return;
   var pg=playerGrid(),now=performance.now(),candidates=[];
   RING_STREAM.forEach(function(entry){
     entry.dist=ringEntryDistanceM(entry,pg);
@@ -1778,7 +1778,7 @@ function loadCityRoads(){
     CITY.loaded=true;cityRoadState.status='loaded';cityRoadState.lastError=null;
     if(typeof buildCityRoadLabels==='function')buildCityRoadLabels(); navBuildGraph(); /* 全市路名標籤索引 */
     console.log('city roads loaded',nWays,'ways',CITY.segCount,'segments from',cityRoadState.source);
-    if(typeof playerGrid==='function'&&typeof player!=='undefined'&&player.group){
+    if(typeof playerGrid==='function'&&typeof player!=='undefined'){
       var _pg0=playerGrid();buildCityRoadMesh(_pg0[0],_pg0[1]);
     }
   }).catch(function(e){
@@ -1871,7 +1871,7 @@ function buildCityRoadMesh(pgx,pgz){
 var cityCheckT=0;
 function updateCityRoads(dt){
   cityCheckT-=dt;if(cityCheckT>0)return;cityCheckT=0.8;
-  if(typeof player==='undefined'||!player.group)return;
+  if(typeof player==='undefined')return;
   var pg=playerGrid();
   ensureCityGround(pg[0],pg[1]); /* 道路未載完也先有地面 */
   if(!CITY.loaded)return;
