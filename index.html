@@ -355,6 +355,7 @@ function applyDayNight(){
   var _pg=(typeof player!=='undefined'&&typeof playerGrid==='function')?playerGrid():[13.3,32];
   var _dEnt=Math.hypot(_pg[0]-13.3,_pg[1]-32)*TILE;
   var _farT,_nearT;
+  var _built=1750;
   if(_dEnt<=_built){_nearT=118-38*dark;_farT=760-160*dark;}
   else{_nearT=52-16*dark;_farT=360-90*dark;}
   scene.fog.near+=( _nearT-scene.fog.near)*0.04;
