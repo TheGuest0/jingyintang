@@ -46,7 +46,7 @@
   #loadBarWrap{width:min(320px,80vw);height:8px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
   #loadBar{height:100%;width:12%;border-radius:99px;background:#ff5fc8;transition:width .3s}
   #loadMsg{font-size:13.5px;color:rgba(255,255,255,.72);letter-spacing:.04em;line-height:1.6;max-width:88vw}
-  #loadStatus{position:fixed;left:12px;bottom:calc(168px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:12;background:rgba(10,14,28,.88);border:1px solid rgba(255,143,216,.55);border-radius:999px;padding:7px 14px;font-size:12.5px;color:#ffd7ec;display:none;pointer-events:none;max-width:calc(100vw - 24px)}
+  #loadStatus{position:fixed;left:12px;bottom:calc(168px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:12;background:rgba(10,14,28,.88);border:1px solid rgba(255,143,216,.55);border-radius:999px;padding:7px 14px;font-size:12.5px;color:#ffd7ec;display:none;pointer-events:none;max-width:min(62vw,460px)}
   @media (min-width:900px){#minimapWrap{width:148px;height:148px}}
   /* ===== 多人面板（v15）：房號/暱稱/線上人數/聊天，左上小地圖下方 ===== */
   #mpPanel{position:fixed;z-index:14;left:12px;top:calc(138px + env(safe-area-inset-top,0px));width:min(276px,calc(100vw - 24px));background:rgba(8,12,26,.88);border:1.5px solid rgba(140,200,255,.45);border-radius:14px;padding:10px 12px;backdrop-filter:blur(6px);box-shadow:0 8px 26px rgba(0,0,0,.5)}
@@ -70,6 +70,16 @@
   #mpLog .n{color:#8fd4ff;font-weight:800}
   #mpLog .sys{color:rgba(255,255,255,.55);font-size:12px}
   body.chatOpen .touchUI{opacity:0;visibility:hidden}
+  /* ===== 主角動作（v18）：手機動作選單 + 電腦鍵位提示 ===== */
+  #emoteBtn{right:24px;bottom:calc(138px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:64px;height:64px;font-size:17px;background:rgba(245,200,107,.55)}
+  #emoteMenu{position:fixed;z-index:16;right:24px;bottom:calc(214px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:none;flex-direction:column;gap:8px}
+  #emoteMenu.open{display:flex}
+  body.dialogOpen #emoteMenu,body.mapOpen #emoteMenu,body.chatOpen #emoteMenu{display:none}
+  .emoteItem{min-width:104px;min-height:48px;border-radius:999px;border:2px solid rgba(255,255,255,.75);background:rgba(10,14,28,.92);color:#fff;font-size:17px;font-weight:800;font-family:inherit;cursor:pointer;touch-action:manipulation;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  .emoteItem:active{filter:brightness(1.6)}
+  #emoteHint{position:fixed;z-index:10;right:14px;bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(8,12,26,.82);border:1px solid rgba(140,200,255,.4);border-radius:999px;padding:7px 14px;font-size:12.5px;color:rgba(255,255,255,.85);display:none;pointer-events:none}
+  body.noTouchUI #emoteHint{display:block}
+  @media (hover:hover) and (pointer:fine){body:not(.forceTouchUI) #emoteHint{display:block}}
   body.chatOpen #mpPanel{top:calc(10px + env(safe-area-inset-top,0px))}
 </style>
 </head>
@@ -96,7 +106,7 @@ window.__bootTimer=setTimeout(function(){
 },15000);
 </script>
 <div class="hud" id="minimapWrap" title="全圖"><canvas id="minimap" width="296" height="296"></canvas></div>
-<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v16 機台放大・多人版</div></div>
+<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v18 動作按鈕・多人版</div></div>
 <div id="mpPanel">
   <div id="mpHead"><span id="mpDot"></span><span id="mpRoom">房間</span><span id="mpCount">線上 1 人</span><button type="button" id="mpToggle" aria-label="收合多人面板">–</button></div>
   <div id="mpBody">
@@ -111,6 +121,15 @@ window.__bootTimer=setTimeout(function(){
 <div class="touchUI" id="joyBase"><div id="joyKnob"></div></div>
 <div class="touchUI roundBtn" id="runBtn">跑</div>
 <div class="touchUI roundBtn" id="jumpBtn">跳</div>
+<div class="touchUI roundBtn" id="emoteBtn">動作</div>
+<div id="emoteMenu" role="menu" aria-label="動作選單">
+  <button type="button" class="emoteItem" data-emote="wave">揮手</button>
+  <button type="button" class="emoteItem" data-emote="dance">跳舞</button>
+  <button type="button" class="emoteItem" data-emote="bow">鞠躬</button>
+  <button type="button" class="emoteItem" data-emote="clap">拍手</button>
+  <button type="button" class="emoteItem" data-emote="six7">67</button>
+</div>
+<div id="emoteHint">動作：1 揮手　2 跳舞　3 鞠躬　4 拍手　5 67</div>
 <div id="fullMap"><canvas id="fullMapCanvas" width="900" height="900"></canvas><div class="cap">靜音堂 一號店 平面圖（1 方格 = 1 塊地磚 ≈ 0.6 公尺，店面約 51×45 格（東西51×南北45，坪數為原 36×32 的兩倍，佈局等比例放大）；廁所走道寬約 3.5 格；舞蹈區入口＝南牆西段缺口）<br>紅＝實心牆／實心區　黃＝透明隔音板　灰＝玻璃牆　綠＝出入口　藍＝廁所門<br>點一下關閉</div></div>
 <script src="assets/three.min.js"></script>
 <script src="assets/gltf-loader.js"></script>
@@ -226,13 +245,13 @@ scene.add(new THREE.HemisphereLight(0x8fa3cc,0x2a2118,0.42));
 function pLight(color,inten,dist,gx,y,gz){var L=new THREE.PointLight(color,inten,dist,1.8);L.position.set(X(gx),y,Z(gz));scene.add(L);return L;}
 var keyLights=[];
 [[8,10],[9,22],[13,26],[24,6]].forEach(function(p){
-  var L=pLight(0xffe3c0,18,24,p[0],4.55,p[1]);keyLights.push(L);
+  var L=pLight(0xffe3c0,18,24,p[0],3.8,p[1]);keyLights.push(L);
 });
 keyLights[2].castShadow=true;keyLights[2].shadow.mapSize.set(512,512);keyLights[2].shadow.bias=-0.004;
-pLight(0xff5fc8,15,13,4.1,3.6,12);   /* miamia 中央島粉光（canopy 自發光的暈染） */
-pLight(0xff5fc8,14,12,3.9,3.6,3.1);    /* miamia 北區粉光 */
-pLight(0x8a5cff,17,14,9.5,3.6,10);    /* CHUNISUM 紫光 */
-pLight(0x3fd2ff,14,14,23,3.6,7);        /* 舞蹈區青光 */
+pLight(0xff5fc8,15,13,4.1,3.1,12);   /* miamia 中央島粉光（canopy 自發光的暈染） */
+pLight(0xff5fc8,14,12,3.9,3.1,3.1);    /* miamia 北區粉光 */
+pLight(0x8a5cff,17,14,9.5,3.1,10);    /* CHUNISUM 紫光 */
+pLight(0x3fd2ff,14,14,23,3.1,7);        /* 舞蹈區青光 */
 pLight(0x2e7bff,40,26,8,4.4,36.5);     /* 招牌藍光灑街道 */
 pLight(0xffc98a,19,15,13.3,2.8,34.2);  /* 入口暖光 */
 pLight(0xffe6c4,16,14,28.25,4.2,18.5);   /* 廁所走道/門廳暖光，走道不黑 */
@@ -694,14 +713,14 @@ function ceilSlab(gx,gz,w,d){
   var t=ceilTex.clone();t.needsUpdate=true;t.repeat.set(w/2*SCALE,d/2*SCALE);
   var m=new THREE.Mesh(new THREE.PlaneGeometry(w*TILE,d*TILE),
     new THREE.MeshStandardMaterial({map:t,roughness:0.9,side:THREE.DoubleSide}));
-  m.rotation.x=Math.PI/2;m.position.set(X(gx),4.9,Z(gz));ceilings.add(m); /* v16 天花抬高容納 2 倍機台 */
+  m.rotation.x=Math.PI/2;m.position.set(X(gx),4.1,Z(gz));ceilings.add(m); /* v16 天花抬高容納 2 倍機台 */
   /* 燈板改 Blender light-panel GLB（見道具配置），天花本體保留 */
 }
 ceilSlab(9,16,18,32);ceilSlab(24,8.25,14,16.5);ceilSlab(28.25,18.75,2.5,12.5);
 ceilSlab(32.75,18.5,6.5,13); /* WC 區天花 gx29.5..36 */
 
 /* ===== 牆 / 實心區 / 隔音板 / 玻璃（由 PLAN 生成） ===== */
-var WALL_H=4.9; /* v16 牆高配合 2 倍機台（招牌櫃檯家具不放大） */
+var WALL_H=4.1; /* v16 牆高配合 2 倍機台（招牌櫃檯家具不放大） */
 var glassMat=new THREE.MeshPhysicalMaterial({color:0xbfe0f2,roughness:0.08,metalness:0.1,transparent:true,opacity:0.28,side:THREE.DoubleSide});
 var acrylicMat=new THREE.MeshPhysicalMaterial({color:0xfff3c8,roughness:0.12,metalness:0.05,transparent:true,opacity:0.32,side:THREE.DoubleSide});
 propFallbackGroups['glass-storefront']=new THREE.Group();scene.add(propFallbackGroups['glass-storefront']);
@@ -727,12 +746,12 @@ PLAN.walls.forEach(function(s){
       if(i%2===0)plane(gf,0.34,0.46,texMat(textTex(['公告','營業中'],'#f4f1e8','#222','#c0392b')),X(px-0.5),1.55,Z(cz)+0.09,{ry:Math.PI});
     }
     box(gf,len*TILE,0.14,0.16,0x24262e,X(cx),0.07,Z(cz),0,{rough:0.6});
-    box(scene,len*TILE,1.72,0.16,0x24262e,X(cx),4.04,Z(cz),0,{rough:0.6}); /* 玻璃上方牆體（抬高至天花） */
+    box(scene,len*TILE,0.92,0.16,0x24262e,X(cx),3.64,Z(cz),0,{rough:0.6}); /* 玻璃上方牆體（抬高至天花） */
     addProp('glass-storefront',cx-len/4,cz,0,{sx:(len/2*TILE)/3.67});
     addProp('glass-storefront',cx+len/4,cz,0,{sx:(len/2*TILE)/3.67});
     addCollider(cx,cz,len,0.35);
   }else{ /* yellow 透明隔音板：Blender acrylic-partition GLB 沿 PLAN 黃線平鋪 */
-    var af=propFallbackGroups['acrylic-partition'],h=3.3; /* 隔音板加高配合大機台 */
+    var af=propFallbackGroups['acrylic-partition'],h=2.8; /* 隔音板加高配合大機台 */
     var ap=box(af,w===0.14?0.035:w,h,d===0.14?0.035:d,0,0,0,0,0,{mat:acrylicMat,shadow:false});
     ap.position.set(X(cx),h/2+0.06,Z(cz));
     var posts=Math.max(2,Math.round(len/2)+1);
@@ -778,7 +797,7 @@ PLAN.doors.forEach(function(dr){
   var sign=plane(fb,0.52,0.3,texMat(textTex([dr[2]],'#eaf2ff','#1c4d9e')),
     dir*0.7*TILE,1.86,isWC2?0.045:-0.045,isWC2?{}:{ry:Math.PI});
   sign.castShadow=false;
-  box(scene,1.4*TILE,2.8,0.14,0xe8e4dc,X(dr[0]),3.5,Z(dr[1]),0,{rough:0.92}); /* WC 門上方牆至天花 */
+  box(scene,1.4*TILE,2.0,0.14,0xe8e4dc,X(dr[0]),3.1,Z(dr[1]),0,{rough:0.92}); /* WC 門上方牆至天花 */
   var door={pivot:pivot,fallback:fb,open:0,target:0,name:dr[2],gx:dr[0],gz:dr[1],
     swing:1,leafOffset:dir*0.59}; /* 葉片中心距鉸鏈 = 門洞半寬 0.7格*0.849m */
   door.collider=addCollider(dr[0],dr[1],1.4,0.35);
@@ -829,7 +848,7 @@ var modelState={total:Object.keys(MODEL_TYPES).length*2,settled:0,loaded:0,faile
 Object.keys(MODEL_TYPES).forEach(function(t){
   modelState.byType[t]={hi:'pending',lo:'pending',error:null};
 });
-var CAB_SCALE=2; /* v16 全部機台等比例放大 2 倍（招牌/櫃檯不放大） */
+var CAB_SCALE=1.5; /* v17 全部機台等比例放大 1.5 倍（招牌/櫃檯不放大） */
 function addModelSlot(type,name,gx,gz,ry,y){
   var g=new THREE.Group();
   g.position.set(X(gx),y||0,Z(gz));g.rotation.y=ry||0;
@@ -1031,7 +1050,7 @@ function loadModelGLBs(){
    three FileLoader 的 fetch(new Request('assets/xxx.glb')) 會直接拋
    "Failed to parse URL"。改為先轉絕對 URL 再載入，錨點優先序：
    1) 已成功載入的 assets/ script 標籤絕對位址（宿主若改寫過路徑也跟著對）
-   2) document.baseURI  3) location.href
+   2) document.baseURI
    每個候選依序嘗試，全部失敗才回報錯誤。全部 GLB（機台/招牌/櫃檯/miamia/人物）
    共用此載入器。
    v14：資產路徑一律不帶 query/hash（防快取靠換檔名）。v13 的版本 query 讓
@@ -1058,7 +1077,6 @@ function assetURLCandidates(path){
     }
   }catch(e){}
   if(document.baseURI)bases.push(document.baseURI);
-  try{if(location.href)bases.push(location.href);}catch(e){}
   var out=[];
   bases.forEach(function(b){
     try{
@@ -1208,7 +1226,7 @@ var slideDoors=[];
     plane(d,0.4,0.55,texMat(textTex(['公告','請勿飲食'],'#f4f1e8','#222','#c0392b')),sd*0.3,1.6,0.05,{});
     slideDoors.push({g:d,sd:sd,base:X(13.3)+sd*0.72});
   });
-  box(scene,2.76,2.24,0.16,0x24262e,X(13.3),3.78,Z(32),0,{rough:0.6}); /* 入口上方牆體（抬高至天花） */
+  box(scene,2.76,1.44,0.16,0x24262e,X(13.3),3.38,Z(32),0,{rough:0.6}); /* 入口上方牆體（抬高至天花） */
   addProp('entrance-sliding-door',13.3,32,0,{});
   addCollider(11.25,32,0.6/SCALE,0.4/SCALE);addCollider(15.35,32,0.6/SCALE,0.4/SCALE);
 })();
@@ -1366,7 +1384,7 @@ function loadMiamiaGLB(){
 }
 CAB.miamia=function(g){
   miamiaSlots.push({name:currentCabName,group:g,hi:null,lo:null,fallback:null,mode:'none',dist:999});
-  return {w:1.973*CAB_SCALE,d:0.71*CAB_SCALE}; /* 機身碰撞盒（2 倍寬 3.946m）；地墊不擋人 */
+  return {w:1.973*CAB_SCALE,d:0.71*CAB_SCALE}; /* 機身碰撞盒（1.5 倍寬 2.96m）；地墊不擋人 */
 };
 /* 機台配置：[型別,名稱,gx,gz,朝向,說明] 朝向 S/N/E/W = 正面（玩家側）方向 */
 var CABINETS=[
@@ -1408,7 +1426,7 @@ CABINETS.forEach(function(c){
     var offM=0;
     addCollider(c[2]+fv[0]*offM,c[3]+fv[1]*offM,
       horizM?size.d/TILE:size.w/TILE,horizM?size.w/TILE:size.d/TILE);
-    interactables.push({name:c[1],desc:c[5],gx:c[2]+fv[0]*3.3,gz:c[3]+fv[1]*3.3});
+    interactables.push({name:c[1],desc:c[5],gx:c[2]+fv[0]*2.6,gz:c[3]+fv[1]*2.6});
     return;
   }
   /* 其餘機台：Blender GLB，碰撞盒 = 模型實際佔地（含正面偏移） */
@@ -1418,7 +1436,7 @@ CABINETS.forEach(function(c){
   if(c[0]==='gitadota'){
     /* GuitarFreeks 維持既有模型：合併檔切出的吉他半邊，條目 gx = 半邊中心，
        模型原點在半邊西側半寬處（2 倍後偏移 1.124m）；西側 DrumMenya 為使用者鼓組模型 */
-    addModelSlot('gitadota',c[1],c[2]-1.124/TILE,c[3],FACE_RY[face],0);
+    addModelSlot('gitadota',c[1],c[2]-0.843/TILE,c[3],FACE_RY[face],0);
     addCollider(c[2]+fv[0]*mt.off*CAB_SCALE/TILE,c[3]+fv[1]*mt.off*CAB_SCALE/TILE,
       mt.w*CAB_SCALE/TILE,mt.d*CAB_SCALE/TILE);
     return;
@@ -1521,15 +1539,15 @@ addProp('backpack',10.75,15.95,-0.5,{collide:[0.7,0.6]});
 /* 天花設備（天花本體保留，設備本體換 GLB 貼天花定位） */
 [[4.5,5],[4.5,13],[4.5,21],[4.5,29],[12.5,9],[12.5,17],[12.5,25.5],
  [19.5,5],[25,3.2],[25,8.8]].forEach(function(q){
-  addProp('light-panel',q[0],q[1],0,{y:4.74});});
-addProp('light-panel',28.25,18.5,0,{y:4.74,scale:0.75}); /* WC 走道 */
+  addProp('light-panel',q[0],q[1],0,{y:3.94});});
+addProp('light-panel',28.25,18.5,0,{y:3.94,scale:0.75}); /* WC 走道 */
 [[6,10.5],[12.5,21.5],[24.8,6.2]].forEach(function(q){
-  addProp('ceiling-fan',q[0],q[1],0,{y:4.52});});
+  addProp('ceiling-fan',q[0],q[1],0,{y:3.72});});
 [[9,3.8],[9,20.5],[25,10.8]].forEach(function(q){
-  addProp('ac-vent',q[0],q[1],0,{y:4.62});});
-addProp('security-camera',0.7,0.7,Math.PI/4,{y:4.72});
-addProp('security-camera',17.3,31.3,-2.35,{y:4.72});
-addProp('security-camera',28,13.1,Math.PI,{y:4.72});
+  addProp('ac-vent',q[0],q[1],0,{y:3.82});});
+addProp('security-camera',0.7,0.7,Math.PI/4,{y:3.92});
+addProp('security-camera',17.3,31.3,-2.35,{y:3.92});
+addProp('security-camera',28,13.1,Math.PI,{y:3.92});
 addProp('exit-sign',13.3,31.6,Math.PI,{y:3.1,sy:1.35});  /* 入口上方朝店內 */
 addProp('exit-sign',23.2,12.95,0,{y:3.1,sy:1.35});       /* 舞蹈區入口 */
 /* ===== Muse 人物版（v4）：舊白熊 / 真人 NPC 模型全部刪除 =====
@@ -2178,33 +2196,33 @@ function placeNPC(gx,gz,face,type,o){
   var h=makeMuse(Object.assign({type:type},o));
   if(o.stool){addStool(gx,gz,FACE_RY[face]+Math.PI,o.stool,false);
     h.stoolH=o.stool;addCollider(gx,gz,0.9/SCALE,0.75/SCALE); /* 踏台碰撞不封走道 */}
-  if(type!=='sit')h.ikScale=1.75; /* v16 手貼 2 倍機台操作面 */
+  if(type!=='sit')h.ikScale=1.4; /* v17 手貼 1.5 倍機台操作面 */
   h.g.position.set(X(gx),o.y!=null?o.y:(o.stool||0),Z(gz));
   h.g.rotation.y=FACE_RY[face]+Math.PI; /* 面向機台 */
   h.faceYaw=h.g.rotation.y;
   scene.add(h.g);npcs.push(h);return h;
 }
-npcQueue.push(function(){placeNPC(6.1,4.35,'S','miamia',{stool:1.0,shirt:0xf2f2f4,accent:0x2c3550,pants:0x22242c,gloves:true,height:1.02,watch:true});});
-npcQueue.push(function(){placeNPC(7.9,4.35,'S','miamia',{stool:1.0,shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,gloves:true,hairStyle:'cap',capColor:0x2c2f38,height:0.97,graphic:'disc'});});
-npcQueue.push(function(){placeNPC(3.9,2.6,'E','miamia',{stool:1.0,shirt:0x3a6ea8,accent:0xffd23c,pants:0x1c1e24,gloves:true,hairStyle:'pony',hair:0x3d2a1a,bottom:'shorts',height:0.95});});
-npcQueue.push(function(){placeNPC(3.3,9.8,'W','miamia',{stool:1.0,shirt:0xf6d8e8,accent:0xd84a8e,pants:0x2c3550,hairStyle:'bun',hair:0x4a2e1e,gloves:true,height:0.96,bag:0x8a5a7a});});
-npcQueue.push(function(){placeNPC(3.3,14.7,'W','miamia',{stool:1.0,shirt:0x22242c,accent:0x3fd2ff,pants:0x3a3e4a,gloves:true,height:1.04,graphic:'zip',sleeve:'long'});});
-npcQueue.push(function(){placeNPC(10.55,6.2,'E','slide',{stool:1.05,shirt:0xf2f2f4,accent:0x7a3cff,pants:0x22242c,bottom:'shorts',height:1.0,graphic:'stripe'});});
-npcQueue.push(function(){placeNPC(10.55,8.6,'E','slide',{stool:1.05,shirt:0x2e4a3a,accent:0xffd23c,pants:0x1c1e24,headphones:true,height:1.03});});
-npcQueue.push(function(){placeNPC(10.55,11.0,'E','slide',{stool:1.05,shirt:0x4a4a3a,accent:0xe8e2d4,pants:0x2c2f38,hairStyle:'long',hair:0x2a2018,height:0.98,bottom:'skirt'});});
-npcQueue.push(function(){placeNPC(10.55,13.4,'E','slide',{stool:1.05,shirt:0x9aa0aa,accent:0x22242c,pants:0x22242c,height:1.05,mask:true});});
-npcQueue.push(function(){placeNPC(1.9,24.95,'S','sond',{stool:0.8,shirt:0x1e3a2a,accent:0x1fd66a,pants:0x22242c,height:1.01,graphic:'zip',sleeve:'long'});});
-npcQueue.push(function(){placeNPC(5.3,24.95,'S','sond',{stool:0.8,shirt:0x2c3550,accent:0x8fd4ff,pants:0x1c1e24,height:0.98,watch:true});});
-npcQueue.push(function(){placeNPC(2.6,18.05,'N','drum',{stool:0.75,shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,sticks:true,hairStyle:'cap',capColor:0x6e4a2a,height:1.0});});
-npcQueue.push(function(){placeNPC(5.9,18.55,'N','guitar',{stool:0.65,shirt:0xf2f2f4,accent:0x22242c,pants:0x22242c,height:1.03,graphic:'disc'});});
-npcQueue.push(function(){placeNPC(17.45,3.2,'W','taiko',{stool:0.85,shirt:0xc0392b,accent:0xffffff,pants:0x2c2f38,sticks:true,hairStyle:'cap',capColor:0x22242c,height:0.99});});
-npcQueue.push(function(){placeNPC(17.45,7.6,'W','taiko',{stool:0.85,shirt:0x2a3a5e,accent:0xffd23c,pants:0x1c1e24,sticks:true,height:1.04});});
-npcQueue.push(function(){placeNPC(25.4,8.6,'W','ddp',{y:0.32,shirt:0x9aa0aa,accent:0xf05f9e,pants:0x22242c,bottom:'shorts',height:1.0,shoes:0xff8fb8});});
-npcQueue.push(function(){placeNPC(25.2,3.0,'W','danserush',{y:0.3,shirt:0x3a6ea8,accent:0x9fe8ff,pants:0x22242c,hairStyle:'bun',hair:0x2a2018,height:0.97,graphic:'stripe'});});
-npcQueue.push(function(){placeNPC(4.0,26.3,'E','piano',{stool:0.8,shirt:0x2a2418,accent:0xc9a24a,pants:0x22242c,hairStyle:'long',hair:0x1c1510,height:0.96,sleeve:'long'});});
-npcQueue.push(function(){placeNPC(4.55,29.3,'W','jubeet',{stool:1.0,shirt:0x22242c,accent:0xffd23c,pants:0x3a3e4a,height:1.02,headphones:true});});
-npcQueue.push(function(){placeNPC(2.4,28.85,'N','iidy',{stool:0.8,shirt:0x5e2a3a,accent:0xff9fd2,pants:0x22242c,height:1.0,graphic:'zip'});});
-npcQueue.push(function(){placeNPC(11.0,28.85,'N','popm',{stool:0.9,shirt:0xf2e8d8,accent:0x2e6fd8,pants:0x3a4a6e,hairStyle:'pony',hair:0x5a3d24,height:0.95,bottom:'skirt'});});
+npcQueue.push(function(){placeNPC(6.3,3.3,'S','miamia',{stool:0.6,shirt:0xf2f2f4,accent:0x2c3550,pants:0x22242c,gloves:true,height:1.02,watch:true});});
+npcQueue.push(function(){placeNPC(7.7,3.3,'S','miamia',{stool:0.6,shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,gloves:true,hairStyle:'cap',capColor:0x2c2f38,height:0.97,graphic:'disc'});});
+npcQueue.push(function(){placeNPC(3.5,2.6,'E','miamia',{stool:0.6,shirt:0x3a6ea8,accent:0xffd23c,pants:0x1c1e24,gloves:true,hairStyle:'pony',hair:0x3d2a1a,bottom:'shorts',height:0.95});});
+npcQueue.push(function(){placeNPC(3.85,9.8,'W','miamia',{stool:0.6,shirt:0xf6d8e8,accent:0xd84a8e,pants:0x2c3550,hairStyle:'bun',hair:0x4a2e1e,gloves:true,height:0.96,bag:0x8a5a7a});});
+npcQueue.push(function(){placeNPC(3.85,14.7,'W','miamia',{stool:0.6,shirt:0x22242c,accent:0x3fd2ff,pants:0x3a3e4a,gloves:true,height:1.04,graphic:'zip',sleeve:'long'});});
+npcQueue.push(function(){placeNPC(10.05,6.2,'E','slide',{stool:0.65,shirt:0xf2f2f4,accent:0x7a3cff,pants:0x22242c,bottom:'shorts',height:1.0,graphic:'stripe'});});
+npcQueue.push(function(){placeNPC(10.05,8.6,'E','slide',{stool:0.65,shirt:0x2e4a3a,accent:0xffd23c,pants:0x1c1e24,headphones:true,height:1.03});});
+npcQueue.push(function(){placeNPC(10.05,11.0,'E','slide',{stool:0.65,shirt:0x4a4a3a,accent:0xe8e2d4,pants:0x2c2f38,hairStyle:'long',hair:0x2a2018,height:0.98,bottom:'skirt'});});
+npcQueue.push(function(){placeNPC(10.05,13.4,'E','slide',{stool:0.65,shirt:0x9aa0aa,accent:0x22242c,pants:0x22242c,height:1.05,mask:true});});
+npcQueue.push(function(){placeNPC(1.9,24.65,'S','sond',{stool:0.45,shirt:0x1e3a2a,accent:0x1fd66a,pants:0x22242c,height:1.01,graphic:'zip',sleeve:'long'});});
+npcQueue.push(function(){placeNPC(5.3,24.65,'S','sond',{stool:0.45,shirt:0x2c3550,accent:0x8fd4ff,pants:0x1c1e24,height:0.98,watch:true});});
+npcQueue.push(function(){placeNPC(2.6,18.5,'N','drum',{stool:0.4,shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,sticks:true,hairStyle:'cap',capColor:0x6e4a2a,height:1.0});});
+npcQueue.push(function(){placeNPC(5.9,18.85,'N','guitar',{stool:0.35,shirt:0xf2f2f4,accent:0x22242c,pants:0x22242c,height:1.03,graphic:'disc'});});
+npcQueue.push(function(){placeNPC(17.9,3.2,'W','taiko',{stool:0.5,shirt:0xc0392b,accent:0xffffff,pants:0x2c2f38,sticks:true,hairStyle:'cap',capColor:0x22242c,height:0.99});});
+npcQueue.push(function(){placeNPC(17.9,7.6,'W','taiko',{stool:0.5,shirt:0x2a3a5e,accent:0xffd23c,pants:0x1c1e24,sticks:true,height:1.04});});
+npcQueue.push(function(){placeNPC(25.6,8.6,'W','ddp',{y:0.24,shirt:0x9aa0aa,accent:0xf05f9e,pants:0x22242c,bottom:'shorts',height:1.0,shoes:0xff8fb8});});
+npcQueue.push(function(){placeNPC(25.5,3.0,'W','danserush',{y:0.22,shirt:0x3a6ea8,accent:0x9fe8ff,pants:0x22242c,hairStyle:'bun',hair:0x2a2018,height:0.97,graphic:'stripe'});});
+npcQueue.push(function(){placeNPC(3.6,26.6,'E','piano',{stool:0.45,shirt:0x2a2418,accent:0xc9a24a,pants:0x22242c,hairStyle:'long',hair:0x1c1510,height:0.96,sleeve:'long'});});
+npcQueue.push(function(){placeNPC(4.85,29.3,'W','jubeet',{stool:0.6,shirt:0x22242c,accent:0xffd23c,pants:0x3a3e4a,height:1.02,headphones:true});});
+npcQueue.push(function(){placeNPC(2.4,29.15,'N','iidy',{stool:0.45,shirt:0x5e2a3a,accent:0xff9fd2,pants:0x22242c,height:1.0,graphic:'zip'});});
+npcQueue.push(function(){placeNPC(11.0,29.15,'N','popm',{stool:0.55,shirt:0xf2e8d8,accent:0x2e6fd8,pants:0x3a4a6e,hairStyle:'pony',hair:0x5a3d24,height:0.95,bottom:'skirt'});});
 npcQueue.push(function(){placeNPC(12.0,7.2,'E','sit',{shirt:0x2c2f38,accent:0x8fd4ff,pants:0x22242c,phone:true,height:1.0});});
 npcQueue.push(function(){placeNPC(13.8,10.6,'W','sit',{shirt:0x6a707c,accent:0xffd23c,pants:0x2c2f38,phone:true,hairStyle:'bun',hair:0x3d2a1a,height:0.97});});
 /* 走動 NPC：中央走道與舞蹈區南休息區來回 */
@@ -2297,6 +2315,98 @@ scene.add(playerChar.g);
 var playerLight=new THREE.PointLight(0xffe8cc,16,8,1.8);playerLight.position.set(0,2.3,1.3);playerChar.g.add(playerLight);
 var playerBackLight=new THREE.PointLight(0xfff0d8,20,8,1.8);playerBackLight.position.set(0,2.0,-1.5);playerChar.g.add(playerBackLight); /* 鏡頭側補光，背面不黑 */
 var playerAnim={phase:0,squash:0,squashV:0,prevFace:0,wasGround:true};
+/* ===== 主角動作（v18）：揮手/跳舞/鞠躬/拍手/67，移動或跳躍取消，多人同步 ===== */
+var EMOTES={wave:{dur:2.2},dance:{dur:2.8},bow:{dur:1.8},clap:{dur:2.2},six7:{dur:3.2}};
+var playerEmote={id:null,startT:0,pending:false};
+function startEmote(id){
+  if(!EMOTES[id]||!player.ground)return false;
+  playerEmote.id=id;playerEmote.pending=true;
+  if(typeof mpPublish==='function'&&typeof mpStatePayload==='function')
+    try{mpPublish(mpStatePayload());}catch(e){}
+  return true;
+}
+function cancelEmote(){
+  if(!playerEmote.id)return;
+  playerEmote.id=null;playerEmote.pending=false;
+  if(typeof mpPublish==='function'&&typeof mpStatePayload==='function')
+    try{mpPublish(mpStatePayload());}catch(e){}
+}
+function emoteElapsed(t){
+  if(!playerEmote.id)return -1;
+  if(playerEmote.pending){playerEmote.startT=t;playerEmote.startWall=performance.now()/1000;playerEmote.pending=false;}
+  var et=t-playerEmote.startT;
+  if(et>=EMOTES[playerEmote.id].dur){cancelEmote();return -1;}
+  return et;
+}
+function applyEmote(h,id,et){
+  var dur=EMOTES[id].dur;
+  var k=Math.min(1,et/0.18,(dur-et)/0.25);k=k*k*(3-2*k); /* 進出平滑 */
+  var cur={
+    lax:h.armL.sh.rotation.x,laz:h.armL.sh.rotation.z,lel:h.armL.el.rotation.x,
+    rax:h.armR.sh.rotation.x,raz:h.armR.sh.rotation.z,rel:h.armR.el.rotation.x,
+    hy:h.hips.position.y,hx:h.hips.rotation.x,hz:h.hips.rotation.z,hy2:h.hips.rotation.y,
+    cx:h.chest.rotation.x,cy:h.chest.rotation.y,
+    hdx:h.head.rotation.x,hdy:h.head.rotation.y,hdz:h.head.rotation.z,
+    llx:h.legL.hip.rotation.x,lrx:h.legR.hip.rotation.x,
+    lkn:h.legL.knee.rotation.x,rkn:h.legR.knee.rotation.x};
+  var T={lax:0.05,laz:-0.3,lel:-0.4,rax:0.05,raz:0.3,rel:-0.4,
+    hy:h.baseY,hx:0.02,hz:0,hy2:0,cx:0.02,cy:0,hdx:0,hdy:0,hdz:0,
+    llx:0,lrx:0,lkn:0.05,rkn:0.05};
+  if(id==='wave'){
+    var w=Math.sin(et*10);
+    T.rax=-2.72;T.raz=0.42+w*0.35;T.rel=-0.28+w*0.28;
+    T.hz=Math.sin(et*5)*0.05;T.hdz=-0.14;T.hdy=0.1;
+    h.curlL=0.3;h.curlR=0.08;
+  }else if(id==='dance'){
+    var d=Math.sin(et*7),d2=Math.sin(et*3.5);
+    T.lax=-2.35+d*0.75;T.laz=-0.72;T.lel=-0.45+Math.max(0,d)*0.3;
+    T.rax=-2.35-d*0.75;T.raz=0.72;T.rel=-0.45+Math.max(0,-d)*0.3;
+    T.hy=h.baseY+Math.abs(Math.cos(et*3.5))*0.055;
+    T.hy2=d2*0.34;T.hz=d*0.07;T.cy=-d2*0.22;
+    T.llx=d*0.34;T.lrx=-d*0.34;
+    T.lkn=0.12+Math.max(0,-d)*0.4;T.rkn=0.12+Math.max(0,d)*0.4;
+    T.hdx=Math.sin(et*7)*0.08;T.hdz=d2*0.1;
+    h.curlL=h.curlR=0.18;
+  }else if(id==='bow'){
+    var b=Math.sin(Math.PI*Math.min(1,et/dur));
+    T.hx=0.72*b;T.cx=0.34*b;T.hdx=0.24*b;
+    T.hy=h.baseY-0.045*b;
+    T.lax=0.38*b;T.laz=-0.3;T.lel=-0.12;
+    T.rax=0.38*b;T.raz=0.3;T.rel=-0.12;
+    h.curlL=h.curlR=0.45;
+  }else if(id==='clap'){
+    var c=Math.abs(Math.sin(et*9));
+    T.lax=-1.18;T.laz=0.3-c*0.34;T.lel=-0.22;
+    T.rax=-1.18;T.raz=-0.3+c*0.34;T.rel=-0.22;
+    T.hy=h.baseY+c*0.022;T.hdx=0.1+Math.sin(et*9)*0.06;
+    T.hz=Math.sin(et*4.5)*0.04;
+    h.curlL=h.curlR=0.12;
+  }else if(id==='six7'){
+    /* 67：雙手在身前交替上下擺動，身體跟著節奏晃 */
+    var ph=et*6.5,s67=Math.sin(ph),c67=Math.cos(ph);
+    T.lax=-1.5+s67*0.88;T.laz=-0.38;T.lel=-0.5+c67*0.32;
+    T.rax=-1.5-s67*0.88;T.raz=0.38;T.rel=-0.5-c67*0.32;
+    T.hy=h.baseY+Math.abs(c67)*0.034;
+    T.hz=s67*0.09;T.hy2=Math.sin(ph*0.5)*0.16;T.cy=-Math.sin(ph*0.5)*0.1;
+    T.hdz=s67*0.12;T.hdx=0.06+Math.abs(s67)*0.05;
+    T.llx=s67*0.13;T.lrx=-s67*0.13;
+    T.lkn=0.1+Math.max(0,-s67)*0.22;T.rkn=0.1+Math.max(0,s67)*0.22;
+    h.curlL=h.curlR=0.22;
+  }
+  function mix(a,b){return a+(b-a)*k;}
+  h.armL.sh.rotation.x=mix(cur.lax,T.lax);h.armL.sh.rotation.z=mix(cur.laz,T.laz);
+  h.armL.el.rotation.x=mix(cur.lel,T.lel);
+  h.armR.sh.rotation.x=mix(cur.rax,T.rax);h.armR.sh.rotation.z=mix(cur.raz,T.raz);
+  h.armR.el.rotation.x=mix(cur.rel,T.rel);
+  h.hips.position.y=mix(cur.hy,T.hy);
+  h.hips.rotation.x=mix(cur.hx,T.hx);h.hips.rotation.z=mix(cur.hz,T.hz);
+  h.hips.rotation.y=mix(cur.hy2,T.hy2);
+  h.chest.rotation.x=mix(cur.cx,T.cx);h.chest.rotation.y=mix(cur.cy,T.cy);
+  h.head.rotation.x=mix(cur.hdx,T.hdx);h.head.rotation.y=mix(cur.hdy,T.hdy);
+  h.head.rotation.z=mix(cur.hdz,T.hdz);
+  h.legL.hip.rotation.x=mix(cur.llx,T.llx);h.legR.hip.rotation.x=mix(cur.lrx,T.lrx);
+  h.legL.knee.rotation.x=mix(cur.lkn,T.lkn);h.legR.knee.rotation.x=mix(cur.rkn,T.rkn);
+}
 function updatePlayer(t,dt){
   var sp=player.speedSm,amp=Math.min(1,sp/3.1);
   var runAmp=Math.max(0,Math.min(1,(sp-3.1)/2.5));
@@ -2341,6 +2451,9 @@ function updatePlayer(t,dt){
   h.head.rotation.z=Math.sin(ph)*0.05*amp;
   var blinkT=t%4.3,lid=blinkT<0.15?Math.sin(blinkT/0.15*Math.PI):0;
   h.lids.forEach(function(lg){lg.scale.y=0.08+lid*0.95;});
+  if(playerEmote.id&&(sp>0.4||air))cancelEmote(); /* 移動/跳躍取消動作 */
+  var eet=emoteElapsed(t);
+  if(eet>=0)applyEmote(h,playerEmote.id,eet);
   syncGLBJoints(h); /* 主角 GLB 關節跟隨走/跑/跳骨架 */
 }
 /* ===== 玩家狀態 / 操作（左右以鏡頭為基準，按左往左、按右往右） ===== */
@@ -2352,6 +2465,9 @@ addEventListener('keydown',function(e){
   keys[e.code]=true;
   if(e.code==='KeyE')tryInteract();
   if(e.code==='KeyM')toggleMap();
+  var emoteKeys={Digit1:'wave',Digit2:'dance',Digit3:'bow',Digit4:'clap',Digit5:'six7',
+    KeyZ:'wave',KeyX:'dance',KeyC:'bow',KeyV:'clap',KeyB:'six7'};
+  if(emoteKeys[e.code])startEmote(emoteKeys[e.code]);
   if(e.code==='Enter'){var ci=document.getElementById('mpChat');if(ci){ci.focus();e.preventDefault();}}
   if(e.code==='Space'){jump();e.preventDefault();}
 });
@@ -2380,6 +2496,17 @@ function bindBtn(id,down,up){
 }
 bindBtn('jumpBtn',jump);
 bindBtn('runBtn',function(){runHeld=true;},function(){runHeld=false;});
+(function(){
+  var menu=document.getElementById('emoteMenu');
+  bindBtn('emoteBtn',function(){menu.classList.toggle('open');});
+  menu.querySelectorAll('.emoteItem').forEach(function(btn){
+    btn.addEventListener('pointerdown',function(e){
+      e.preventDefault();e.stopPropagation();
+      startEmote(btn.getAttribute('data-emote'));
+      menu.classList.remove('open');
+    });
+  });
+})();
 /* 觸控 UI 顯示判斷：以 pointer 類型為準，視窗/輸入模式改變即時切換。
    電腦（hover+fine pointer）隱藏搖桿跑跳；觸控筆電若真的摸螢幕就顯示、用滑鼠就隱藏；手機保留。 */
 (function(){
@@ -2781,9 +2908,12 @@ function mpPublish(obj){
     return true;}catch(e){return false;}
 }
 function mpStatePayload(){
+  var em=playerEmote.id||'';
+  var es=em?(playerEmote.pending?0:Math.max(0,performance.now()/1000-(playerEmote.startWall||performance.now()/1000))):0;
   return {t:'s',id:mpId,n:mpNick,c:mpColor,
     x:+player.x.toFixed(2),z:+player.z.toFixed(2),y:+player.y.toFixed(2),
-    f:+player.face.toFixed(2),sp:+player.speedSm.toFixed(2),g:player.ground?1:0};
+    f:+player.face.toFixed(2),sp:+player.speedSm.toFixed(2),g:player.ground?1:0,
+    e:em,es:+es.toFixed(2)};
 }
 function mpConnect(){
   if(mpClosed)return;
@@ -2852,7 +2982,7 @@ function mpSpawnRemote(msg){
   bubble.visible=false;h.g.add(bubble);
   var r={id:msg.id,nick:msg.n||'小人',h:h,name:name,bubble:bubble,bubbleUntil:0,
     tx:msg.x||0,tz:msg.z||0,ty:msg.y||0,tface:msg.f||0,sp:0,ground:true,
-    phase:Math.random()*6,lastSeen:performance.now(),lastChat:0};
+    phase:Math.random()*6,lastSeen:performance.now(),lastChat:0,emote:'',emoteStart:0};
   mpRemotes[msg.id]=r;
   mpLog('',r.nick+' 進來了',true);
   mpSetStatus(mpEl.mpStatus.textContent,mpReady?'on':'');
@@ -2878,6 +3008,10 @@ function mpOnMessage(msg){
     r.tx=Math.max(-45,Math.min(45,msg.x));r.tz=Math.max(-45,Math.min(45,msg.z));
     r.ty=Math.max(0,Math.min(4,msg.y||0));r.tface=msg.f||0;
     r.sp=Math.max(0,Math.min(7,msg.sp||0));r.ground=msg.g!==0;
+    var emId=EMOTES[msg.e]?msg.e:'';
+    if(emId!==r.emote||(emId&&Math.abs((performance.now()/1000-r.emoteStart)-(msg.es||0))>0.6)){
+      r.emote=emId;r.emoteStart=performance.now()/1000-(msg.es||0);
+    }
     r.lastSeen=performance.now();
     var nick=String(msg.n||'小人').slice(0,12);
     if(nick!==r.nick){r.nick=nick;mpDrawName(r.name,nick,'#8fd4ff');}
@@ -2927,6 +3061,11 @@ function mpAnimateRemote(r,t,dt){
   h.head.rotation.x=-amp*0.05+(air?-0.16:0);
   var blinkT=(t+h.blinkOff)%3.9,lid=blinkT<0.15?Math.sin(blinkT/0.15*Math.PI):0;
   h.lids.forEach(function(lg){lg.scale.y=0.08+lid*0.95;});
+  if(r.emote&&sp<=0.4&&!air){
+    var ret=performance.now()/1000-r.emoteStart;
+    if(ret>=0&&ret<EMOTES[r.emote].dur)applyEmote(h,r.emote,ret);
+    else r.emote='';
+  }
   syncGLBJoints(h);
   if(r.bubble.visible&&performance.now()>r.bubbleUntil)r.bubble.visible=false;
 }
@@ -2984,10 +3123,9 @@ mpEl.mpNick.addEventListener('keydown',function(e){
   e.stopPropagation();
 });
 mpEl.mpInvite.addEventListener('click',function(){
-  var text;
-  if(/\.github\.io$/i.test(location.hostname))
-    text=location.origin+location.pathname+'?room='+encodeURIComponent(mpRoom);
-  else text='靜音堂一號店房號：'+mpRoom+'（在網址後加 ?room='+mpRoom+' 進同一房）';
+  /* 邀請連結固定指向 GitHub Pages 版（不讀本頁網址，artifact 內也不會複製到內部位址） */
+  var text='靜音堂一號店多人房：https://theguest0.github.io/jingyintang/?room='+
+    encodeURIComponent(mpRoom)+'（房號 '+mpRoom+'）';
   function done(){mpEl.mpInvite.textContent='已複製';
     setTimeout(function(){mpEl.mpInvite.textContent='複製邀請';},1600);}
   if(navigator.clipboard&&navigator.clipboard.writeText)
@@ -3178,9 +3316,10 @@ window.__game={player:player,keys:keys,colliders:colliders,PLAN:PLAN,CABINETS:CA
     state:function(){return {ready:mpReady,nick:mpNick,online:1+Object.keys(mpRemotes).length,
       remotes:Object.keys(mpRemotes).map(function(id){var r=mpRemotes[id];
         return {id:id,nick:r.nick,x:+r.h.g.position.x.toFixed(2),z:+r.h.g.position.z.toFixed(2),
-          tx:r.tx,tz:r.tz,sp:r.sp};}),
+          tx:r.tx,tz:r.tz,sp:r.sp,emote:r.emote};}),
       log:mpEl.mpLog.textContent,status:mpEl.mpStatus.textContent};},
     sendChat:function(text){mpEl.mpChat.value=text;mpLastChatSend=0;mpSendChat();}},
+  playEmote:startEmote,emoteState:function(){return playerEmote.id;},
   npcPending:function(){return npcQueue.length;},
   renderInfo:function(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     fps:Math.round(fpsEMA),dpr:DPR,entered:entered,
