@@ -73,7 +73,7 @@ window.__bootTimer=setTimeout(function(){
 },15000);
 </script>
 <div class="hud" id="minimapWrap" title="全圖"><canvas id="minimap" width="296" height="296"></canvas></div>
-<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v12 使用者模型換裝版</div></div>
+<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v13 CHUNISUM／SOND 新檔名防快取版</div></div>
 <button type="button" class="hud" id="prompt" aria-label="互動"></button>
 <div class="hud" id="dialog"><button id="dialogClose" aria-label="關閉">✕</button><h2 id="dialogTitle"></h2><p id="dialogBody"></p><div class="closeHint">點一下關閉</div></div>
 <div class="touchUI" id="joyBase"><div id="joyKnob"></div></div>
@@ -763,8 +763,13 @@ addCollider(28.25,24.6,2,0.9);
    雙版皆失敗才用簡易代替。距離 LOD：近處 hi（全場最多 4 台、每種最多 2 台），
    遠處 lod；共用 geometry/material（clone 只複製節點）。 */
 var MODEL_TYPES={
-  'chunisum':      {label:'CHUNISUM',    w:0.836,d:1.001, off:0,     hiTris:4601,   loTris:1645, plain:'assets/chunisum-plain.glb'}, /* 使用者 edgythm 模型（貼圖缺失已修復平色） */
-  'sond-volteks':  {label:'SOND VOLTEKS',w:1.373,d:0.991, off:0,     hiTris:7721,   loTris:3859}, /* 使用者模型 raw 版（web 版含 KTX2 貼圖、載入器不支援，LOD 由 raw 減面重產無 KTX2） */
+  /* v13：使用者模型改全新檔名 + ?v=13，避開舊檔名 chunisum.glb／sond-volteks.glb 的裝置與 CDN 快取（v12 同名換檔、使用者裝置看起來沒變的根因）；hi/lod/plain 三版皆使用者模型，舊資產已移除 */
+  'chunisum':      {label:'CHUNISUM',    w:0.836,d:1.001, off:0,     hiTris:4601,   loTris:1645,
+                    hi:'assets/chunisum-user-v13.glb?v=13', lo:'assets/chunisum-user-v13-lod.glb?v=13',
+                    plain:'assets/chunisum-user-v13-plain.glb?v=13'}, /* 使用者 edgythm 模型（貼圖缺失已修復平色） */
+  'sond-volteks':  {label:'SOND VOLTEKS',w:1.373,d:0.991, off:0,     hiTris:7721,   loTris:3859,
+                    hi:'assets/sond-user-v13.glb?v=13', lo:'assets/sond-user-v13-lod.glb?v=13',
+                    plain:'assets/sond-user-v13-plain.glb?v=13'}, /* 使用者模型 raw 版（無 meshopt 壓縮，plain 同 hi 檔內容作後備） */
   'beatmenia-iidy':{label:'beatmenia IIDY',w:1.556,d:1.054,off:0.047, hiTris:55712,  loTris:25929},
   'jubeet':        {label:'jubeet',      w:0.899,d:0.949, off:-0.05, hiTris:26044,  loTris:13226},
   'popm':          {label:"pop'm",       w:1.08, d:1.034, off:0.057, hiTris:71912,  loTris:24036},
@@ -904,7 +909,7 @@ function loadModelGLBs(){
       modelProgressText();return;
     }
     var type=jobs[i][0],kind=jobs[i][1],mt=MODEL_TYPES[type];
-    var url='assets/'+type+(kind==='lo'?'-lod':'')+'.glb';
+    var url=(kind==='lo'?mt.lo:mt.hi)||('assets/'+type+(kind==='lo'?'-lod':'')+'.glb');
     statusParts.model='機台模型載入中 '+modelState.settled+'/'+modelState.total+'（'+mt.label+
       (kind==='hi'?' 高面數':' LOD')+'）';
     refreshLoadStatus();
@@ -2223,7 +2228,7 @@ function updatePlayer(t,dt){
   syncGLBJoints(h); /* 主角 GLB 關節跟隨走/跑/跳骨架 */
 }
 /* ===== 玩家狀態 / 操作（左右以鏡頭為基準，按左往左、按右往右） ===== */
-var player={x:X(11.8),z:Z(36.8),y:0,vy:0,yaw:Math.PI+0.1,pitch:0.2,face:Math.PI+0.1,speedSm:0,ground:true};
+var player={x:X(3.9),z:Z(25.8),y:0,vy:0,yaw:Math.PI,pitch:0.3,face:Math.PI,speedSm:0,ground:true}; /* TEMP-VERIFY-SOND */
 var keys={};
 addEventListener('keydown',function(e){
   keys[e.code]=true;
@@ -2285,7 +2290,7 @@ bindBtn('runBtn',function(){runHeld=true;},function(){runHeld=false;});
    搖桿與跑/跳鈕是獨立元素、各自捕捉指標，不會誤觸縮放；
    一指搖桿移動 + 一指畫面拖曳轉視角可同時進行。 */
 var CAM_MIN=1.5,CAM_MAX=15; /* 最近近看機台/人物細節，最遠看全店與店外招牌 */
-var camDist=10.2,camDistTarget=10.2,camFracSm=null;
+var camDist=4.6,camDistTarget=4.6,camFracSm=null; /* TEMP-VERIFY */
 function clampCamDist(d){return Math.max(CAM_MIN,Math.min(CAM_MAX,d));}
 var drag={id:null,x:0,y:0,moved:0};
 var camPtrs=new Map(); /* canvas 上的指標 id -> {x,y} */
