@@ -1419,7 +1419,14 @@ var CITY_CELL=600; /* 格（約509m） */
 function cityCellKey(cx,cz){return cx+','+cz;}
 function loadCityRoads(){
   var url='assets/roads-city-v28.bin';
-  fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);return r.arrayBuffer();}).then(function(ab){
+  fetch(url).then(function(r){
+    if(r.ok)return r.arrayBuffer();
+    return fetch(url+'.b64').then(function(r2){return r2.text();}).then(function(t){
+      var bin=atob(t.trim()),u8=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+      return u8.buffer;
+    });
+  }).then(function(ab){
     var u8=new Uint8Array(ab),pos=4;
     function u32(){var v=u8[pos]|(u8[pos+1]<<8)|(u8[pos+2]<<16)|(u8[pos+3]<<24);pos+=4;return v>>>0;}
     function varint(){var v=0,sh=0;while(true){var b=u8[pos++];v|=(b&0x7f)<<sh;if(!(b&0x80))break;sh+=7;}return v>>>0;}
