@@ -16,4 +16,4 @@ GitHub Pages 或任何靜態伺服器開啟 `index.html` 即可（例如 `npx se
 
 - `index.html` — 場景與遊戲邏輯
 - `assets/three.min.js`、`assets/gltf-loader.js` — Three.js 與 GLTFLoader（含 MeshoptDecoder）
-- `assets/*.glb.b64` — Blender MCP 建模模型（12 項機台/招牌/櫃檯高面數與 LOD、miamia、人物、32 類道具 prop-*、32 類道具 prop-*、32 類道具 prop-*、32 類道具 prop-*），以 base64 文字存放，載入時解碼；`miamia-web-plain.glb.b64.1/.2` 為無壓縮備援版分片
+- `assets/*.glb.b64` — Blender MCP 建模模型（12 項機台/招牌/櫃檯高面數與 LOD、miamia、人物、32 類道具 prop-*），以 base64 文字存放，載入時解碼；`miamia-web-plain.glb.b64.1/.2` 為無壓縮備援版分片
