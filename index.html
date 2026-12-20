@@ -87,10 +87,6 @@
 <div id="app"></div>
 <div id="loading"><div>靜音堂 一號店　載入中…</div><div id="loadBarWrap"><div id="loadBar"></div></div><div id="loadMsg">建立場景中，馬上進場（人物、全部機台、招牌、櫃檯與 32 類道具模型會在進場後陸續載入）</div></div>
 <div id="loadStatus"></div>
-<div id="portalFade" style="position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:linear-gradient(180deg,rgba(10,18,44,.25),rgba(10,18,44,.92));opacity:0;transition:opacity .9s;pointer-events:none;text-align:center">
-  <div style="font-size:30px;font-weight:900;letter-spacing:.14em;text-shadow:0 2px 14px rgba(0,0,0,.8)">前往高雄市區</div>
-  <div style="font-size:16px;color:#bfe6ff">文武一街 → 探索高雄全市開放世界，載入中…</div>
-</div>
 <script>
 /* 進場保險絲：主程式若卡住/出錯，載入畫面最晚 15 秒自動放行，不無限等待 */
 window.__bootErrors=[];
@@ -3326,30 +3322,125 @@ interactables.push({name:'展示櫃',desc:'櫃檯南端玻璃展示櫃裡放著�
 interactables.push({name:'休息區',desc:'長椅休息區，排隊等機台或吃東西都坐這邊。',gx:7.1,gz:30.9});
 interactables.push({name:'置物櫃',desc:'置物櫃可以放包包和外套，打機前先寄放。',gx:1.6,gz:15.9});
 interactables.push({name:'出入口',desc:'感應自動門，靠近就會開。半夜要用儲值卡進門。',gx:12.6,gz:34.6});
-/* ===== 探索高雄傳送點：店外街道南側（文武一街），走出店門過街即達 =====
-   檔案分開、世界連通：E 互動或走到街道邊界自動淡出載入高雄全市開放世界
-   （相對連結 ../gao-xiong-quan-shi-kai-fang-shi-jie/，artifact 與 GitHub Pages
-   同層相對路徑皆通），保留暱稱/房號，出生點參數 spawn=wenwu（文武一街店面外）。 */
-interactables.push({name:'探索高雄',desc:'',gx:13.3,gz:39.6,portal:true});
-(function kaohsiungPortal(){
-  var g=new THREE.Group();scene.add(g);
-  var px=X(13.3),pz=Z(39.9);
-  [-1.7,1.7].forEach(function(dx){
-    cyl(g,0.055,0.07,3.1,0x2c3e5e,px+dx,1.55,pz,{metal:0.6,rough:0.35});
-    sph(g,0.11,0x7fd4ff,px+dx,3.16,pz,{emissive:0x2a9dff,ei:1.4});
+/* ===== 高雄城市模組（無縫連通）：與靜音堂同一連續世界 =====
+   走出滑門即在文武一街街道，往南/東/西直接探索高雄市區，無傳送無黑屏；
+   走回店門直接進店。城市模組與靜音堂模組分開：分區串流（near/park/mid/far），
+   玩家靠近才建置、遠離隱藏卸載，顧效能。以店面為中心向外擴：
+   文武一街 → 六合二路 → 美麗島站/中央公園 → 中正三路，逐區延伸。
+   城市為壓縮比例街區（非 1:1），路名依真實高雄新興區。 */
+var cityZones=[];
+function cityGround(g,gx,gz,w,d,color,y){
+  var m=new THREE.Mesh(new THREE.BoxGeometry(w*TILE,0.06,d*TILE),
+    new THREE.MeshStandardMaterial({color:color,roughness:0.95}));
+  m.position.set(X(gx),y||-0.04,Z(gz));m.receiveShadow=true;g.add(m);return m;
+}
+function cityRoad(g,gx,gz,w,d){
+  cityGround(g,gx,gz,w,d,0x23262e,-0.03);
+  var horiz=w>d,n=Math.floor((horiz?w:d)/3);
+  for(var i=0;i<n;i++){
+    var o=-((horiz?w:d)/2)+1.5+i*3;
+    box(g,horiz?1.4:0.14,0.015,horiz?0.14:1.4,0xe8ecf2,
+      X(gx+(horiz?o:0)),0.005,Z(gz+(horiz?0:o)),0,{rough:0.5,shadow:false});
+  }
+}
+var cityWinTex=null;
+function cityBuilding(g,gx,gz,w,d,hgt,hue){
+  if(!cityWinTex)cityWinTex=canvasTex(128,256,function(c,W,H){
+    c.fillStyle='#3a3f4a';c.fillRect(0,0,W,H);
+    for(var y=8;y<H-12;y+=18)for(var x=8;x<W-12;x+=18){
+      c.fillStyle=Math.random()<0.45?'#ffd9a0':'#161c2a';
+      c.fillRect(x,y,11,12);}
   });
-  box(g,3.9,0.78,0.12,0x10264e,px,2.78,pz,0,{rough:0.4,emissive:0x123a7a,ei:0.55});
-  plane(g,3.7,0.66,texMat(textTex(['探索高雄','文武一街 → 高雄市區'],'#10264e','#eaf6ff','#2a9dff'),0.85),
-    px,2.78,pz-0.075,{ry:Math.PI});
-  plane(g,3.7,0.66,texMat(textTex(['探索高雄','文武一街 → 高雄市區'],'#10264e','#eaf6ff','#2a9dff'),0.85),
-    px,2.78,pz+0.075,{});
-  var ring=new THREE.Mesh(new THREE.RingGeometry(1.15,1.42,48),
-    new THREE.MeshBasicMaterial({color:0x5fd2ff,transparent:true,opacity:0.75,side:THREE.DoubleSide,toneMapped:false}));
-  ring.rotation.x=-Math.PI/2;ring.position.set(px,0.03,pz);g.add(ring);
-  var beam=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.25,3.0,32,1,true),
-    new THREE.MeshBasicMaterial({color:0x7fd4ff,transparent:true,opacity:0.10,side:THREE.DoubleSide,depthWrite:false}));
-  beam.position.set(px,1.5,pz);g.add(beam);
-})();
+  var mat=new THREE.MeshStandardMaterial({map:cityWinTex,color:hue,roughness:0.85});
+  var m=new THREE.Mesh(new THREE.BoxGeometry(w*TILE,hgt,d*TILE),mat);
+  m.position.set(X(gx),hgt/2,Z(gz));m.castShadow=false;m.receiveShadow=true;g.add(m);
+  box(g,w*TILE+0.15,0.22,d*TILE+0.15,0x22242c,X(gx),hgt+0.1,Z(gz),0,{rough:0.8,shadow:false});
+  addCollider(gx,gz,w,d);
+}
+function cityTree(g,gx,gz,s){
+  cyl(g,0.07*s,0.1*s,1.1*s,0x5a4230,X(gx),0.55*s,Z(gz),{rough:0.95,shadow:false});
+  sph(g,0.85*s,0x2e6b3e,X(gx),1.7*s,Z(gz),{rough:0.95,shadow:false});
+  sph(g,0.6*s,0x3a7d4a,X(gx)+0.4*s,2.15*s,Z(gz)+0.2*s,{rough:0.95,shadow:false});
+}
+function citySign(g,gx,gz,text,ry){
+  cyl(g,0.045,0.055,2.9,0x3a4048,X(gx),1.45,Z(gz),{metal:0.6,rough:0.4,shadow:false});
+  plane(g,2.3,0.52,texMat(textTex([text],'#14532d','#ffffff'),0.55),
+    X(gx),2.72,Z(gz),{ry:ry||0});
+  plane(g,2.3,0.52,texMat(textTex([text],'#14532d','#ffffff'),0.55),
+    X(gx),2.72,Z(gz),{ry:(ry||0)+Math.PI});
+}
+function cityBlock(g,x1,z1,x2,z2,seed){
+  var rnd=(function(s){return function(){s=(s*16807)%2147483647;return s/2147483647;};})(seed);
+  var hues=[0xb8bcc4,0xa8b4c0,0xc4b8a8,0x9aa4b4,0xb4a8b8,0xaab8a8];
+  for(var gx=x1+3;gx<x2-2;gx+=6.5)for(var gz=z1+3;gz<z2-2;gz+=6.5){
+    if(rnd()<0.16){cityTree(g,gx,gz,1+rnd()*0.5);continue;}
+    cityBuilding(g,gx+(rnd()-0.5),gz+(rnd()-0.5),4.6+rnd()*1.4,4.6+rnd()*1.4,
+      5+rnd()*16,hues[(rnd()*hues.length)|0]);
+  }
+}
+function buildCityNear(g){
+  cityGround(g,14,75,190,95,0x2c2f36,-0.07);
+  cityRoad(g,14,52,190,5.5);            /* 六合二路 */
+  [-30,-8,34,56,78].forEach(function(gx){cityRoad(g,gx,75,5.5,95);});
+  cityBlock(g,-27,41,-11,49,11);cityBlock(g,-5,41,31,49,23);
+  cityBlock(g,37,41,53,49,37);cityBlock(g,59,41,75,49,41);cityBlock(g,81,41,98,49,53);
+  citySign(g,16.5,34.6,'文武一街',0);
+  citySign(g,-5.2,49.5,'中山一路',Math.PI/2);
+  citySign(g,16.5,49.5,'六合二路',0);
+  for(var i=0;i<14;i++)cityTree(g,-24+i*7.5,35.6,0.95);
+}
+function buildCityPark(g){
+  /* 中央公園（西側綠地）+ 美麗島站玻璃穹頂入口 */
+  cityGround(g,-46,68,26,30,0x2e5d3a,-0.02);
+  cityGround(g,-46,68,24,3,0x8a7f6a,0.0);cityGround(g,-46,68,3,28,0x8a7f6a,0.0);
+  var pond=new THREE.Mesh(new THREE.CircleGeometry(4.6,28),
+    new THREE.MeshStandardMaterial({color:0x2a6b9e,roughness:0.15,metalness:0.4}));
+  pond.rotation.x=-Math.PI/2;pond.position.set(X(-50),0.02,Z(74));g.add(pond);
+  for(var i=0;i<26;i++)cityTree(g,-57+(i*37)%22,55+(i*23)%26,1.1+(i%3)*0.25);
+  citySign(g,-34.5,54,'中央公園',0);
+  /* 美麗島站：玻璃金字塔入口 + 站名牌 */
+  [[-19,61],[-13,61]].forEach(function(p){
+    var pyr=new THREE.Mesh(new THREE.ConeGeometry(2.6,2.4,4),
+      new THREE.MeshStandardMaterial({color:0x7fd4ff,transparent:true,opacity:0.55,
+        roughness:0.1,metalness:0.3,emissive:0x1a4e7a,emissiveIntensity:0.5}));
+    pyr.rotation.y=Math.PI/4;pyr.position.set(X(p[0]),1.2,Z(p[1]));g.add(pyr);
+    box(g,3.4,0.5,3.4,0x3a4048,X(p[0]),0.25,Z(p[1]),0,{rough:0.7});
+    addCollider(p[0],p[1],4,4);
+  });
+  citySign(g,-16,57.5,'美麗島站',0);
+  cityBlock(g,-27,55,-11,63,67);
+}
+function buildCityMid(g){
+  cityRoad(g,14,66,190,6);              /* 中正三路 */
+  cityBlock(g,-5,55,31,63,71);cityBlock(g,37,55,53,63,73);
+  cityBlock(g,59,55,75,63,79);cityBlock(g,81,55,98,63,83);
+  cityBlock(g,-27,69,-11,77,89);cityBlock(g,-5,69,31,77,97);
+  cityBlock(g,37,69,75,77,101);cityBlock(g,81,69,98,77,103);
+  citySign(g,16.5,63.5,'中正三路',0);
+  for(var i=0;i<12;i++)cityTree(g,-20+i*9,63.8,1.0);
+}
+function buildCityFar(g){
+  cityRoad(g,14,80,190,5.5);cityRoad(g,14,94,190,5.5);cityRoad(g,14,108,190,5.5);
+  cityBlock(g,-58,83,31,91,107);cityBlock(g,37,83,98,91,109);
+  cityBlock(g,-58,97,31,105,113);cityBlock(g,37,97,98,105,127);
+  cityBlock(g,-58,69,-34,77,131);
+  citySign(g,16.5,91.5,'民生一路',0);
+}
+[['near',14,46,60,buildCityNear],['park',-32,66,62,buildCityPark],
+ ['mid',14,66,66,buildCityMid],['far',14,94,72,buildCityFar]].forEach(function(z){
+  var g=new THREE.Group();g.visible=false;scene.add(g);
+  cityZones.push({name:z[0],gx:z[1],gz:z[2],r:z[3],group:g,built:false,build:z[4]});
+});
+var cityTimer=0;
+function updateCityZones(dt){
+  cityTimer+=dt;if(cityTimer<0.5)return;cityTimer=0;
+  var pg=playerGrid();
+  cityZones.forEach(function(z){
+    var d=Math.hypot(pg[0]-z.gx,pg[1]-z.gz);
+    if(!z.built&&d<z.r+34){z.build(z.group);z.built=true;}
+    z.group.visible=z.built&&d<z.r+42; /* 分區載入/卸載（隱藏遠區） */
+  });
+}
 yuCloth=(function(){
   var CL=new Part();
   CL.ell(0xf2f2f4,0,-0.03,0,0.055,0.02,0.07);
@@ -3704,8 +3795,8 @@ function collide(px,pz,r){
       }
     }
   }
-  px=Math.max(X(-7),Math.min(X(37),px));
-  pz=Math.max(Z(-0.6),Math.min(Z(41.5),pz));
+  px=Math.max(X(-72),Math.min(X(102),px));
+  pz=Math.max(Z(-0.6),Math.min(Z(116),pz));
   return [px,pz];
 }
 function pointBlocked(px,pz,pad){
@@ -3737,28 +3828,9 @@ function nearestInteract(){
   });
   return best;
 }
-var portalGoing=false;
-function kaohsiungURL(){
-  var q='?from=jingyintang&spawn=wenwu&room='+encodeURIComponent(
-    (typeof mpRoom!=='undefined'&&mpRoom)||'public')+
-    '&nick='+encodeURIComponent((typeof mpNick!=='undefined'&&mpNick)||'');
-  return '../gao-xiong-quan-shi-kai-fang-shi-jie/'+q;
-}
-function goKaohsiung(){
-  if(portalGoing)return;portalGoing=true;
-  var fade=document.getElementById('portalFade');
-  if(fade){fade.style.display='flex';
-    requestAnimationFrame(function(){fade.style.opacity='1';});}
-  setLoadStatus('前往高雄市區，載入高雄全市開放世界…',true);
-  var dry=false;
-  try{dry=new URLSearchParams(location.search).get('portal')==='dry';}catch(e){}
-  if(dry){portalGoing=false;return;} /* 驗證用：只顯示淡出提示不跳轉 */
-  setTimeout(function(){location.assign(kaohsiungURL());},950);
-}
 function tryInteract(){
   if(document.body.classList.contains('dialogOpen')){closeDialog();return;}
   if(!nearTarget)return;
-  if(nearTarget.portal){goKaohsiung();return;}
   if(nearTarget.door){
     nearTarget.door.target=nearTarget.door.target?0:1;
     openDialog(nearTarget.name,nearTarget.door.target?'門開了，裡面有馬桶和洗手台。':'門關上了。');
@@ -3805,6 +3877,20 @@ function drawPlanShape(g,scale,ox,oy,labels){
   g.fillStyle='#23262e';g.fillRect(px(-6),pz(32),48*scale,11*scale);
   g.fillStyle='#5a5e66';g.fillRect(px(-6),pz(32),48*scale,3*scale);
   g.fillStyle='#f2c41c';g.fillRect(px(-6),pz(35),48*scale,scale*0.28);
+  /* 高雄市區（無縫連通）：街道網格 + 中央公園 + 美麗島站 */
+  g.fillStyle='#20242e';g.fillRect(px(-72),pz(40),174*scale,76*scale);
+  g.fillStyle='#2e5d3a';g.fillRect(px(-59),pz(53),26*scale,30*scale);
+  g.strokeStyle='#454b58';g.lineCap='round';
+  [52,66,80,94,108].forEach(function(rz){g.lineWidth=5.5*scale;
+    g.beginPath();g.moveTo(px(-72),pz(rz));g.lineTo(px(102),pz(rz));g.stroke();});
+  [-30,-8,34,56,78].forEach(function(rx){g.lineWidth=5.5*scale;
+    g.beginPath();g.moveTo(px(rx),pz(40));g.lineTo(px(rx),pz(116));g.stroke();});
+  g.fillStyle='#7fd4ff';g.beginPath();
+  g.arc(px(-16),pz(61),Math.max(3,2.2*scale),0,7);g.fill();
+  if(labels){g.fillStyle='#dff2ff';g.font='700 '+Math.max(11,scale*0.55)+'px sans-serif';
+    g.textAlign='center';g.fillText('中央公園',px(-46),pz(68));
+    g.fillText('美麗島站',px(-16),pz(58));g.fillText('文武一街',px(13.3),pz(36.5));
+    g.fillText('六合二路',px(20),pz(50.5));g.fillText('中正三路',px(20),pz(64.5));}
   g.fillStyle='#1d2a4d';g.fillRect(px(0),pz(0),36*scale,32*scale); /* 店面 36(東西) x 32(南北) */
   g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=1;
   for(var i=0;i<=36;i++){g.beginPath();g.moveTo(px(i),pz(0));g.lineTo(px(i),pz(32));g.stroke();}
@@ -3910,7 +3996,9 @@ document.getElementById('fullMap').addEventListener('pointerdown',function(){tog
 /* ===== 區域名稱 ===== */
 var zoneEl=document.getElementById('zoneName');
 function zoneName(gx,gz){
-  if(gz>32.4)return '店外';
+  if(gz>32.4){if(gx<-32&&gz>50)return '中央公園';if(gx>-24&&gx<-8&&gz>54&&gz<66)return '美麗島站';
+    if(gz<42)return '文武一街';if(gz<59)return '六合二路・新興區';
+    if(gz<73)return '中正三路・新興區';return '高雄市區';}
   if(gx>26&&gz>12.5)return '廁所走道';
   if(gx>21.5&&gz<12.5)return '舞蹈區';
   if(gx>16.5&&gz<12.5)return '太鼓區';
@@ -4367,6 +4455,7 @@ function animate(){
   /* NPC / Yu / 風扇（單一人物動畫出錯只跳過該人物，絕不凍結鏡頭與渲染） */
   npcs.forEach(function(h){if(!h.g.visible)return;try{animateHuman(h,t);}catch(e){if(!h._animErr){h._animErr=1;console.warn('NPC 動畫錯誤',e);}}});
   try{updateCabScreens(t,dt);}catch(e){if(!updateCabScreens._err){updateCabScreens._err=1;console.warn('機台畫面錯誤',e);}}
+  try{updateCityZones(dt);}catch(e){if(!updateCityZones._err){updateCityZones._err=1;console.warn('城市串流錯誤',e);}}
   /* 對話中玩家走遠自動結束，NPC 恢復行為 */
   if(talkingNPC&&document.body.classList.contains('dialogOpen')){
     var tg=aiGrid(talkingNPC),pg2=playerGrid();
@@ -4376,9 +4465,6 @@ function animate(){
   charMixers.forEach(function(mx){mx.update(dt);}); /* 人物 GLB 動畫（換入後才有） */
   /* 自動滑門感應 */
   var pg=playerGrid();
-  /* 走到街道邊界（南側過街底 / 街道東西兩端）自動前往高雄市區 */
-  if(!portalGoing&&(pg[1]>40.5||(pg[1]>33&&pg[1]<40.5&&(pg[0]<-5.8||pg[0]>35.8))))
-    goKaohsiung();
   var nearDoor=(Math.abs(pg[0]-13.3)<3.4/SCALE&&Math.abs(pg[1]-32)<3.2/SCALE)||npcNearDoor;
   doorOpen+=((nearDoor?1:0)-doorOpen)*Math.min(1,dt*5);
   slideDoors.forEach(function(d){d.g.position.x=d.base+d.sd*doorOpen*1.32*SCALE;});
@@ -4391,7 +4477,7 @@ function animate(){
   if(!document.body.classList.contains('dialogOpen')){
     nearTarget=nearestInteract();
     if(nearTarget){
-      promptEl.innerHTML='<b>E</b>'+(nearTarget.portal?'前往 ':(nearTarget.door?'開關 ':(nearTarget.npc?'對話 ':'查看 ')))+nearTarget.name;
+      promptEl.innerHTML='<b>E</b>'+(nearTarget.door?'開關 ':(nearTarget.npc?'對話 ':'查看 '))+nearTarget.name;
       promptEl.style.display='block';
     }else promptEl.style.display='none';
   }
@@ -4463,9 +4549,7 @@ window.__game={player:player,keys:keys,colliders:colliders,PLAN:PLAN,CABINETS:CA
       log:mpEl.mpLog.textContent,status:mpEl.mpStatus.textContent};},
     sendChat:function(text){mpEl.mpChat.value=text;mpLastChatSend=0;mpSendChat();}},
   playEmote:startEmote,emoteState:function(){return playerEmote.id;},
-  goKaohsiung:goKaohsiung,kaohsiungURL:kaohsiungURL,
-  portalGoing:function(){return portalGoing;},
-  npcPending:function(){return npcQueue.length;},npcAI:npcAI,cabScreens:cabScreens,
+  npcPending:function(){return npcQueue.length;},npcAI:npcAI,cabScreens:cabScreens,cityZones:cityZones,
   renderInfo:function(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     fps:Math.round(fpsEMA),dpr:DPR,entered:entered,
     miamia:miamiaSlots.map(function(s){return {name:s.name,mode:s.mode,dist:+s.dist.toFixed(2)};}),
