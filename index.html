@@ -106,7 +106,7 @@ window.__bootTimer=setTimeout(function(){
 },15000);
 </script>
 <div class="hud" id="minimapWrap" title="全圖"><canvas id="minimap" width="296" height="296"></canvas></div>
-<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v20 路人行為・機台原尺寸・遊戲畫面版</div></div>
+<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v21 太鼓DDR舞池換裝版</div></div>
 <div id="mpPanel">
   <div id="mpHead"><span id="mpDot"></span><span id="mpRoom">房間</span><span id="mpCount">線上 1 人</span><button type="button" id="mpToggle" aria-label="收合多人面板">–</button></div>
   <div id="mpBody">
@@ -837,9 +837,19 @@ var MODEL_TYPES={
   'nostalgea':     {label:'Nostalgea',   w:1.14, d:1.084, off:0.062, hiTris:48572,  loTris:23589},
   'gitadota':      {label:'GITADOTA GuitarFreeks',w:1.124,d:1.044,off:-0.018,hiTris:11050,loTris:6048}, /* 既有合併模型切出吉他半邊（幾何不動） */
   'gitadota-drum': {label:'GITADOTA DrumMenya',w:1.263,d:1.43,off:0,hiTris:33310,loTris:7270,plain:'assets/gitadota-drum-plain.glb'}, /* 使用者鼓組模型 */
-  'taiko':         {label:'太鼓之達仁',  w:1.602,d:1.276, off:0.158, xoff:0.081, hiTris:118920, loTris:31200},
-  'ddp':           {label:'DDP',         w:1.72, d:1.975, off:0.018, hiTris:44188,  loTris:24675},
-  'danserush':     {label:'Danserush Stardam',w:1.88,d:2.035,off:0.088,hiTris:63900, loTris:26596},
+  /* v21 使用者三台模型：全新 *-user-v21*.glb 檔名防快取、無 query；
+     plain 為無 meshopt / 無 WebP 貼圖備援（WebP 不支援裝置改抓 plain）。 */
+  'taiko':         {label:'太鼓之達仁',  w:1.479,d:0.939, off:0, hiTris:97217, loTris:45887,
+                    hi:'assets/taiko-user-v21.glb', lo:'assets/taiko-user-v21-lod.glb',
+                    plain:'assets/taiko-user-v21-plain.glb'},
+  'ddp':           {label:'DDP',         w:1.941,d:2.157, off:0, hiTris:1642,  loTris:828,
+                    hi:'assets/ddp-user-v21.glb', lo:'assets/ddp-user-v21-lod.glb',
+                    plain:'assets/ddp-user-v21-plain.glb',
+                    collideW:1.35,collideD:0.82,collideOff:-0.70}, /* 碰撞只包機身，箭頭踏板可站 */
+  'danserush':     {label:'Danserush Stardam',w:2.624,d:2.623,off:0,hiTris:22168,loTris:17139,
+                    hi:'assets/danserush-user-v21.glb', lo:'assets/danserush-user-v21-lod.glb',
+                    plain:'assets/danserush-user-v21-plain.glb',
+                    collideW:2.55,collideD:0.90,collideOff:-0.87}, /* 碰撞只包螢幕/光翼，LED 舞池可站 */
   'sign':          {label:'招牌',        w:5.0,  d:0.948, off:0.134, hiTris:31852,  loTris:11976, alwaysHi:true},
   'counter':       {label:'櫃檯',        w:5.961,d:1.27,  off:0.175, hiTris:135024, loTris:52185}
 };
@@ -1399,6 +1409,11 @@ function makeScreenTex(w,h){
 cabScreens.miamia=makeScreenTex(320,320);
 cabScreens.chunisum=makeScreenTex(256,352);
 cabScreens.sond=makeScreenTex(256,340);
+/* v21：太鼓 / DDP / Danserush 原創動態畫面，同時遮蓋使用者模型自帶官方字樣 */
+cabScreens.taiko=makeScreenTex(384,288);
+cabScreens.ddp=makeScreenTex(384,256);
+cabScreens.danserush=makeScreenTex(384,288);
+cabScreens.danserushFloor=makeScreenTex(320,448);
 var screenGroups=[]; /* {type,group} 供距離判斷 */
 function addCabScreen(type,group){
   var mat=new THREE.MeshBasicMaterial({map:cabScreens[type].tex,toneMapped:false});
@@ -1413,11 +1428,56 @@ function addCabScreen(type,group){
   }else if(type==='sond'){
     var m3=new THREE.Mesh(new THREE.PlaneGeometry(0.74,0.98),mat);
     m3.position.set(0,1.52,0.33);m3.rotation.x=-0.08;group.add(m3);
+  }else if(type==='taiko'){
+    /* 螢幕（模型 local z=-0.29）+ 頂部招牌 + 下方正面/側面原創祭典圖遮官方字樣 */
+    var mt1=new THREE.Mesh(new THREE.PlaneGeometry(0.76,0.58),mat);
+    mt1.position.set(0,1.24,-0.278);group.add(mt1);
+    var bannerMat=new THREE.MeshBasicMaterial({map:canvasTex(512,176,function(g,w,h){
+      g.fillStyle='#fff3d6';g.fillRect(0,0,w,h);
+      g.fillStyle='#d93a2b';g.fillRect(0,0,w,22);g.fillRect(0,h-22,w,22);
+      for(var i=0;i<12;i++){g.fillStyle=i%2?'#f28c28':'#2a9d8f';
+        g.beginPath();g.arc(28+i*42,44,13,0,Math.PI*2);g.fill();}
+      g.textAlign='center';g.fillStyle='#8f1d12';
+      g.font='900 72px "PingFang TC","Microsoft JhengHei",sans-serif';
+      g.fillText('太鼓之達仁',w/2,132);
+    }),toneMapped:false});
+    var mt2=new THREE.Mesh(new THREE.PlaneGeometry(1.36,0.47),bannerMat);
+    mt2.position.set(0,1.86,-0.102);group.add(mt2);
+    var frontMat=new THREE.MeshBasicMaterial({map:canvasTex(512,192,function(g,w,h){
+      g.fillStyle='#fff7e8';g.fillRect(0,0,w,h);
+      g.fillStyle='#d93a2b';g.fillRect(0,h-30,w,30);
+      [-150,150].forEach(function(dx){
+        g.beginPath();g.arc(w/2+dx,88,58,0,Math.PI*2);
+        g.fillStyle='#f6f0e2';g.fill();g.lineWidth=16;g.strokeStyle='#e4572e';g.stroke();
+        g.beginPath();g.arc(w/2+dx,88,18,0,Math.PI*2);g.fillStyle='#d93a2b';g.fill();});
+      g.textAlign='center';g.fillStyle='#8f1d12';
+      g.font='900 54px "PingFang TC","Microsoft JhengHei",sans-serif';
+      g.fillText('太鼓之達仁',w/2,108);
+    }),toneMapped:false});
+    var mt3=new THREE.Mesh(new THREE.PlaneGeometry(1.12,0.42),frontMat);
+    mt3.position.set(0,0.30,0.378);group.add(mt3);
+    [-1,1].forEach(function(sd){
+      var ms=new THREE.Mesh(new THREE.PlaneGeometry(0.84,0.42),frontMat);
+      ms.position.set(sd*0.588,0.30,-0.06);ms.rotation.y=sd*Math.PI/2;group.add(ms);
+    });
+  }else if(type==='ddp'){
+    /* 招牌 + 主螢幕整面原創 DDP 畫面遮真實品牌；箭頭踏板/扶手保留模型原樣 */
+    var md1=new THREE.Mesh(new THREE.PlaneGeometry(1.0,0.52),mat);
+    md1.position.set(0,2.04,-0.345);md1.rotation.x=-0.10;group.add(md1);
+    var md2=new THREE.Mesh(new THREE.PlaneGeometry(1.0,0.58),mat);
+    md2.position.set(0,1.43,-0.35);md2.rotation.x=-0.12;group.add(md2);
+  }else if(type==='danserush'){
+    var mr1=new THREE.Mesh(new THREE.PlaneGeometry(1.30,0.98),mat);
+    mr1.position.set(-0.03,1.56,-0.81);group.add(mr1);
+    var floorMat=new THREE.MeshBasicMaterial({map:cabScreens.danserushFloor.tex,toneMapped:false});
+    var mr2=new THREE.Mesh(new THREE.PlaneGeometry(1.20,1.72),floorMat);
+    mr2.position.set(-0.04,0.143,0.36);mr2.rotation.x=-Math.PI/2;group.add(mr2);
+    screenGroups.push({type:'danserushFloor',group:group});
   }
   screenGroups.push({type:type,group:group});
 }
 function screenOccupied(type){
-  var cabType=type==='sond'?'sond-volteks':type;
+  var cabType=type==='sond'?'sond-volteks':(type==='danserushFloor'?'danserush':type);
   return cabSlots.some(function(s){return s.type===cabType&&s.occupant;});
 }
 function drawMiamiaScreen(t,playing){
@@ -1621,13 +1681,138 @@ function drawSondScreen(t,playing){
   g.font='800 16px sans-serif';g.fillText('SOND VOLTEKS',W/2,H-14);
   s.tex.needsUpdate=true;
 }
-var screenDraw={miamia:drawMiamiaScreen,chunisum:drawChunisumScreen,sond:drawSondScreen};
+function drawTaikoScreen(t,playing){
+  var s=cabScreens.taiko,g=s.g,W=384,H=288;
+  var bg=g.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#ffe9b8');bg.addColorStop(0.55,'#ffd166');bg.addColorStop(1,'#f4845f');
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  for(var i=0;i<14;i++){g.fillStyle=i%2?'rgba(217,58,43,.85)':'rgba(42,157,143,.85)';
+    g.beginPath();g.arc(18+i*27,26+((i%2)*8),10,0,Math.PI*2);g.fill();}
+  /* 譜面軌道 + 判定圈 */
+  g.fillStyle='rgba(255,248,230,.92)';g.fillRect(0,104,W,84);
+  g.strokeStyle='#8f1d12';g.lineWidth=4;g.strokeRect(-4,104,W+8,84);
+  g.beginPath();g.arc(72,146,34,0,Math.PI*2);
+  g.fillStyle='#fff';g.fill();g.lineWidth=8;g.strokeStyle='#d93a2b';g.stroke();
+  g.beginPath();g.arc(72,146,10,0,Math.PI*2);g.fillStyle='#d93a2b';g.fill();
+  if(playing){
+    for(var n=0;n<9;n++){
+      var ph=((t*0.42+n/9)%1),nx=W+30-ph*(W-42);
+      var rim=n%3===2;
+      g.beginPath();g.arc(nx,146,rim?17:24,0,Math.PI*2);
+      g.fillStyle=rim?'#4cc9f0':'#e63946';g.shadowColor=g.fillStyle;g.shadowBlur=10;g.fill();g.shadowBlur=0;
+      g.lineWidth=5;g.strokeStyle='#fff';g.stroke();
+    }
+    g.textAlign='center';g.fillStyle='#8f1d12';
+    g.font='900 34px sans-serif';g.fillText((80+((t*6)|0)%320)+' 連打',W/2,72);
+    g.font='800 22px sans-serif';g.fillText(Math.floor(t*2)%2?'良':'可',72,222);
+  }else{
+    g.textAlign='center';g.fillStyle='#8f1d12';
+    g.font='900 46px "PingFang TC","Microsoft JhengHei",sans-serif';
+    g.fillText('太鼓之達仁',W/2,76);
+    if(Math.floor(t*1.4)%2){g.font='800 22px sans-serif';g.fillText('敲鼓開始',W/2,226);}
+  }
+  g.textAlign='center';g.fillStyle='#fff7e8';
+  g.font='900 24px "PingFang TC","Microsoft JhengHei",sans-serif';
+  g.fillText('太鼓之達仁',W/2,H-16);
+  s.tex.needsUpdate=true;
+}
+function drawArrow(g,x,y,size,dir,color){
+  g.save();g.translate(x,y);g.rotate(dir);
+  g.fillStyle=color;g.shadowColor=color;g.shadowBlur=10;
+  g.beginPath();
+  g.moveTo(0,-size);g.lineTo(size*0.72,-size*0.1);g.lineTo(size*0.3,-size*0.1);
+  g.lineTo(size*0.3,size);g.lineTo(-size*0.3,size);g.lineTo(-size*0.3,-size*0.1);
+  g.lineTo(-size*0.72,-size*0.1);g.closePath();g.fill();g.restore();g.shadowBlur=0;
+}
+function drawDDPScreen(t,playing){
+  var s=cabScreens.ddp,g=s.g,W=384,H=256;
+  var bg=g.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#123a8f');bg.addColorStop(0.6,'#1b6fd1');bg.addColorStop(1,'#7fd4ff');
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  g.fillStyle='rgba(255,255,255,.75)';
+  for(var i=0;i<26;i++)g.fillRect((i*67)%W,(i*41)%H,3,3);
+  var dirs=[-Math.PI/2,Math.PI,0,Math.PI/2],cols=['#ff5f9e','#4cc9f0','#4cc9f0','#ff5f9e'];
+  for(var lane=0;lane<4;lane++){
+    var lx=72+lane*80;
+    g.fillStyle='rgba(6,20,60,.35)';g.fillRect(lx-34,0,68,H);
+    drawArrow(g,lx,42,25,dirs[lane],'rgba(255,255,255,.9)');
+    if(playing)for(var n=0;n<4;n++){
+      var ph=((t*0.55+n/4+lane*0.13)%1);
+      drawArrow(g,lx,H+26-ph*(H-16),24,dirs[lane],cols[lane]);
+    }
+  }
+  g.textAlign='center';
+  if(playing){
+    g.fillStyle='#fff';g.font='900 34px sans-serif';
+    g.shadowColor='#123a8f';g.shadowBlur=10;
+    g.fillText((120+((t*8)|0)%420)+' COMBO',W/2,150);g.shadowBlur=0;
+    g.font='800 20px sans-serif';g.fillText(Math.floor(t*2)%2?'PERFECT':'GREAT',W/2,182);
+  }else{
+    g.fillStyle='#fff';g.font='900 64px sans-serif';
+    g.shadowColor='#ff5f9e';g.shadowBlur=18;g.fillText('DDP',W/2,138);g.shadowBlur=0;
+    g.font='800 21px sans-serif';g.fillText('DanceDanceRevolusion',W/2,172);
+    if(Math.floor(t*1.4)%2)g.fillText('STEP TO START',W/2,206);
+  }
+  g.fillStyle='rgba(255,255,255,.95)';g.font='900 20px sans-serif';
+  g.fillText('DDP',W/2,H-14);
+  s.tex.needsUpdate=true;
+}
+function drawDanserushScreen(t,playing){
+  var s=cabScreens.danserush,g=s.g,W=384,H=288;
+  var bg=g.createRadialGradient(W/2,110,20,W/2,140,280);
+  bg.addColorStop(0,'#2b1055');bg.addColorStop(0.6,'#160a33');bg.addColorStop(1,'#05030f');
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  for(var i=0;i<18;i++){
+    var bx=i*23,bh=26+Math.abs(Math.sin(t*3.2+i*1.7))*86;
+    g.fillStyle=i%3===0?'rgba(255,95,200,.75)':(i%3===1?'rgba(95,210,255,.75)':'rgba(125,255,176,.7)');
+    g.fillRect(bx,H-bh,15,bh);
+  }
+  g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=3;
+  g.beginPath();g.ellipse(W/2,214,132,34,0,0,Math.PI*2);g.stroke();
+  g.strokeStyle='rgba(95,210,255,.8)';
+  g.beginPath();g.ellipse(W/2,214,92+Math.sin(t*4)*10,24,0,0,Math.PI*2);g.stroke();
+  /* 原創幾何舞者剪影 */
+  var sway=Math.sin(t*4.4)*16;
+  g.strokeStyle='#fff';g.lineWidth=13;g.lineCap='round';
+  g.shadowColor='#ff5fc8';g.shadowBlur=16;
+  g.beginPath();g.moveTo(W/2+sway*0.4,92);g.lineTo(W/2+sway,148);g.stroke();
+  g.beginPath();g.moveTo(W/2+sway*0.7,112);g.lineTo(W/2-58+sway,82-Math.sin(t*4.4)*18);g.stroke();
+  g.beginPath();g.moveTo(W/2+sway*0.7,112);g.lineTo(W/2+58+sway,82+Math.sin(t*4.4)*18);g.stroke();
+  g.beginPath();g.moveTo(W/2+sway,148);g.lineTo(W/2-44+sway,208);g.stroke();
+  g.beginPath();g.moveTo(W/2+sway,148);g.lineTo(W/2+48+sway,204);g.stroke();
+  g.beginPath();g.arc(W/2+sway*0.35,72,17,0,Math.PI*2);g.fillStyle='#fff';g.fill();
+  g.shadowBlur=0;
+  g.textAlign='center';g.fillStyle='#fff';
+  g.font='900 31px sans-serif';g.shadowColor='#5fd2ff';g.shadowBlur=14;
+  g.fillText('Danserush Stardam',W/2,42);g.shadowBlur=0;
+  if(playing){g.font='800 22px sans-serif';
+    g.fillText((200+((t*9)|0)%500)+' COMBO',W/2,H-18);}
+  else if(Math.floor(t*1.4)%2){g.font='800 20px sans-serif';g.fillText('DANCE TO START',W/2,H-18);}
+  s.tex.needsUpdate=true;
+}
+function drawDanserushFloor(t,playing){
+  var s=cabScreens.danserushFloor,g=s.g,W=320,H=448;
+  g.fillStyle='#0a1230';g.fillRect(0,0,W,H);
+  var cols=['#ff5fc8','#5fd2ff','#7dffb0','#ffd23c','#b78cff'];
+  for(var y=0;y<8;y++)for(var x=0;x<6;x++){
+    var on=playing?((x+y+Math.floor(t*4))%3===0):((x*3+y+Math.floor(t*1.5))%5===0);
+    g.fillStyle=on?cols[(x+y)%5]:'rgba(70,110,200,.28)';
+    if(on){g.shadowColor=g.fillStyle;g.shadowBlur=14;}
+    g.fillRect(8+x*52,8+y*54,44,46);g.shadowBlur=0;
+  }
+  g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=5;
+  g.beginPath();g.ellipse(W/2,H/2,86+Math.sin(t*4)*12,116+Math.sin(t*4)*16,0,0,Math.PI*2);g.stroke();
+  s.tex.needsUpdate=true;
+}
+var screenDraw={miamia:drawMiamiaScreen,chunisum:drawChunisumScreen,sond:drawSondScreen,
+  taiko:drawTaikoScreen,ddp:drawDDPScreen,danserush:drawDanserushScreen,
+  danserushFloor:drawDanserushFloor};
 var screenTimer=0;
 function updateCabScreens(t,dt){
   screenTimer+=dt;
   if(screenTimer<1/12)return;
   screenTimer=0;
-  ['miamia','chunisum','sond'].forEach(function(type){
+  ['miamia','chunisum','sond','taiko','ddp','danserush','danserushFloor'].forEach(function(type){
     var near=false;
     for(var i=0;i<screenGroups.length;i++){
       var sg=screenGroups[i];if(sg.type!==type)continue;
@@ -1639,6 +1824,7 @@ function updateCabScreens(t,dt){
 }
 /* 先畫一幀，遠處也看得到畫面 */
 drawMiamiaScreen(0,false);drawChunisumScreen(0,false);drawSondScreen(0,false);
+drawTaikoScreen(0,false);drawDDPScreen(0,false);drawDanserushScreen(0,false);drawDanserushFloor(0,false);
 
 /* 機台配置：[型別,名稱,gx,gz,朝向,說明] 朝向 S/N/E/W = 正面（玩家側）方向 */
 var CABINETS=[
@@ -1699,14 +1885,19 @@ CABINETS.forEach(function(c){
   var cabSlotGroup=addModelSlot(c[0],c[1],c[2],c[3],FACE_RY[face],0);
   if(c[0]==='chunisum')addCabScreen('chunisum',cabSlotGroup.group);
   if(c[0]==='sond-volteks')addCabScreen('sond',cabSlotGroup.group);
+  if(c[0]==='taiko')addCabScreen('taiko',cabSlotGroup.group);
+  if(c[0]==='ddp')addCabScreen('ddp',cabSlotGroup.group);
+  if(c[0]==='danserush')addCabScreen('danserush',cabSlotGroup.group);
   var horiz=(face==='E'||face==='W');
   var cox=(fv[0]*mt.off+sv[0]*(mt.xoff||0))*CAB_SCALE/TILE;
   var coz=(fv[1]*mt.off+sv[1]*(mt.xoff||0))*CAB_SCALE/TILE;
   if(c[0]==='ddp'||c[0]==='danserush'){
-    /* 舞蹈踏板可站：碰撞只包機身後半，玩家/NPC 能走上踏板 */
-    cox+=-fv[0]*0.52/TILE;coz+=-fv[1]*0.52/TILE;
+    /* v21 舞蹈踏板/LED 舞池可站：碰撞只包機身（DDP 機身 local z -1.08..-0.32、
+       Danserush 螢幕/光翼 z -1.31..-0.42），玩家/NPC 能走上踏板與舞池 */
+    cox+=fv[0]*mt.collideOff/TILE;coz+=fv[1]*mt.collideOff/TILE;
     addCollider(c[2]+cox,c[3]+coz,
-      (horiz?0.95:mt.w)*CAB_SCALE/TILE,(horiz?mt.w:0.95)*CAB_SCALE/TILE);
+      (horiz?mt.collideD:mt.collideW)*CAB_SCALE/TILE,
+      (horiz?mt.collideW:mt.collideD)*CAB_SCALE/TILE);
   }else{
     addCollider(c[2]+cox,c[3]+coz,
       (horiz?mt.d:mt.w)*CAB_SCALE/TILE,(horiz?mt.w:mt.d)*CAB_SCALE/TILE);
@@ -2267,6 +2458,7 @@ function animateHuman(h,t){
   var beat=t*2.2*s+p;
   h.hips.position.y=h.baseY+Math.sin(beat)*0.014;
   h.hips.position.x=Math.sin(t*1.1*s+p)*0.012;
+  h.hips.position.z=0;
   h.hips.rotation.set(0.04,0,Math.sin(t*1.1*s+p)*0.025);
   h.spine.rotation.set(0.05,Math.sin(t*0.9*s+p)*0.05,0);
   h.chest.rotation.set(0.03,Math.sin(t*0.9*s+p+0.6)*0.06,Math.sin(t*1.1*s+p)*0.02);
@@ -2340,9 +2532,16 @@ function animateHuman(h,t){
     h.curlL=0.4+Math.max(0,pp)*0.3;h.curlR=0.4+Math.max(0,pq)*0.3;h.curlWave=0.45;
   }else if(ty==='drum'||ty==='taiko'){
     var fr=ty==='taiko'?6.4:7.6,d1=Math.sin(t*fr*s+p),d2=Math.sin(t*fr*s+p+Math.PI);
-    var rim=ty==='taiko'&&Math.floor(t*0.8*s+p)%3===2?0.22:0;
-    ikArm(L,-1,-0.3-rim,-0.02+Math.max(0,d1)*0.28,0.42+Math.max(0,-d1)*0.07,-0.45+d1*0.4);
-    ikArm(R,1,0.3+rim,-0.02+Math.max(0,d2)*0.28,0.42+Math.max(0,-d2)*0.07,-0.45+d2*0.4);
+    if(ty==='taiko'){
+      /* v21：雙手各握鼓棒敲自己那面鼓（鼓心高 0.88m、鼓面在前方 0.41m），
+         落點在鼓面左右半邊，敲邊時外移至鼓緣 */
+      var rim=Math.floor(t*0.8*s+p)%3===2?0.13:0;
+      ikArm(L,-1,-0.15-rim,-0.27+Math.max(0,d1)*0.24,0.41+Math.max(0,-d1)*0.05,-0.45+d1*0.4);
+      ikArm(R,1,0.15+rim,-0.27+Math.max(0,d2)*0.24,0.41+Math.max(0,-d2)*0.05,-0.45+d2*0.4);
+    }else{
+      ikArm(L,-1,-0.3,-0.02+Math.max(0,d1)*0.28,0.42+Math.max(0,-d1)*0.07,-0.45+d1*0.4);
+      ikArm(R,1,0.3,-0.02+Math.max(0,d2)*0.28,0.42+Math.max(0,-d2)*0.07,-0.45+d2*0.4);
+    }
     h.spine.rotation.x=0.12+Math.abs(d1)*0.07;h.chest.rotation.y=d1*0.1;
     h.hips.position.y=h.baseY+Math.abs(Math.sin(t*fr*s+p))*0.032;
     h.head.rotation.x=0.2+Math.abs(d1)*0.06;
@@ -2356,20 +2555,29 @@ function animateHuman(h,t){
     h.head.rotation.z=Math.sin(t*2.2*s+p+0.8)*0.07;
     h.curlL=0.7;h.curlR=0.45;h.curlWave=0.2;
   }else if(ty==='ddp'){
-    /* 踩箭頭踏板，雙手扶後方 U 型扶手 */
-    var st=Math.sin(t*4.6*s+p),st2=Math.sin(t*4.6*s+p+Math.PI);
-    h.hips.position.y=h.baseY-0.05+Math.abs(Math.cos(t*4.6*s+p))*0.055;
-    h.hips.position.x=st*0.05;h.hips.rotation.y=st*0.16;h.chest.rotation.y=st*0.1;
-    setArm(L,0.55+st*0.12,-0.42,-0.35,-0.2);
-    setArm(R,0.55-st*0.12,0.42,-0.35,-0.2);
-    setLeg(h.legL,Math.max(0,st)*0.55-0.12,0.1,0.25+Math.max(0,-st)*0.75,-0.1+st*0.25);
-    setLeg(h.legR,Math.max(0,st2)*0.55-0.12,-0.1,0.25+Math.max(0,-st2)*0.75,-0.1+st2*0.25);
-    h.toeL=Math.max(0,-st)*0.6;h.toeR=Math.max(0,-st2)*0.6;
-    h.head.rotation.x=0.3;h.curlL=h.curlR=0.8;
+    /* v21：站在右踏板中心輪踩四向箭頭（前/左/右/後），雙手向後扶 U 型扶手
+       （扶手橫桿在身後 0.47m、高 1.0m；IK 目標 tz=-0.40 經掌厚修正後貼桿） */
+    var stepI=Math.floor(t*2.3*s+p)%4,stepPh=(t*2.3*s+p)%1;
+    var stepOff=[[0,0.20],[-0.20,0],[0.20,0],[0,-0.20]][stepI];
+    var lift=Math.sin(stepPh*Math.PI);
+    var st=Math.sin(t*4.6*s+p),st2=-st;
+    h.hips.position.y=h.baseY-0.04+lift*0.045;
+    h.hips.position.x=stepOff[0]*0.45;h.hips.position.z=stepOff[1]*0.45;
+    h.hips.rotation.y=st*0.12;h.chest.rotation.y=st*0.08;
+    ikArm(L,-1,-0.28,-0.26,-0.40,-0.15);
+    ikArm(R,1,0.28,-0.26,-0.40,-0.15);
+    var fwdStep=stepI===0?lift:(stepI===3?-lift:0);
+    var sideStep=stepI===1?-lift:(stepI===2?lift:0);
+    setLeg(h.legL,-fwdStep*0.62,0.08-sideStep*0.4,0.22+lift*0.55,-0.08+fwdStep*0.3);
+    setLeg(h.legR,fwdStep*0.35,-0.08-sideStep*0.15,0.22+(1-lift)*0.3,-0.08-fwdStep*0.15);
+    h.toeL=lift*0.55;h.toeR=(1-lift)*0.35;
+    h.head.rotation.x=0.3;h.curlL=h.curlR=0.85;
   }else if(ty==='danserush'||ty==='dance'){
     var db=t*4.4*s+p,ds=Math.sin(db);
+    /* v21 LED 舞池滑步：左右滑移 + 前後踏步，腳掌掃過舞池格 */
     h.hips.position.y=h.baseY-0.04+Math.abs(Math.sin(db))*0.075;
-    h.hips.position.x=ds*0.07;h.hips.rotation.y=ds*0.3;h.hips.rotation.z=ds*0.07;
+    h.hips.position.x=ds*0.13;h.hips.position.z=Math.cos(db*0.5)*0.09;
+    h.hips.rotation.y=ds*0.34;h.hips.rotation.z=ds*0.07;
     h.chest.rotation.y=-ds*0.22;h.chest.rotation.z=-ds*0.06;
     setArm(L,-0.55+ds*0.75,-(0.6+Math.cos(db)*0.3),-0.55+Math.max(0,ds)*0.4,-0.25);
     setArm(R,-0.55-ds*0.75,0.6+Math.cos(db)*0.3,-0.55+Math.max(0,-ds)*0.4,-0.25);
@@ -2493,21 +2701,25 @@ var CAB_ANIM={'miamia':'miamia','chunisum':'slide','sond-volteks':'sond',
   'gitadota-drum':'drum','gitadota':'guitar','nostalgea':'piano','jubeet':'jubeet',
   'beatmenia-iidy':'iidy','popm':'popm','taiko':'taiko','danserush':'danserush','ddp':'ddp'};
 var CAB_STOOL={'miamia':0.3,'chunisum':0.35,'sond-volteks':0.2,'gitadota-drum':0.2,
-  'gitadota':0.15,'nostalgea':0.2,'jubeet':0.3,'beatmenia-iidy':0.2,'popm':0.25,'taiko':0.25};
+  'gitadota':0.15,'nostalgea':0.2,'jubeet':0.3,'beatmenia-iidy':0.2,'popm':0.25};
 var cabSlots=[];
 CABINETS.forEach(function(c){
   var type=c[0],face=c[4],fv=FACE_VEC[face],sv=[fv[1],-fv[0]];
   var front,lat=[0];
   if(type==='miamia'){front=0.86;lat=[-0.55,0.55];}
-  else if(type==='taiko'){var mt0=MODEL_TYPES[type];front=(mt0.off||0)+mt0.d/2+0.42;lat=[-0.45,0.45];}
-  else if(type==='ddp'||type==='danserush'){front=0.58;}
+  /* v21 太鼓：鼓面 local z=0.47、雙鼓心 x=±0.29，站鼓面前 0.41m、手貼鼓面 */
+  else if(type==='taiko'){front=0.88;lat=[-0.29,0.29];}
+  /* v21 DDP：站右踏板中心（local x=0.49,z=0.55），腳踏箭頭、背後扶手 z=1.02 */
+  else if(type==='ddp'){front=0.55;lat=[0.49];}
+  /* v21 Danserush：站 LED 舞池中心（local x=-0.04,z=0.45） */
+  else if(type==='danserush'){front=0.45;lat=[-0.04];}
   else{var mt=MODEL_TYPES[type];front=(mt.off||0)+mt.d/2+0.42;}
   lat.forEach(function(lo,li){
     var gx=c[2]+(fv[0]*front+sv[0]*lo)/TILE, gz=c[3]+(fv[1]*front+sv[1]*lo)/TILE;
     var stool=CAB_STOOL[type]||0;
     var slot={cab:c[1],type:type,anim:CAB_ANIM[type],gx:gx,gz:gz,
       yaw:FACE_RY[face]+Math.PI,fv:fv,stool:stool,
-      y:(type==='ddp'||type==='danserush')?0.23:stool,
+      y:type==='ddp'?0.114:(type==='danserush'?0.14:stool), /* 踏板頂/舞池面實測高 */
       occupant:null,queue:[]};
     if(stool>0)addStool(gx,gz,FACE_RY[face]+Math.PI,stool,false);
     cabSlots.push(slot);
