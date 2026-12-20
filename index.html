@@ -73,24 +73,26 @@ window.__bootTimer=setTimeout(function(){
 },15000);
 </script>
 <div class="hud" id="minimapWrap" title="全圖"><canvas id="minimap" width="296" height="296"></canvas></div>
-<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v13 CHUNISUM／SOND 新檔名防快取版</div></div>
+<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v13 坪數×2・CHUNISUM／SOND 防快取版</div></div>
 <button type="button" class="hud" id="prompt" aria-label="互動"></button>
 <div class="hud" id="dialog"><button id="dialogClose" aria-label="關閉">✕</button><h2 id="dialogTitle"></h2><p id="dialogBody"></p><div class="closeHint">點一下關閉</div></div>
 <div class="touchUI" id="joyBase"><div id="joyKnob"></div></div>
 <div class="touchUI roundBtn" id="runBtn">跑</div>
 <div class="touchUI roundBtn" id="jumpBtn">跳</div>
-<div id="fullMap"><canvas id="fullMapCanvas" width="900" height="900"></canvas><div class="cap">靜音堂 一號店 平面圖（1 方格 = 1 塊地磚 ≈ 0.6 公尺，店面約 32×36 格（南北32×東西36，往東延伸）；廁所走道寬 2.5 格；舞蹈區入口＝南牆西段缺口）<br>紅＝實心牆／實心區　黃＝透明隔音板　灰＝玻璃牆　綠＝出入口　藍＝廁所門<br>點一下關閉</div></div>
+<div id="fullMap"><canvas id="fullMapCanvas" width="900" height="900"></canvas><div class="cap">靜音堂 一號店 平面圖（1 方格 = 1 塊地磚 ≈ 0.6 公尺，店面約 51×45 格（東西51×南北45，坪數為原 36×32 的兩倍，佈局等比例放大）；廁所走道寬約 3.5 格；舞蹈區入口＝南牆西段缺口）<br>紅＝實心牆／實心區　黃＝透明隔音板　灰＝玻璃牆　綠＝出入口　藍＝廁所門<br>點一下關閉</div></div>
 <script src="assets/three.min.js"></script>
 <script src="assets/gltf-loader.js"></script>
 <script>
 "use strict";
-/* ===== 格線座標：1 方格 = 1 塊地磚 = 0.6m；店面 32x36 格（南北32 x 東西36，往東延伸4格）
-   = 19.2 x 21.6m。gx: 0 西 -> 36 東；gz: 0 北 -> 32 南（出入口在南側）。
-   v9 廁所走道重分配：不再把東延全塞進 WC 深度；WC 西牆由 gx28.5 東移至 gx29.5，
-   WC 深度 7.5->6.5 格（仍 3.9m），中央實心區東緣 gx27 與 WC 西牆之間走道
-   1.5->2.5 格（1.5m），不需再延伸坪數。機台/櫃檯位置照平面圖不移。
-   場景/碰撞/小地圖/全圖共用此資料。 */
-var TILE=0.6, GW=36, GD=32;
+/* ===== 格線座標（v13 坪數擴大一倍）：佈局資料維持原平面圖 36x32 格
+   （gx: 0 西 -> 36 東；gz: 0 北 -> 32 南，出入口在南側），每格邊長由
+   0.6m 放大 √2 倍至 0.849m，店面等效 51x45 格（0.6m 地磚計
+   50.9x45.3 格，面積 36*32*2=2304 格，30.5x27.2m，坪數正好兩倍）。
+   牆體/實心區/地板/天花/街道/碰撞/小地圖/全圖全部由 X()/Z()/TILE
+   同源推導，自動等比例放大、走道與機台間距變寬；機台/櫃檯/家具
+   模型維持真實尺寸不放大，貼牆機台另行貼回牆面（見 CABINETS）。 */
+var SCALE=Math.SQRT2;
+var TILE=0.6*SCALE, GW=36, GD=32;
 function X(gx){return (gx-GW/2)*TILE;}
 function Z(gz){return (gz-GD/2)*TILE;}
 var PLAN={
@@ -182,7 +184,7 @@ renderer.domElement.className='gl';
 document.getElementById('app').appendChild(renderer.domElement);
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x0a1024);
-scene.fog=new THREE.Fog(0x0a1024,34,80);
+scene.fog=new THREE.Fog(0x0a1024,46,105);
 var camera=new THREE.PerspectiveCamera(innerWidth<innerHeight?70:56,innerWidth/innerHeight,0.08,160);
 /* 軟體渲染自動降載，實機維持高解析 */
 try{var _gl=renderer.getContext(),_ext=_gl.getExtension('WEBGL_debug_renderer_info');
@@ -194,16 +196,16 @@ scene.add(new THREE.HemisphereLight(0x8fa3cc,0x2a2118,0.42));
 function pLight(color,inten,dist,gx,y,gz){var L=new THREE.PointLight(color,inten,dist,1.8);L.position.set(X(gx),y,Z(gz));scene.add(L);return L;}
 var keyLights=[];
 [[8,10],[9,22],[13,26],[24,6]].forEach(function(p){
-  var L=pLight(0xffe3c0,13,14,p[0],2.95,p[1]);keyLights.push(L);
+  var L=pLight(0xffe3c0,17,19,p[0],2.95,p[1]);keyLights.push(L);
 });
 keyLights[2].castShadow=true;keyLights[2].shadow.mapSize.set(512,512);keyLights[2].shadow.bias=-0.004;
-pLight(0xff5fc8,12,8.5,4.1,2.35,12);   /* miamia 中央島粉光（canopy 自發光的暈染） */
-pLight(0xff5fc8,11,8,3.9,2.35,3.1);    /* miamia 北區粉光 */
-pLight(0x8a5cff,14,9,9.5,2.3,12.5);    /* CHUNISUM 紫光 */
-pLight(0x3fd2ff,11,9,23,2.3,7);        /* 舞蹈區青光 */
-pLight(0x2e7bff,34,20,8,4.4,36.5);     /* 招牌藍光灑街道 */
-pLight(0xffc98a,16,12,13.3,2.8,34.2);  /* 入口暖光 */
-pLight(0xffe6c4,9,8,28.25,2.8,18.5);   /* 廁所走道/門廳暖光，走道不黑 */
+pLight(0xff5fc8,15,11.5,4.1,2.35,12);   /* miamia 中央島粉光（canopy 自發光的暈染） */
+pLight(0xff5fc8,14,11,3.9,2.35,3.1);    /* miamia 北區粉光 */
+pLight(0x8a5cff,17,12,9.5,2.3,12.5);    /* CHUNISUM 紫光 */
+pLight(0x3fd2ff,14,12,23,2.3,7);        /* 舞蹈區青光 */
+pLight(0x2e7bff,40,26,8,4.4,36.5);     /* 招牌藍光灑街道 */
+pLight(0xffc98a,19,15,13.3,2.8,34.2);  /* 入口暖光 */
+pLight(0xffe6c4,12,11,28.25,2.8,18.5);   /* 廁所走道/門廳暖光，走道不黑 */
 
 
 /* ===== 材質 / 幾何 helpers ===== */
@@ -292,19 +294,19 @@ function roundScreenTex(){
    fallback，載入成功才隱藏）。效能：每類依材質桶（不透明依粗糙/金屬、
    自發光、透明）合併幾何 + InstancedMesh 共用 geometry，實例再依距離剔除。 */
 var PROP_TYPES={
-  'flooring-wood':{label:'木地板',w:2.4,d:2.4,h:0.05,cull:24},
-  'flooring-gray':{label:'灰地磚',w:2.4,d:2.4,h:0.05,cull:24},
-  'street':{label:'街道',w:6,d:3.95,h:0.17,cull:32},
-  'glass-storefront':{label:'玻璃牆',w:3.67,d:0.09,h:2.61,cull:26},
+  'flooring-wood':{label:'木地板',w:2.4,d:2.4,h:0.05,cull:36},
+  'flooring-gray':{label:'灰地磚',w:2.4,d:2.4,h:0.05,cull:36},
+  'street':{label:'街道',w:6,d:3.95,h:0.17,cull:44},
+  'glass-storefront':{label:'玻璃牆',w:3.67,d:0.09,h:2.61,cull:36},
   'entrance-sliding-door':{label:'入口滑門',w:2.01,d:0.22,h:2.66,cull:99,special:'entrance'},
-  'acrylic-partition':{label:'壓克力隔音板',w:1.81,d:0.55,h:1.91,cull:20},
+  'acrylic-partition':{label:'壓克力隔音板',w:1.81,d:0.55,h:1.91,cull:28},
   'bench':{label:'長椅',w:1.8,d:0.46,h:0.5,cull:18},
   'rest-table':{label:'休息桌',w:1.2,d:0.6,h:0.99,cull:18},
   'stool':{label:'高腳凳',w:0.386,d:0.386,h:0.626,cull:16},
   'storage-cabinet':{label:'置物櫃',w:0.92,d:0.491,h:1.83,cull:18},
   'scooter':{label:'機車',w:0.772,d:1.73,h:1.4,cull:20},
   'a-sign':{label:'A 字牌',w:0.62,d:0.676,h:0.875,cull:20},
-  'roller-shutter':{label:'鐵捲門',w:2.53,d:0.22,h:2.79,cull:26},
+  'roller-shutter':{label:'鐵捲門',w:2.53,d:0.22,h:2.79,cull:36},
   'standing-fan':{label:'立扇',w:0.568,d:0.38,h:1.364,cull:18},
   'step-stool':{label:'小板凳',w:0.42,d:0.531,h:0.225,cull:16},
   'wc-door':{label:'WC 門',w:0.93,d:0.136,h:2.165,cull:99,special:'wcdoor'},
@@ -313,11 +315,11 @@ var PROP_TYPES={
   'metal-shelf':{label:'金屬層架',w:1.2,d:0.456,h:1.954,cull:18},
   'display-cabinet':{label:'展示櫃',w:1.02,d:0.42,h:1.945,cull:18},
   'coin-vending':{label:'兌幣機',w:0.6,d:0.516,h:1.5,cull:18},
-  'light-panel':{label:'燈板',w:1.25,d:0.935,h:0.14,cull:22},
+  'light-panel':{label:'燈板',w:1.25,d:0.935,h:0.14,cull:30},
   'ceiling-fan':{label:'循環扇',w:0.62,d:0.62,h:0.201,cull:20},
   'ac-vent':{label:'冷氣出風口',w:0.95,d:0.95,h:0.299,cull:20},
   'security-camera':{label:'監視攝影機',w:0.15,d:0.15,h:0.157,cull:20},
-  'exit-sign':{label:'EXIT 指示燈',w:0.46,d:0.076,h:0.335,cull:22},
+  'exit-sign':{label:'EXIT 指示燈',w:0.46,d:0.076,h:0.335,cull:30},
   'notice-board':{label:'告示牌',w:1.275,d:0.053,h:0.925,cull:18},
   'signature-banner':{label:'簽名橫幅',w:2.404,d:0.055,h:1.115,cull:16},
   'trash-bin':{label:'垃圾桶',w:0.412,d:0.462,h:0.685,cull:16},
@@ -340,7 +342,7 @@ function addProp(type,gx,gz,ry,o){
     new THREE.Quaternion().setFromEuler(new THREE.Euler(0,inst.ry,0)),
     new THREE.Vector3(inst.sx,inst.sy,inst.sz));
   propInstances[type].push(inst);propState.instanceCount++;
-  if(o.collide)addCollider(gx,gz,o.collide[0],o.collide[1]);
+  if(o.collide)addCollider(gx,gz,o.collide[0]/SCALE,o.collide[1]/SCALE); /* collide 以原 0.6m 格計，換算真實尺寸 */
   if(propRoots[type]&&!PROP_TYPES[type].special)buildPropInstanced(type); /* 後加實例（如 NPC 板凳）即時重建 */
   return inst;
 }
@@ -501,7 +503,7 @@ function installProp(type,root){
   var special=PROP_TYPES[type].special;
   if(special==='entrance'){
     /* 拆靜止門框/感應器/EXIT 與左右滑門葉片，葉片沿用感應滑動動畫 */
-    var g=new THREE.Group();g.position.set(X(13.3),0,Z(32));g.scale.set(1.37,1.02,1);
+    var g=new THREE.Group();g.position.set(X(13.3),0,Z(32));g.scale.set(1.37*SCALE,1.02,1); /* 入口開口隨坪數放大，滑門葉片等寬拉伸 */
     scene.add(g);
     var leafL=new THREE.Group(),leafR=new THREE.Group();g.add(leafL);g.add(leafR);
     mergePropBuckets(root,function(name,cx,cy){
@@ -522,10 +524,10 @@ function installProp(type,root){
       var door=inst.door;if(!door)return;
       var frameG=new THREE.Group();
       frameG.position.set(inst.x,0,inst.z);frameG.rotation.y=inst.ry;
-      frameG.scale.set(0.9,0.97,1);scene.add(frameG);
+      frameG.scale.set(0.9*SCALE,0.97,1); /* WC 門洞隨坪數放大 */scene.add(frameG);
       var leafG=new THREE.Group();
       leafG.position.x=door.leafOffset;leafG.rotation.y=inst.ry;
-      leafG.scale.set(0.9,0.97,1);door.pivot.add(leafG);
+      leafG.scale.set(0.9*SCALE,0.97,1);door.pivot.add(leafG);
       buckets.forEach(function(b){
         var m=new THREE.Mesh(b.geo,b.mat);m.receiveShadow=true;
         (b.part==='frame'?frameG:leafG).add(m);
@@ -621,7 +623,7 @@ var carpetTex=canvasTex(256,256,function(g,w,h){
 });
 carpetTex.wrapS=carpetTex.wrapT=THREE.RepeatWrapping;
 function floorSlab(parent,gx,gz,w,d,tex,rough){
-  var t=tex.clone();t.needsUpdate=true;t.repeat.set(w,d); /* 1 紋理 = 1 格地磚 */
+  var t=tex.clone();t.needsUpdate=true;t.repeat.set(w*SCALE,d*SCALE); /* 1 紋理 = 1 塊 0.6m 地磚 */
   var m=new THREE.Mesh(new THREE.BoxGeometry(w*TILE,0.06,d*TILE),
     new THREE.MeshStandardMaterial({map:t,roughness:rough==null?0.42:rough,metalness:0.08}));
   m.position.set(X(gx),-0.03,Z(gz));m.receiveShadow=true;parent.add(m);return m;
@@ -651,7 +653,7 @@ var ceilTex=canvasTex(256,256,function(g,w,h){
 ceilTex.wrapS=ceilTex.wrapT=THREE.RepeatWrapping;
 var ceilings=new THREE.Group();scene.add(ceilings);
 function ceilSlab(gx,gz,w,d){
-  var t=ceilTex.clone();t.needsUpdate=true;t.repeat.set(w/2,d/2);
+  var t=ceilTex.clone();t.needsUpdate=true;t.repeat.set(w/2*SCALE,d/2*SCALE);
   var m=new THREE.Mesh(new THREE.PlaneGeometry(w*TILE,d*TILE),
     new THREE.MeshStandardMaterial({map:t,roughness:0.9,side:THREE.DoubleSide}));
   m.rotation.x=Math.PI/2;m.position.set(X(gx),3.2,Z(gz));ceilings.add(m);
@@ -719,7 +721,7 @@ hatchTex.wrapS=hatchTex.wrapT=THREE.RepeatWrapping;
 PLAN.solids.forEach(function(s){
   var gx=s[0]+s[2]/2,gz=s[1]+s[3]/2;
   box(scene,s[2]*TILE,WALL_H,s[3]*TILE,0xe6e1d8,X(gx),WALL_H/2,Z(gz),0,{rough:0.92});
-  var t=hatchTex.clone();t.needsUpdate=true;t.repeat.set(s[2]/2,s[3]/2);
+  var t=hatchTex.clone();t.needsUpdate=true;t.repeat.set(s[2]/2*SCALE,s[3]/2*SCALE);
   plane(scene,s[2]*TILE,s[3]*TILE,new THREE.MeshStandardMaterial({map:t,roughness:0.9}),
     X(gx),WALL_H+0.01,Z(gz),{rx:-Math.PI/2});
   addCollider(gx,gz,s[2],s[3]);
@@ -740,7 +742,7 @@ PLAN.doors.forEach(function(dr){
   sign.castShadow=false;
   box(scene,1.4*TILE,1.1,0.14,0xe8e4dc,X(dr[0]),2.65,Z(dr[1]),0,{rough:0.92});
   var door={pivot:pivot,fallback:fb,open:0,target:0,name:dr[2],gx:dr[0],gz:dr[1],
-    swing:1,leafOffset:dir*0.418};
+    swing:1,leafOffset:dir*0.59}; /* 葉片中心距鉸鏈 = 門洞半寬 0.7格*0.849m */
   door.collider=addCollider(dr[0],dr[1],1.4,0.35);
   door.collider.door=door; /* 開門後碰撞停用，玩家可進 WC；關門才恢復 */
   wcDoors.push(door);
@@ -749,11 +751,11 @@ PLAN.doors.forEach(function(dr){
 });
 /* WC 內部：Blender 馬桶 + 洗手台鏡子貼東牆；走道盡頭洗手台朝北 */
 [14.6,22.4].forEach(function(gz){
-  addProp('toilet',35.3,gz-1.1,-Math.PI/2,{collide:[1.3,1.4]});
-  addProp('washbasin-mirror',35.55,gz+1.2,-Math.PI/2,{collide:[1.0,1.5]});
+  addProp('toilet',35.5,gz-1.1,-Math.PI/2,{collide:[1.3,1.4]});
+  addProp('washbasin-mirror',35.68,gz+1.2,-Math.PI/2,{collide:[1.0,1.5]});
 });
 addProp('washbasin-mirror',28.25,24.62,Math.PI,{});
-addCollider(28.25,24.6,2,0.9);
+addCollider(28.25,24.6,2/SCALE,0.9/SCALE);
 
 
 /* ===== Blender GLB 機台 / 招牌 / 櫃檯（v6 全機台換裝） =====
@@ -1039,38 +1041,38 @@ function loadGLBAbsolute(path,useMeshopt,onLoad,onProgress,onError){
      程序化路面為載入前/fallback，GLB 載入後隱藏 */
   var sf=new THREE.Group();g.add(sf);propFallbackGroups['street']=sf;
   for(var sti=0;sti<7;sti++)
-    addProp('street',18+(sti-3)*10,37.4,0,{sx:1,sz:1.65,y:-0.02});
+    addProp('street',18+(sti-3)*7.07,37.4,0,{sx:1,sz:1.65,y:-0.02}); /* 模組寬 6m，間距 7.07格=6m 貼齊 */
   var asph=canvasTex(256,256,function(c,w,h){c.fillStyle='#23262e';c.fillRect(0,0,w,h);
     for(var i=0;i<2200;i++){c.fillStyle=Math.random()<.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.25)';
       c.fillRect(Math.random()*w,Math.random()*h,2.4,2.4);}});
   asph.wrapS=asph.wrapT=THREE.RepeatWrapping;asph.repeat.set(16,5);
-  var road=new THREE.Mesh(new THREE.BoxGeometry(40,0.05,9),
+  var road=new THREE.Mesh(new THREE.BoxGeometry(57,0.05,9),
     new THREE.MeshStandardMaterial({map:asph,roughness:0.22,metalness:0.35}));
   road.position.set(0,-0.055,Z(39.5));road.receiveShadow=true;sf.add(road);
   var walkTex=canvasTex(256,256,function(c,w,h){c.fillStyle='#6d6f74';c.fillRect(0,0,w,h);
     c.strokeStyle='rgba(30,30,34,.65)';c.lineWidth=4;c.strokeRect(0,0,w,h);
     for(var i=0;i<900;i++){c.fillStyle='rgba(0,0,0,.14)';c.fillRect(Math.random()*w,Math.random()*h,3,2);}});
   walkTex.wrapS=walkTex.wrapT=THREE.RepeatWrapping;walkTex.repeat.set(26,3);
-  var walk=new THREE.Mesh(new THREE.BoxGeometry(38,0.09,3*TILE),
+  var walk=new THREE.Mesh(new THREE.BoxGeometry(54,0.09,3*TILE),
     new THREE.MeshStandardMaterial({map:walkTex,roughness:0.35,metalness:0.15}));
   walk.position.set(0,-0.02,Z(33.5));walk.receiveShadow=true;sf.add(walk);
-  box(sf,38,0.13,0.22,0xf2c41c,0,0.02,Z(35.05),0,{rough:0.6});           /* 黃路緣 */
+  box(sf,54,0.13,0.22,0xf2c41c,0,0.02,Z(35.05),0,{rough:0.6});           /* 黃路緣 */
   for(var i=0;i<7;i++)box(sf,1.5,0.012,0.16,0xe8ecf2,X(2+i*4.4),0.005,Z(37.6),0,{rough:0.5,shadow:false});
-  box(sf,7,0.012,0.14,0xf2c41c,X(13),0.005,Z(36.2),0,{rough:0.5,shadow:false});
+  box(sf,9.9,0.012,0.14,0xf2c41c,X(13),0.005,Z(36.2),0,{rough:0.5,shadow:false});
   /* 上層深灰立面 + 窗 */
-  box(g,19.6,3.6,0.5,0x3d4046,X(8),5.0,Z(32.1),0,{rough:0.9});
-  box(g,15,3.6,0.5,0x33363d,X(25.5),5.0,Z(32.1),0,{rough:0.9}); /* 上層立面東段隨東延至 gx38 */
+  box(g,19.6*SCALE,3.6,0.5,0x3d4046,X(8),5.0,Z(32.1),0,{rough:0.9}); /* 立面寬隨店面放大 */
+  box(g,15*SCALE,3.6,0.5,0x33363d,X(25.5),5.0,Z(32.1),0,{rough:0.9}); /* 上層立面東段隨東延至 gx38 */
   for(var wx=0;wx<6;wx++){var lit=wx%3===1;
     box(g,1.15,1.35,0.08,lit?0xffd9a0:0x141a28,X(1.6+wx*3.1),5.35,Z(32.38),0,
       lit?{emissive:0xffbe78,ei:0.9}:{rough:0.15,metal:0.4});}
   /* 左鄰鐵捲門：Blender roller-shutter GLB */
-  addProp('roller-shutter',-3.4,32.2,0,{sx:3.4/2.53,sy:2.9/2.79});
-  box(g,4.4,3.6,0.5,0x4a423c,X(-3.4),5.0,Z(32.1),0,{rough:0.95});
+  addProp('roller-shutter',-3.4,32.2,0,{sx:3.4*SCALE/2.53,sy:2.9/2.79});
+  box(g,4.4*SCALE,3.6,0.5,0x4a423c,X(-3.4),5.0,Z(32.1),0,{rough:0.95});
   box(g,0.5,3.2,0.6,0x8d8478,X(-0.6),1.6,Z(32.15),0,{rough:0.9});
   /* 招牌：Blender GLB 燈箱（寬 5m，左方塊標誌 + 靜音堂 + 右圓標誌），掛載高度偏移 3.45m */
   addModelSlot('sign','店面招牌',9.4,32.55,0,3.45);
   /* 雨遮 + 崁燈 */
-  box(g,12.4,0.16,1.7,0x2c2f36,X(8),3.18,Z(32.95),0,{rough:0.7});
+  box(g,12.4*SCALE,0.16,1.7,0x2c2f36,X(8),3.18,Z(32.95),0,{rough:0.7});
   [3,8,13].forEach(function(lx){ /* 雨遮燈板 GLB（含崁燈組） */
     addProp('light-panel',lx,33.05,0,{y:2.98,scale:0.85});});
   /* 入口東側：條紋柱 + 木門 */
@@ -1083,7 +1085,7 @@ function loadGLBAbsolute(path,useMeshopt,onLoad,onProgress,onError){
     c.strokeStyle='rgba(70,42,16,.55)';for(var x=8;x<w;x+=16){c.beginPath();c.moveTo(x,0);c.lineTo(x+4,h);c.stroke();}});
   plane(g,0.78,2.25,texMat(woodDoor),X(17.0),1.13,Z(32.32),{});
   /* 東側鄰牆（東南實心區南面 gx18..36）深色立面，隨東延整段貼齊 */
-  box(g,10.8,3.2,0.4,0x3a3436,X(27),1.6,Z(32.15),0,{rough:0.9});
+  box(g,10.8*SCALE,3.2,0.4,0x3a3436,X(27),1.6,Z(32.15),0,{rough:0.9});
   box(g,1.3,1.7,0.08,0x1a2030,X(20.6),1.75,Z(32.38),0,{rough:0.15,metal:0.4});
   box(g,1.3,1.7,0.08,0xffd9a0,X(24.2),1.75,Z(32.38),0,{emissive:0xffbe78,ei:0.55});
   box(g,1.3,1.7,0.08,0xffd9a0,X(28.6),1.75,Z(32.38),0,{emissive:0xffbe78,ei:0.55});
@@ -1091,15 +1093,15 @@ function loadGLBAbsolute(path,useMeshopt,onLoad,onProgress,onError){
   [21,25,29,33].forEach(function(wx2,wi){
     box(g,1.15,1.35,0.08,wi%2?0x141a28:0xffd9a0,X(wx2),5.35,Z(32.38),0,
       wi%2?{rough:0.15,metal:0.4}:{emissive:0xffbe78,ei:0.9});});
-  addCollider(16.15,32.35,1.1,0.9);addCollider(-3.4,32.2,6,0.8);addCollider(25.6,32.15,20.8,0.8);
+  addCollider(16.15,32.35,1.1/SCALE,0.9/SCALE);addCollider(-3.4,32.2,6/SCALE,0.8/SCALE);addCollider(25.6,32.15,20.8,0.8/SCALE); /* 東鄰牆長隨店面放大 */
   /* 紅白 A 字牌（Blender GLB，不堵門口） */
-  addProp('a-sign',17.6,34.4,-0.35,{});
-  addCollider(17.6,34.4,1.1,1.1);
+  addProp('a-sign',17.6,33.9,-0.35,{});
+  addCollider(17.6,33.9,1.1/SCALE,1.1/SCALE);
   /* 機車斜停排（Blender scooter GLB，車頭朝店面；玻璃前黃線區，入口淨空） */
   [1.8,3.5,5.2,6.9,8.6].forEach(function(gx){
-    addProp('scooter',gx,33.9,Math.PI+0.62,{});
-    addColliderWorld(X(gx),Z(33.9),0.85,1.5);});
-  [[19.6,34.1],[21.3,34.1]].forEach(function(q){
+    addProp('scooter',gx,33.35,Math.PI+0.62,{});
+    addColliderWorld(X(gx),Z(33.35),0.85,1.5);});
+  [[19.6,33.5],[21.3,33.5]].forEach(function(q){
     addProp('scooter',q[0],q[1],Math.PI+0.55,{});
     addColliderWorld(X(q[0]),Z(q[1]),0.85,1.5);});
 })();
@@ -1121,7 +1123,7 @@ var slideDoors=[];
   });
   box(scene,2.76,0.55,0.16,0x24262e,X(13.3),2.93,Z(32),0,{rough:0.6}); /* 入口上方牆體 */
   addProp('entrance-sliding-door',13.3,32,0,{});
-  addCollider(11.25,32,0.6,0.4);addCollider(15.35,32,0.6,0.4);
+  addCollider(11.25,32,0.6/SCALE,0.4/SCALE);addCollider(15.35,32,0.6/SCALE,0.4/SCALE);
 })();
 /* ===== 機台 builders（local: 正面朝 +z，玩家站在 +z） ===== */
 var interactables=[]; /* {name,desc,gx,gz} */
@@ -1271,28 +1273,28 @@ CAB.miamia=function(g){
 };
 /* 機台配置：[型別,名稱,gx,gz,朝向,說明] 朝向 S/N/E/W = 正面（玩家側）方向 */
 var CABINETS=[
-  ['miamia','miamia 2',1.45,2.6,'E','miamia：粉紅頂棚、雙圓螢幕、按鍵環，兩個人一起拍。'],
-  ['miamia','miamia 1',6.1,1.65,'S','miamia：粉紅頂棚、雙圓螢幕、按鍵環，兩個人一起拍。'],
-  ['miamia','miamia 3',5.5,9.6,'W','miamia 3：中央島西側，和 CHUNISUM 背對背。'],
-  ['miamia','miamia 4',5.5,14.4,'W','miamia 4：中央島西側，和 CHUNISUM 背對背。'],
-  ['chunisum','CHUNISUM 4',8.7,9.7,'E','CHUNISUM：滑條加 AIR 手勢，紫色點陣背光。'],
-  ['chunisum','CHUNISUM 3',8.7,11.7,'E','CHUNISUM：滑條加 AIR 手勢，紫色點陣背光。'],
-  ['chunisum','CHUNISUM 2',8.7,13.7,'E','CHUNISUM：滑條加 AIR 手勢，紫色點陣背光。'],
-  ['chunisum','CHUNISUM 1',8.7,15.6,'E','CHUNISUM：滑條加 AIR 手勢，紫色點陣背光。'],
+  ['miamia','miamia 2',1.03,2.6,'E','miamia：粉紅頂棚、雙圓螢幕、按鍵環，兩個人一起拍。'],
+  ['miamia','miamia 1',6.1,1.17,'S','miamia：粉紅頂棚、雙圓螢幕、按鍵環，兩個人一起拍。'],
+  ['miamia','miamia 3',5.97,9.6,'W','miamia 3：中央島西側，和 CHUNISUM 背對背。'],
+  ['miamia','miamia 4',5.97,14.4,'W','miamia 4：中央島西側，和 CHUNISUM 背對背。'],
+  ['chunisum','CHUNISUM 4',8.23,9.7,'E','CHUNISUM：滑條加 AIR 手勢，紫色點陣背光。'],
+  ['chunisum','CHUNISUM 3',8.23,11.7,'E','CHUNISUM：滑條加 AIR 手勢，紫色點陣背光。'],
+  ['chunisum','CHUNISUM 2',8.23,13.7,'E','CHUNISUM：滑條加 AIR 手勢，紫色點陣背光。'],
+  ['chunisum','CHUNISUM 1',8.23,15.6,'E','CHUNISUM：滑條加 AIR 手勢，紫色點陣背光。'],
   ['gitadota-drum','GITADOTA DrumMenya',3.05,19.4,'N','GITADOTA 鼓機：四個彩色鼓墊、雙鈸加踏板，拿鼓棒敲。','drum'],
   ['gitadota','GITADOTA GuitarFreeks',5.45,19.4,'N','GITADOTA 吉他機：按弦加撥片，旁邊掛著吉他控制器。','guitar'],
-  ['sond-volteks','SOND VOLTEKS 1',1.5,22.2,'S','SOND VOLTEKS：四顆喇叭、雙旋鈕加六鍵，淺藍光條。'], /* 使用者模型寬 1.373m，三台間距拉開至 1.44m 防重疊 */
+  ['sond-volteks','SOND VOLTEKS 1',1.5,22.2,'S','SOND VOLTEKS：四顆喇叭、雙旋鈕加六鍵，淺藍光條。'], /* 使用者模型寬 1.373m；v13 坪數放大後三台間距 2.04m */
   ['sond-volteks','SOND VOLTEKS 2',3.9,22.2,'S','SOND VOLTEKS：四顆喇叭、雙旋鈕加六鍵，淺藍光條。'],
   ['sond-volteks','SOND VOLTEKS 3',6.3,22.2,'S','SOND VOLTEKS：四顆喇叭、雙旋鈕加六鍵，淺藍光條。'],
   ['nostalgea','Nostalgea',2.9,26.6,'E','Nostalgea：黑金琴鍵機，照著琴鍵彈。'],
   ['jubeet','jubeet 2',5.0,25.9,'W','jubeet：傾斜立方體，4×4 面板拍拍拍。'],
   ['jubeet','jubeet 1',5.0,27.7,'W','jubeet：傾斜立方體，4×4 面板拍拍拍。'],
-  ['beatmenia-iidy','beatmenia IIDY',2.7,29.9,'N','beatmenia IIDY：寬身雙螢幕，七鍵加轉盤，兩個人一起刷。'],
-  ["popm","pop'm",6.0,29.9,'N',"pop'm：九顆彩色大按鈕，紅藍喇叭罩。"],
-  ['taiko','太鼓之達仁 1',19.7,3.0,'W','太鼓之達仁：雙橘鼓，拿鼓棒敲面和邊。'],
-  ['taiko','太鼓之達仁 2',19.7,7.0,'W','太鼓之達仁：雙橘鼓，拿鼓棒敲面和邊。'],
-  ['danserush','Danserush Stardam',26.6,3.1,'W','Danserush Stardam：在 LED 舞台上滑步跳舞。'],
-  ['ddp','DanceDanceRevolusion',26.6,7.9,'W','DanceDanceRevolusion（DDP）：白筐體，踩粉藍箭頭踏板，有 U 型扶手。']
+  ['beatmenia-iidy','beatmenia IIDY',2.7,30.52,'N','beatmenia IIDY：寬身雙螢幕，七鍵加轉盤，兩個人一起刷。'],
+  ["popm","pop'm",6.0,30.52,'N',"pop'm：九顆彩色大按鈕，紅藍喇叭罩。"],
+  ['taiko','太鼓之達仁 1',20.23,3.0,'W','太鼓之達仁：雙橘鼓，拿鼓棒敲面和邊。'],
+  ['taiko','太鼓之達仁 2',20.23,7.0,'W','太鼓之達仁：雙橘鼓，拿鼓棒敲面和邊。'],
+  ['danserush','Danserush Stardam',27.16,3.1,'W','Danserush Stardam：在 LED 舞台上滑步跳舞。'],
+  ['ddp','DanceDanceRevolusion',27.16,7.9,'W','DanceDanceRevolusion（DDP）：白筐體，踩粉藍箭頭踏板，有 U 型扶手。']
 ];
 var FACE_RY={S:0,N:Math.PI,E:Math.PI/2,W:-Math.PI/2};
 var FACE_VEC={S:[0,1],N:[0,-1],E:[1,0],W:[-1,0]};
@@ -1307,7 +1309,7 @@ CABINETS.forEach(function(c){
     var offM=0;
     addCollider(c[2]+fv[0]*offM,c[3]+fv[1]*offM,
       horizM?size.d/TILE:size.w/TILE,horizM?size.w/TILE:size.d/TILE);
-    interactables.push({name:c[1],desc:c[5],gx:c[2]+fv[0]*1.6,gz:c[3]+fv[1]*1.6});
+    interactables.push({name:c[1],desc:c[5],gx:c[2]+fv[0]*1.6/SCALE,gz:c[3]+fv[1]*1.6/SCALE});
     return;
   }
   /* 其餘機台：Blender GLB，碰撞盒 = 模型實際佔地（含正面偏移） */
@@ -1318,7 +1320,7 @@ CABINETS.forEach(function(c){
     /* GuitarFreeks 維持既有模型：合併檔切出的吉他半邊，原點仍在合併中心 gx4.25，
        半邊實際佔 gx4.25..6.12，碰撞包半邊；西側 DrumMenya 為使用者鼓組模型 */
     addModelSlot('gitadota',c[1],4.25,c[3],FACE_RY[face],0);
-    addCollider(5.185+fv[0]*mt.off/TILE,c[3]+fv[1]*mt.off/TILE,mt.w/TILE,mt.d/TILE);
+    addCollider(4.91+fv[0]*mt.off/TILE,c[3]+fv[1]*mt.off/TILE,mt.w/TILE,mt.d/TILE); /* 吉他半邊中心：原點 gx4.25 + 半寬 0.562m/TILE */
     return;
   }
   addModelSlot(c[0],c[1],c[2],c[3],FACE_RY[face],0);
@@ -1338,18 +1340,19 @@ var yu=null;
   addModelSlot('counter','櫃檯',14.3,24.2,-Math.PI/2,0);
   /* 碰撞分兩段：櫃檯本體+雜物（gz19.6..27.7）與展示櫃（gz28.0..29.5），
      兩段之間與展示櫃西側留門口北行通道，不用單一 AABB 堵死入口 */
-  addCollider(14.05,23.65,2.1,8.1);
-  addCollider(14.4,28.75,1.0,1.5);
+  addCollider(14.05,24.05,2.1/SCALE,6.5);
+  addCollider(14.4,28.75,1.0/SCALE,1.5/SCALE);
   /* L 型橫邊（Yu 左手邊/南側）：自主櫃檯西面 gx13.67 向東伸至實心區西牆 gx18 貼齊
      （gz27.15..27.85），東端與牆面無縫隙；西端與主櫃檯西面齊平，不再向西突出堵入口走道。
      Yu 右手邊（北側）由 PLAN 實牆（gz20.5，牆面貼齊櫃檯北端）封住，櫃檯區南北兩端皆貼牆。 */
   var foot=new THREE.Group();scene.add(foot);
-  var fcx=X(15.835),fcz=Z(27.5); /* 橫邊 gx13.67..18.0，寬 4.33 格 = 2.6m */
-  box(foot,2.6,1.02,0.66,0x17181d,fcx,0.51,fcz,0,{rough:0.5});
-  box(foot,2.66,0.055,0.78,0x26282f,fcx,1.05,fcz,0,{rough:0.32,metal:0.15});
-  box(foot,2.6,0.14,0.03,0x101114,fcx,0.07,fcz+0.345,0,{rough:0.6});
-  for(var fi=0;fi<6;fi++)
-    box(foot,0.34,0.8,0.03,0x22242c,fcx-1.05+fi*0.42,0.5,fcz+0.345,0,{rough:0.55});
+  var footLen=(18-13.55)*TILE; /* 橫邊西起櫃檯西面 gx13.55、東至實心牆 gx18 貼齊，v13 隨坪數加長 */
+  var fcx=X(15.775),fcz=Z(27.5);
+  box(foot,footLen,1.02,0.66,0x17181d,fcx,0.51,fcz,0,{rough:0.5});
+  box(foot,footLen+0.06,0.055,0.78,0x26282f,fcx,1.05,fcz,0,{rough:0.32,metal:0.15});
+  box(foot,footLen,0.14,0.03,0x101114,fcx,0.07,fcz+0.345,0,{rough:0.6});
+  for(var fi=0;fi<9;fi++)
+    box(foot,0.34,0.8,0.03,0x22242c,fcx-footLen/2+0.35+fi*0.42,0.5,fcz+0.345,0,{rough:0.55});
   /* 橫邊檯面雜物（靠西端顧客側）：刷卡機 + 小立牌 + 零錢盤 */
   var fwx=X(14.3);
   box(foot,0.16,0.1,0.22,0x2c2f38,fwx+0.34,1.13,fcz-0.08,0.3,{rough:0.45});
@@ -1362,17 +1365,17 @@ var yu=null;
   for(var fj=0;fj<5;fj++)
     cyl(foot,0.028,0.028,0.008,0xd8b25a,fwx+0.02+(fj%3-1)*0.05,1.125,
       fcz+0.14+(Math.floor(fj/3)-0.5)*0.06,{metal:0.85,rough:0.25});
-  addCollider(15.835,27.5,4.33,1.3); /* L 型橫邊碰撞：東端貼實心牆 gx18，西端 gx13.67 留門口北行通道 */
+  addCollider(15.775,27.5,4.45,1.3/SCALE); /* L 型橫邊碰撞：東端貼實心牆 gx18，西端 gx13.55 留門口北行通道 */
 })();
 
 /* ===== 家具與道具配置（全部 Blender GLB，碰撞與平面圖同步） ===== */
 function bench(gx,gz,ry){
   addProp('bench',gx,gz,ry,{sx:1.05});
   var horiz=Math.abs(Math.sin(ry))>0.5;
-  addCollider(gx,gz,horiz?1:3.3,horiz?3.3:1);
+  addCollider(gx,gz,(horiz?1:3.3)/SCALE,(horiz?3.3:1)/SCALE);
 }
-bench(1.1,9.2,Math.PI/2);bench(1.1,12.6,Math.PI/2);
-bench(4.2,31.2,0);bench(7.6,31.2,0);bench(25.6,11.3,0); /* 舞蹈區長椅貼南牆東段，入口西側不擋 */
+bench(0.78,9.2,Math.PI/2);bench(0.78,12.6,Math.PI/2); /* 貼西牆 */
+bench(4.2,31.46,0);bench(7.6,31.46,0);bench(25.6,11.85,0); /* 貼南牆/舞蹈區南牆 */ /* 舞蹈區長椅貼南牆東段，入口西側不擋 */
 function tableSet(gx,gz,ry){
   addProp('rest-table',gx,gz,ry,{sx:1.3,sz:1.3});
   [[-0.5,-0.78],[0.5,-0.78],[-0.5,0.78],[0.5,0.78]].forEach(function(q){
@@ -1381,38 +1384,38 @@ function tableSet(gx,gz,ry){
     addProp('stool',gx+wx/TILE,gz+wz/TILE,ry+(q[1]>0?Math.PI:0),{});
   });
   var horiz=Math.abs(Math.sin(ry))>0.5;
-  addCollider(gx,gz,horiz?2:3.2,horiz?3.2:2);
+  addCollider(gx,gz,(horiz?2:3.2)/SCALE,(horiz?3.2:2)/SCALE);
 }
 tableSet(12.6,7.2,Math.PI/2);tableSet(12.6,10.6,Math.PI/2);
 tableSet(19.2,11.4,0);tableSet(8.6,26.4,Math.PI/2);
 function locker(gx,gz,ry){
   addProp('storage-cabinet',gx,gz,ry,{sx:1.35});
   var horiz=Math.abs(Math.sin(ry))>0.5;
-  addCollider(gx,gz,horiz?0.9:2.6,horiz?2.6:0.9);
+  addCollider(gx,gz,(horiz?0.9:2.6)/SCALE,(horiz?2.6:0.9)/SCALE);
 }
-locker(2.2,15.7,0);locker(7.6,20.1,Math.PI/2); /* 北移半格避開加寬的 SOND VOLTEKS 3 東北角 */locker(27.6,10.6,-Math.PI/2);
+locker(2.2,15.7,0);locker(7.6,20.1,Math.PI/2); /* 北移半格避開加寬的 SOND VOLTEKS 3 東北角 */locker(28.0,10.6,-Math.PI/2); /* 貼舞蹈區東牆 */
 locker(3.6,28.6,0);locker(6.9,6.9,0);
 function standingFan(gx,gz,ry){
   addProp('standing-fan',gx,gz,ry,{});
-  addCollider(gx,gz,0.8,0.8);
+  addCollider(gx,gz,0.8/SCALE,0.8/SCALE);
 }
 standingFan(10.6,12.6,-Math.PI/2);standingFan(3.2,17.6,0.6);
 standingFan(20.6,13.9,2.6); /* 立扇移出舞蹈區入口西側通道 */standingFan(17.9,8.6,-Math.PI/2);
 /* 層架 / 展示櫃 / 兌幣機 */
 addProp('metal-shelf',9.9,5.2,-Math.PI/2,{collide:[0.9,2.1]});   /* miamia 北區東側 */
-addProp('metal-shelf',17.2,29.8,-Math.PI/2,{collide:[0.9,2.1]}); /* 入口東牆 */
-addProp('display-cabinet',17.7,22.5,-Math.PI/2,{collide:[0.8,1.8]}); /* 櫃檯東牆 */
+addProp('metal-shelf',17.55,29.8,-Math.PI/2,{collide:[0.9,2.1]}); /* 入口東牆 */
+addProp('display-cabinet',17.62,22.5,-Math.PI/2,{collide:[0.8,1.8]}); /* 櫃檯東牆 */
 addProp('coin-vending',10.9,18.9,Math.PI/2,{collide:[0.95,1.05]});
 /* 簽名橫幅貼西牆（不在櫃檯後；櫃檯後黑布已移除不回放）+ 入口告示牌 */
-addProp('signature-banner',0.35,19.0,Math.PI/2,{y:1.32});
-addProp('notice-board',16.8,31.72,Math.PI,{y:1.02});
+addProp('signature-banner',0.18,19.0,Math.PI/2,{y:1.32});
+addProp('notice-board',16.8,31.85,Math.PI,{y:1.02});
 /* 垃圾桶 / 紙箱 / 安全帽 / 背包 */
 addProp('trash-bin',15.9,30.9,0,{collide:[0.75,0.75]});
 addProp('trash-bin',14.6,13.8,0.5,{collide:[0.75,0.75]});
 addProp('cardboard-box',12.7,28.7,0.4,{collide:[1,1]});
 addProp('cardboard-box',12.7,28.7,-0.25,{y:0.55,scale:0.88});
 addProp('helmet',14.7,27.5,-0.6,{y:1.08});       /* L 型櫃檯檯面 */
-addProp('helmet',4.2,31.15,0.8,{y:0.5});         /* 南牆長椅上 */
+addProp('helmet',4.2,31.42,0.8,{y:0.5});         /* 南牆長椅上 */
 addProp('backpack',1.7,10.9,0.6,{collide:[0.7,0.6]});
 addProp('backpack',10.75,15.95,-0.5,{collide:[0.7,0.6]});
 /* 天花設備（天花本體保留，設備本體換 GLB 貼天花定位） */
@@ -2062,35 +2065,35 @@ function placeNPC(gx,gz,face,type,o){
   o=o||{};
   var h=makeMuse(Object.assign({type:type},o));
   if(o.stool){addStool(gx,gz,FACE_RY[face]+Math.PI,o.stool,false);
-    h.stoolH=o.stool;addCollider(gx,gz,0.95,0.8);}
+    h.stoolH=o.stool;addCollider(gx,gz,0.95/SCALE,0.8/SCALE);}
   h.g.position.set(X(gx),o.stool||0,Z(gz));
   h.g.rotation.y=FACE_RY[face]+Math.PI; /* 面向機台 */
   h.faceYaw=h.g.rotation.y;
   scene.add(h.g);npcs.push(h);return h;
 }
-npcQueue.push(function(){placeNPC(5.3,2.68,'S','miamia',{stool:0.16,shirt:0xf2f2f4,accent:0x2c3550,pants:0x22242c,gloves:true,height:1.02,watch:true});});
-npcQueue.push(function(){placeNPC(6.9,2.68,'S','miamia',{stool:0.16,shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,gloves:true,hairStyle:'cap',capColor:0x2c2f38,height:0.97,graphic:'disc'});});
-npcQueue.push(function(){placeNPC(2.48,1.8,'E','miamia',{stool:0.16,shirt:0x3a6ea8,accent:0xffd23c,pants:0x1c1e24,gloves:true,hairStyle:'pony',hair:0x3d2a1a,bottom:'shorts',height:0.95});});
-npcQueue.push(function(){placeNPC(4.47,10.4,'W','miamia',{stool:0.16,shirt:0xf6d8e8,accent:0xd84a8e,pants:0x2c3550,hairStyle:'bun',hair:0x4a2e1e,gloves:true,height:0.96,bag:0x8a5a7a});});
-npcQueue.push(function(){placeNPC(4.47,13.6,'W','miamia',{stool:0.16,shirt:0x22242c,accent:0x3fd2ff,pants:0x3a3e4a,gloves:true,height:1.04,graphic:'zip',sleeve:'long'});});
-npcQueue.push(function(){placeNPC(10.1,9.7,'E','slide',{stool:0.22,shirt:0xf2f2f4,accent:0x7a3cff,pants:0x22242c,bottom:'shorts',height:1.0,graphic:'stripe'});});
-npcQueue.push(function(){placeNPC(10.1,11.7,'E','slide',{stool:0.22,shirt:0x2e4a3a,accent:0xffd23c,pants:0x1c1e24,headphones:true,height:1.03});});
-npcQueue.push(function(){placeNPC(10.1,13.7,'E','slide',{stool:0.22,shirt:0x4a4a3a,accent:0xe8e2d4,pants:0x2c2f38,hairStyle:'long',hair:0x2a2018,height:0.98,bottom:'skirt'});});
-npcQueue.push(function(){placeNPC(10.1,15.6,'E','slide',{stool:0.22,shirt:0x9aa0aa,accent:0x22242c,pants:0x22242c,height:1.05,mask:true});});
-npcQueue.push(function(){placeNPC(1.5,23.6,'S','sond',{shirt:0x1e3a2a,accent:0x1fd66a,pants:0x22242c,height:1.01,graphic:'zip',sleeve:'long'});});
-npcQueue.push(function(){placeNPC(6.3,23.6,'S','sond',{shirt:0x2c3550,accent:0x8fd4ff,pants:0x1c1e24,height:0.98,watch:true});});
-npcQueue.push(function(){placeNPC(3.05,18.05,'N','drum',{shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,sticks:true,hairStyle:'cap',capColor:0x6e4a2a,height:1.0});});
-npcQueue.push(function(){placeNPC(5.45,18.0,'N','guitar',{shirt:0xf2f2f4,accent:0x22242c,pants:0x22242c,height:1.03,graphic:'disc'});});
-npcQueue.push(function(){placeNPC(17.85,3.0,'W','taiko',{shirt:0xc0392b,accent:0xffffff,pants:0x2c2f38,sticks:true,hairStyle:'cap',capColor:0x22242c,height:0.99});});
-npcQueue.push(function(){placeNPC(17.85,7.0,'W','taiko',{shirt:0x2a3a5e,accent:0xffd23c,pants:0x1c1e24,sticks:true,height:1.04});});
-npcQueue.push(function(){placeNPC(25.5,7.9,'W','ddp',{shirt:0x9aa0aa,accent:0xf05f9e,pants:0x22242c,bottom:'shorts',height:1.0,shoes:0xff8fb8});});
-npcQueue.push(function(){placeNPC(25.5,3.1,'W','danserush',{shirt:0x3a6ea8,accent:0x9fe8ff,pants:0x22242c,hairStyle:'bun',hair:0x2a2018,height:0.97,graphic:'stripe'});});
-npcQueue.push(function(){placeNPC(4.5,26.6,'E','piano',{shirt:0x2a2418,accent:0xc9a24a,pants:0x22242c,hairStyle:'long',hair:0x1c1510,height:0.96,sleeve:'long'});});
-npcQueue.push(function(){placeNPC(3.85,27.7,'W','jubeet',{stool:0.18,shirt:0x22242c,accent:0xffd23c,pants:0x3a3e4a,height:1.02,headphones:true});});
-npcQueue.push(function(){placeNPC(2.7,28.3,'N','iidy',{shirt:0x5e2a3a,accent:0xff9fd2,pants:0x22242c,height:1.0,graphic:'zip'});});
-npcQueue.push(function(){placeNPC(6.0,28.35,'N','popm',{shirt:0xf2e8d8,accent:0x2e6fd8,pants:0x3a4a6e,hairStyle:'pony',hair:0x5a3d24,height:0.95,bottom:'skirt'});});
-npcQueue.push(function(){placeNPC(11.55,7.2,'E','sit',{shirt:0x2c2f38,accent:0x8fd4ff,pants:0x22242c,phone:true,height:1.0});});
-npcQueue.push(function(){placeNPC(13.65,10.6,'W','sit',{shirt:0x6a707c,accent:0xffd23c,pants:0x2c2f38,phone:true,hairStyle:'bun',hair:0x3d2a1a,height:0.97});});
+npcQueue.push(function(){placeNPC(5.53,1.90,'S','miamia',{stool:0.16,shirt:0xf2f2f4,accent:0x2c3550,pants:0x22242c,gloves:true,height:1.02,watch:true});});
+npcQueue.push(function(){placeNPC(6.67,1.90,'S','miamia',{stool:0.16,shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,gloves:true,hairStyle:'cap',capColor:0x2c2f38,height:0.97,graphic:'disc'});});
+npcQueue.push(function(){placeNPC(1.76,2.03,'E','miamia',{stool:0.16,shirt:0x3a6ea8,accent:0xffd23c,pants:0x1c1e24,gloves:true,hairStyle:'pony',hair:0x3d2a1a,bottom:'shorts',height:0.95});});
+npcQueue.push(function(){placeNPC(5.24,10.17,'W','miamia',{stool:0.16,shirt:0xf6d8e8,accent:0xd84a8e,pants:0x2c3550,hairStyle:'bun',hair:0x4a2e1e,gloves:true,height:0.96,bag:0x8a5a7a});});
+npcQueue.push(function(){placeNPC(5.24,13.83,'W','miamia',{stool:0.16,shirt:0x22242c,accent:0x3fd2ff,pants:0x3a3e4a,gloves:true,height:1.04,graphic:'zip',sleeve:'long'});});
+npcQueue.push(function(){placeNPC(9.22,9.7,'E','slide',{stool:0.22,shirt:0xf2f2f4,accent:0x7a3cff,pants:0x22242c,bottom:'shorts',height:1.0,graphic:'stripe'});});
+npcQueue.push(function(){placeNPC(9.22,11.7,'E','slide',{stool:0.22,shirt:0x2e4a3a,accent:0xffd23c,pants:0x1c1e24,headphones:true,height:1.03});});
+npcQueue.push(function(){placeNPC(9.22,13.7,'E','slide',{stool:0.22,shirt:0x4a4a3a,accent:0xe8e2d4,pants:0x2c2f38,hairStyle:'long',hair:0x2a2018,height:0.98,bottom:'skirt'});});
+npcQueue.push(function(){placeNPC(9.22,15.6,'E','slide',{stool:0.22,shirt:0x9aa0aa,accent:0x22242c,pants:0x22242c,height:1.05,mask:true});});
+npcQueue.push(function(){placeNPC(1.5,23.19,'S','sond',{shirt:0x1e3a2a,accent:0x1fd66a,pants:0x22242c,height:1.01,graphic:'zip',sleeve:'long'});});
+npcQueue.push(function(){placeNPC(6.3,23.19,'S','sond',{shirt:0x2c3550,accent:0x8fd4ff,pants:0x1c1e24,height:0.98,watch:true});});
+npcQueue.push(function(){placeNPC(3.05,18.45,'N','drum',{shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,sticks:true,hairStyle:'cap',capColor:0x6e4a2a,height:1.0});});
+npcQueue.push(function(){placeNPC(5.45,18.41,'N','guitar',{shirt:0xf2f2f4,accent:0x22242c,pants:0x22242c,height:1.03,graphic:'disc'});});
+npcQueue.push(function(){placeNPC(18.92,3.0,'W','taiko',{shirt:0xc0392b,accent:0xffffff,pants:0x2c2f38,sticks:true,hairStyle:'cap',capColor:0x22242c,height:0.99});});
+npcQueue.push(function(){placeNPC(18.92,7.0,'W','taiko',{shirt:0x2a3a5e,accent:0xffd23c,pants:0x1c1e24,sticks:true,height:1.04});});
+npcQueue.push(function(){placeNPC(26.38,7.9,'W','ddp',{shirt:0x9aa0aa,accent:0xf05f9e,pants:0x22242c,bottom:'shorts',height:1.0,shoes:0xff8fb8});});
+npcQueue.push(function(){placeNPC(26.38,3.1,'W','danserush',{shirt:0x3a6ea8,accent:0x9fe8ff,pants:0x22242c,hairStyle:'bun',hair:0x2a2018,height:0.97,graphic:'stripe'});});
+npcQueue.push(function(){placeNPC(4.03,26.6,'E','piano',{shirt:0x2a2418,accent:0xc9a24a,pants:0x22242c,hairStyle:'long',hair:0x1c1510,height:0.96,sleeve:'long'});});
+npcQueue.push(function(){placeNPC(4.19,27.7,'W','jubeet',{stool:0.18,shirt:0x22242c,accent:0xffd23c,pants:0x3a3e4a,height:1.02,headphones:true});});
+npcQueue.push(function(){placeNPC(2.7,29.39,'N','iidy',{shirt:0x5e2a3a,accent:0xff9fd2,pants:0x22242c,height:1.0,graphic:'zip'});});
+npcQueue.push(function(){placeNPC(6.0,29.39,'N','popm',{shirt:0xf2e8d8,accent:0x2e6fd8,pants:0x3a4a6e,hairStyle:'pony',hair:0x5a3d24,height:0.95,bottom:'skirt'});});
+npcQueue.push(function(){placeNPC(11.86,7.2,'E','sit',{shirt:0x2c2f38,accent:0x8fd4ff,pants:0x22242c,phone:true,height:1.0});});
+npcQueue.push(function(){placeNPC(13.34,10.6,'W','sit',{shirt:0x6a707c,accent:0xffd23c,pants:0x2c2f38,phone:true,hairStyle:'bun',hair:0x3d2a1a,height:0.97});});
 /* 走動 NPC：中央走道與舞蹈區南休息區來回 */
 function placeWalker(gx1,gz1,gx2,gz2,o){
   var h=makeMuse(Object.assign({type:'walk'},o||{}));
@@ -2116,7 +2119,7 @@ interactables.push({name:'兌幣 / 儲值',desc:'櫃檯零錢盤旁可以兌幣�
 interactables.push({name:'展示櫃',desc:'櫃檯南端玻璃展示櫃裡放著景品和店內周邊，旁邊是 L 型櫃檯轉角。',gx:12.9,gz:28.8});
 interactables.push({name:'休息區',desc:'長椅休息區，排隊等機台或吃東西都坐這邊。',gx:5.9,gz:30.4});
 interactables.push({name:'置物櫃',desc:'置物櫃可以放包包和外套，打機前先寄放。',gx:2.2,gz:14.8});
-interactables.push({name:'出入口',desc:'感應自動門，靠近就會開。半夜要用儲值卡進門。',gx:12.6,gz:35.4});
+interactables.push({name:'出入口',desc:'感應自動門，靠近就會開。半夜要用儲值卡進門。',gx:12.6,gz:34.6});
 yuCloth=(function(){
   var CL=new Part();
   CL.ell(0xf2f2f4,0,-0.03,0,0.055,0.02,0.07);
@@ -2228,7 +2231,7 @@ function updatePlayer(t,dt){
   syncGLBJoints(h); /* 主角 GLB 關節跟隨走/跑/跳骨架 */
 }
 /* ===== 玩家狀態 / 操作（左右以鏡頭為基準，按左往左、按右往右） ===== */
-var player={x:X(3.9),z:Z(25.8),y:0,vy:0,yaw:Math.PI,pitch:0.3,face:Math.PI,speedSm:0,ground:true}; /* TEMP-VERIFY-SOND */
+var player={x:X(11.8),z:Z(35.6),y:0,vy:0,yaw:Math.PI+0.1,pitch:0.2,face:Math.PI+0.1,speedSm:0,ground:true};
 var keys={};
 addEventListener('keydown',function(e){
   keys[e.code]=true;
@@ -2289,8 +2292,8 @@ bindBtn('runBtn',function(){runHeld=true;},function(){runHeld=false;});
    單指/滑鼠拖曳轉視角（往右拖，鏡頭往右轉）。
    搖桿與跑/跳鈕是獨立元素、各自捕捉指標，不會誤觸縮放；
    一指搖桿移動 + 一指畫面拖曳轉視角可同時進行。 */
-var CAM_MIN=1.5,CAM_MAX=15; /* 最近近看機台/人物細節，最遠看全店與店外招牌 */
-var camDist=4.6,camDistTarget=4.6,camFracSm=null; /* TEMP-VERIFY */
+var CAM_MIN=1.5,CAM_MAX=20; /* 最近近看機台/人物細節，最遠看全店與店外招牌 */
+var camDist=10.2,camDistTarget=10.2,camFracSm=null;
 function clampCamDist(d){return Math.max(CAM_MIN,Math.min(CAM_MAX,d));}
 var drag={id:null,x:0,y:0,moved:0};
 var camPtrs=new Map(); /* canvas 上的指標 id -> {x,y} */
@@ -2375,14 +2378,14 @@ var promptEl=document.getElementById('prompt');
 var dialogEl=document.getElementById('dialog');
 var nearTarget=null;
 function nearestInteract(){
-  var pgx=player.x/TILE+GW/2,pgz=player.z/TILE+GD/2,best=null,bd=2.6;
+  var pgx=player.x/TILE+GW/2,pgz=player.z/TILE+GD/2,best=null,bd=2.6/SCALE;
   interactables.forEach(function(it){
     var d=Math.hypot(it.gx-pgx,it.gz-pgz);
     if(d<bd){bd=d;best=it;}
   });
   wcDoors.forEach(function(dr){
     var d=Math.hypot(dr.gx-pgx,dr.gz-pgz);
-    if(d<2.2&&(!best||d<bd)){bd=d;best={name:dr.name,desc:'',door:dr};}
+    if(d<2.2/SCALE&&(!best||d<bd)){bd=d;best={name:dr.name,desc:'',door:dr};}
   });
   return best;
 }
@@ -2445,13 +2448,13 @@ function drawPlanShape(g,scale,ox,oy,labels){
       g.moveTo(px(s[0]+k),pz(s[1]+s[3]));g.lineTo(px(s[0]+k+s[3]),pz(s[1]));g.stroke();}
     g.restore();
   });
-  /* 廁所走道（2.5 格）+ 門廳 + 走道端洗手台，與場景/碰撞同座標 */
+  /* 廁所走道（原 2.5 格，v13 放大後約 3.5 格/2.12m）+ 門廳 + 走道端洗手台，與場景/碰撞同座標 */
   g.fillStyle='#2b5a78';g.fillRect(px(27),pz(12.5),2.5*scale,12.5*scale);
   g.fillRect(px(29.5),pz(16.8),6.5*scale,3.4*scale);
   g.fillStyle='#bfe6ff';g.fillRect(px(27.3),pz(24.15),1.9*scale,0.85*scale);
   if(labels){g.save();g.translate(px(28.25),pz(14.6));g.rotate(Math.PI/2);
     g.fillStyle='#dff2ff';g.font='700 '+Math.max(11,scale*0.5)+'px sans-serif';g.textAlign='center';
-    g.fillText('廁所走道 2.5格',0,0);g.restore();
+    g.fillText('廁所走道 3.5格',0,0);g.restore();
     g.fillStyle='#dff2ff';g.font='700 '+Math.max(10,scale*0.44)+'px sans-serif';g.textAlign='center';
     g.fillText('洗手台',px(28.25),pz(23.55));}
   CABINETS.forEach(function(c){
@@ -2460,7 +2463,7 @@ function drawPlanShape(g,scale,ox,oy,labels){
     var w,d,ox,oz;
     if(c[0]==='miamia'){
       /* miamia 地圖 footprint = 使用者模型實際佔地 1.973m 寬 x (機身+地墊)1.502m 深，中心沿正面偏 0.394m */
-      w=horiz?2.503:3.288;d=horiz?3.288:2.503;ox=fv[0]*0.657;oz=fv[1]*0.657;
+      w=(horiz?2.503:3.288)/SCALE;d=(horiz?3.288:2.503)/SCALE;ox=fv[0]*0.657/SCALE;oz=fv[1]*0.657/SCALE;
     }else{
       /* 其餘機台 footprint = Blender GLB 實際佔地（GITADOTA 分兩半） */
       var mt=MODEL_TYPES[c[0]];
@@ -2468,7 +2471,7 @@ function drawPlanShape(g,scale,ox,oy,labels){
       w=(horiz?mt.d:mw)/TILE;d=(horiz?mw:mt.d)/TILE;
       ox=(fv[0]*mt.off+sv[0]*(mt.xoff||0))/TILE;
       oz=(fv[1]*mt.off+sv[1]*(mt.xoff||0))/TILE;
-      if(c[0]==='gitadota')ox-=0.442; /* 吉他半邊中心 gx5.185（條目 gx5.45） */
+      if(c[0]==='gitadota')ox-=0.54; /* 吉他半邊中心 gx4.91（條目 gx5.45） */
     }
     g.fillRect(px(c[2]+ox-w/2),pz(c[3]+oz-d/2),w*scale,d*scale);
     if(labels){g.fillStyle='#dff2ff';g.font='700 '+Math.max(11,scale*0.52)+'px sans-serif';
@@ -2478,11 +2481,11 @@ function drawPlanShape(g,scale,ox,oy,labels){
         px(c[2]),pz(c[3])+scale*0.18);}
   });
   /* 招牌（店外南牆） */
-  g.fillStyle='#2e7bff';g.fillRect(px(5.23),pz(32.1),8.33*scale,1.58*scale);
+  g.fillStyle='#2e7bff';g.fillRect(px(6.46),pz(32.1),8.33/SCALE*scale,1.58/SCALE*scale); /* 招牌 5m 寬真實尺寸 */
   if(labels){g.fillStyle='#dff2ff';g.font='700 '+scale*0.55+'px sans-serif';g.textAlign='center';
     g.fillText('招牌',px(9.4),pz(33.05));}
-  g.fillStyle='#f5c86b';g.fillRect(px(13.67),pz(20.62),1.26*scale,8.88*scale); /* 主櫃檯 gz20.62..29.5 */
-  g.fillRect(px(13.67),pz(27.15),4.33*scale,0.7*scale); /* L 型橫邊東伸貼實心牆 gx18 */
+  g.fillStyle='#f5c86b';g.fillRect(px(13.55),pz(20.69),1.5*scale,7.02*scale); /* 主櫃檯真實尺寸 gz20.69..27.71 */
+  g.fillRect(px(13.55),pz(27.11),4.45*scale,0.78*scale); /* L 型橫邊東伸貼實心牆 gx18 */
   if(labels){g.fillStyle='#ffe9b0';g.font='700 '+scale*0.6+'px sans-serif';g.textAlign='center';
     g.fillText('櫃檯',px(16.4),pz(24.2));g.fillText('WC 2',px(32.75),pz(14.6));
     g.fillText('WC 1',px(32.75),pz(22.4));g.fillText('出入口',px(13.3),pz(31.2));}
@@ -2505,7 +2508,7 @@ function drawPlanShape(g,scale,ox,oy,labels){
 }
 function playerGrid(){return [player.x/TILE+GW/2,player.z/TILE+GD/2];}
 function drawMinimap(){
-  var S=296,scale=S/22,pg=playerGrid();
+  var S=296,scale=S/16,pg=playerGrid(); /* v13 店面放大，小地圖同樣顯示約 13.6m 範圍 */
   mini.clearRect(0,0,S,S);
   mini.fillStyle='#0d1526';mini.fillRect(0,0,S,S);
   drawPlanShape(mini,scale,S/2-pg[0]*scale,S/2-pg[1]*scale,false);
@@ -2579,7 +2582,7 @@ var VIEWS={
   rest:{gx:12.6,gz:14.6,yaw:Math.PI,pitch:0.32,dist:5.2},
   banner:{gx:5.2,gz:19,yaw:-Math.PI/2,pitch:0.28,dist:4.6},
   wcinside:{gx:32.6,gz:14.6,yaw:Math.PI/2,pitch:0.3,dist:3.4},
-  overview:{gx:18,gz:34,yaw:Math.PI,pitch:1.25,dist:30,ceil:false}
+  overview:{gx:18,gz:34,yaw:Math.PI,pitch:1.25,dist:40,ceil:false}
 };
 var q=new URLSearchParams(location.search);
 if(q.get('view')&&VIEWS[q.get('view')]){
@@ -2633,10 +2636,10 @@ function animate(){
   charMixers.forEach(function(mx){mx.update(dt);}); /* 人物 GLB 動畫（換入後才有） */
   /* 自動滑門感應 */
   var pg=playerGrid();
-  var nearDoor=Math.abs(pg[0]-13.3)<3.4&&Math.abs(pg[1]-32)<3.2;
+  var nearDoor=Math.abs(pg[0]-13.3)<3.4/SCALE&&Math.abs(pg[1]-32)<3.2/SCALE;
   doorOpen+=((nearDoor?1:0)-doorOpen)*Math.min(1,dt*5);
-  slideDoors.forEach(function(d){d.g.position.x=d.base+d.sd*doorOpen*1.32;});
-  propSlideDoors.forEach(function(d){d.g.position.x=d.sd*doorOpen*0.78;});
+  slideDoors.forEach(function(d){d.g.position.x=d.base+d.sd*doorOpen*1.32*SCALE;});
+  propSlideDoors.forEach(function(d){d.g.position.x=d.sd*doorOpen*0.78*SCALE;});
   wcDoors.forEach(function(dr){
     dr.open+=(dr.target-dr.open)*Math.min(1,dt*6);
     dr.pivot.rotation.y=dr.swing*dr.open*1.85; /* 向 WC 內開啟，不掃走道/門廳 */
@@ -2702,7 +2705,7 @@ addEventListener('resize',function(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
-window.__game={player:player,keys:keys,colliders:colliders,PLAN:PLAN,CABINETS:CABINETS,grid:{GW:GW,GD:GD,TILE:TILE},X:X,Z:Z,npcs:npcs,get yu(){return yu;},playerChar:playerChar,charStats:charStats,
+window.__game={player:player,keys:keys,colliders:colliders,PLAN:PLAN,CABINETS:CABINETS,grid:{GW:GW,GD:GD,TILE:TILE,SCALE:SCALE,effGW:51,effGD:45,areaTiles:2304},X:X,Z:Z,npcs:npcs,get yu(){return yu;},playerChar:playerChar,charStats:charStats,
   renderer:renderer,scene:scene,camera:camera,tryInteract:tryInteract,wcDoors:wcDoors,collide:collide,pointBlocked:pointBlocked,
   miamiaSlots:miamiaSlots,miamiaState:miamiaState,updateMiamiaLOD:updateMiamiaLOD,
   modelSlots:modelSlots,modelState:modelState,updateModelLOD:updateModelLOD,MODEL_TYPES:MODEL_TYPES,
