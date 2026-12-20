@@ -1714,8 +1714,12 @@ function fetchCityRoadBuffer(){
   var binCands=assetURLCandidates('assets/roads-city-v28.bin');
   var b64Cands=assetURLCandidates('assets/roads-city-v28.bin.b64');
   var tries=[];
-  binCands.forEach(function(u){tries.push({url:u,b64:false});});
-  b64Cands.forEach(function(u){tries.push({url:u,b64:true});});
+  /* GitHub Pages 只有 .b64（.bin 必 404），直接抓 b64 省一趟往返；
+     artifact 本機只有 .bin，先抓 bin。兩者都驗 KRD1，順序不影響正確性。 */
+  var b64First=/github\.io$/i.test(location.hostname||'');
+  var first=b64First?b64Cands:binCands,second=b64First?binCands:b64Cands;
+  first.forEach(function(u){tries.push({url:u,b64:b64First});});
+  second.forEach(function(u){tries.push({url:u,b64:!b64First});});
   if(!tries.length)tries=[{url:'assets/roads-city-v28.bin',b64:false},
                            {url:'assets/roads-city-v28.bin.b64',b64:true}];
   var errors=[];
@@ -1785,15 +1789,20 @@ function loadCityRoads(){
   });
 }
 var CITY_GROUND=null;
-function buildCityRoadMesh(pgx,pgz){
-  if(!CITY.loaded)return;
+function ensureCityGround(pgx,pgz){
+  /* 地面開場就存在並跟隨玩家：道路 bin 還在下載時，遠處也不會是藍色空無 */
   if(!CITY_GROUND){
     CITY_GROUND=new THREE.Mesh(new THREE.CircleGeometry(1400,40),
       new THREE.MeshLambertMaterial({color:0x2e362f}));
     CITY_GROUND.rotation.x=-Math.PI/2;CITY_GROUND.position.y=-0.08;
-    CITY_GROUND.receiveShadow=true;scene.add(CITY_GROUND);
+    CITY_GROUND.receiveShadow=true;CITY_GROUND.frustumCulled=false;
+    scene.add(CITY_GROUND);
   }
   CITY_GROUND.position.x=X(pgx);CITY_GROUND.position.z=Z(pgz);
+}
+function buildCityRoadMesh(pgx,pgz){
+  ensureCityGround(pgx,pgz);
+  if(!CITY.loaded)return;
   var R=1050/TILE; /* 串流半徑約1050m */
   var c0x=Math.floor((pgx-R)/CITY_CELL),c1x=Math.floor((pgx+R)/CITY_CELL);
   var c0z=Math.floor((pgz-R)/CITY_CELL),c1z=Math.floor((pgz+R)/CITY_CELL);
@@ -1862,8 +1871,10 @@ function buildCityRoadMesh(pgx,pgz){
 var cityCheckT=0;
 function updateCityRoads(dt){
   cityCheckT-=dt;if(cityCheckT>0)return;cityCheckT=0.8;
-  if(!CITY.loaded||typeof player==='undefined'||!player.group)return;
+  if(typeof player==='undefined'||!player.group)return;
   var pg=playerGrid();
+  ensureCityGround(pg[0],pg[1]); /* 道路未載完也先有地面 */
+  if(!CITY.loaded)return;
   if(!CITY.builtAt||Math.hypot(pg[0]-CITY.builtAt[0],pg[1]-CITY.builtAt[1])*TILE>140){
     buildCityRoadMesh(pg[0],pg[1]);
   }else if(CITY_GROUND){CITY_GROUND.position.x=X(pg[0]);CITY_GROUND.position.z=Z(pg[1]);}
@@ -6105,7 +6116,7 @@ var VIEWS={
   road2:{gx:13.3,gz:252,yaw:Math.PI,pitch:0.34,dist:11}, /* 第一圈外道路模型驗證 */
   road5:{gx:13.3,gz:852,yaw:Math.PI,pitch:0.34,dist:11},
   road9:{gx:13.3,gz:1682,yaw:Math.PI,pitch:0.34,dist:11},
-  road10:{gx:650,gz:2050,yaw:Math.PI,pitch:0.34,dist:11},
+  road10:{gx:620,gz:1980,yaw:Math.PI,pitch:0.34,dist:11},
   ring3overview:{gx:13.3,gz:32,yaw:Math.PI,pitch:1.18,dist:170,ceil:false}
 };
 var q=new URLSearchParams(location.search);
@@ -6237,10 +6248,11 @@ function animate(){
     clearTimeout(window.__bootTimer);
     setLoadBar(100,'進場！');
     document.getElementById('loading').style.display='none';
-    loadMiamiaGLB();
-    loadModelGLBs();
-    loadPropGLBs();
+    /* 道路/外圍建築優先：先啟動串流，機台道具延後 0.9 秒，
+       避免 26 個機台 GLB 搶光連線讓第一圈外道路遲遲不現 */
     loadOuterRing();
+    loadMiamiaGLB();
+    setTimeout(function(){loadModelGLBs();loadPropGLBs();},900);
     setTimeout(processNPCQueue,350);
   }
   /* 自適應解析度：幀率太低才降，上限 3x；太低再關陰影保流暢 */
