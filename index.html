@@ -5066,16 +5066,17 @@ function drawPlanShape(g,scale,ox,oy,labels,vw,vh){
   g.setLineDash([Math.max(4,scale*0.7),Math.max(3,scale*0.45)]);
   g.beginPath();g.arc(px(ENTRANCE_MAP[0]),pz(ENTRANCE_MAP[1]),OUTER_RADIUS_M/TILE*scale,0,Math.PI*2);g.stroke();
   g.setLineDash([]);
-  if(fullLabels&&scale>0.9){
+  /* 第二/三圈圈層永遠顯示（縮小地圖也看得到已建範圍），標籤低倍率也顯示 */
+  g.strokeStyle='rgba(90,200,255,.55)';g.lineWidth=Math.max(1.4,scale*0.12);
+  g.beginPath();g.arc(px(ENTRANCE_MAP[0]),pz(ENTRANCE_MAP[1]),RING2_RADIUS_M/TILE*scale,0,Math.PI*2);g.stroke();
+  g.strokeStyle='rgba(255,190,90,.6)';
+  g.beginPath();g.arc(px(ENTRANCE_MAP[0]),pz(ENTRANCE_MAP[1]),RING3_RADIUS_M/TILE*scale,0,Math.PI*2);g.stroke();
+  if(fullLabels&&scale>0.28){
     g.font='800 '+Math.min(22,Math.max(11,scale*0.9))+'px sans-serif';g.textAlign='center';
     g.fillStyle='rgba(140,255,190,.95)';
     g.fillText('已建外圍第一圈 120m',px(ENTRANCE_MAP[0]),pz(ENTRANCE_MAP[1]-OUTER_RADIUS_M/TILE-2));
-    g.strokeStyle='rgba(90,200,255,.55)';
-    g.beginPath();g.arc(px(ENTRANCE_MAP[0]),pz(ENTRANCE_MAP[1]),RING2_RADIUS_M/TILE*scale,0,Math.PI*2);g.stroke();
     g.fillStyle='rgba(150,220,255,.95)';
     g.fillText('已建外圍第二圈 260m',px(ENTRANCE_MAP[0]),pz(ENTRANCE_MAP[1]-RING2_RADIUS_M/TILE-2));
-    g.strokeStyle='rgba(255,190,90,.55)';
-    g.beginPath();g.arc(px(ENTRANCE_MAP[0]),pz(ENTRANCE_MAP[1]),RING3_RADIUS_M/TILE*scale,0,Math.PI*2);g.stroke();
     g.fillStyle='rgba(255,214,150,.95)';
     g.fillText('已建外圍第三圈 420m',px(ENTRANCE_MAP[0]),pz(ENTRANCE_MAP[1]-RING3_RADIUS_M/TILE-2));
   }
