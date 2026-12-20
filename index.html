@@ -29,6 +29,7 @@
   #dialogClose:active{transform:scale(.92);background:rgba(50,80,140,.95)}
   .touchUI{position:fixed;z-index:11;pointer-events:none}
   body.dialogOpen .touchUI,body.mapOpen .touchUI{opacity:0;visibility:hidden}
+  body.mapOpen #prompt,body.mapOpen #loadStatus{display:none!important}
   /* 電腦版（滑鼠為主）：不顯示虛擬搖桿與跑/跳按鈕，改 WASD/Shift/Space/E/M */
   body.noTouchUI .touchUI{display:none!important}
   @media (hover:hover) and (pointer:fine){body:not(.forceTouchUI) .touchUI{display:none!important}}
@@ -38,10 +39,12 @@
   #jumpBtn{right:24px;bottom:calc(30px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:92px;height:92px;font-size:24px;background:rgba(225,80,160,.55)}
   #runBtn{right:104px;bottom:calc(112px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:72px;height:72px;font-size:20px;background:rgba(70,150,220,.5)}
   .roundBtn.on{filter:brightness(1.5)}
-  #fullMap{position:fixed;inset:0;z-index:20;background:rgba(5,8,18,.92);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:14px}
+  #fullMap{position:fixed;inset:0;z-index:20;background:#101a33;display:none}
   body.mapOpen #fullMap{display:flex}
-  #fullMapCanvas{width:min(92vw,560px);height:min(92vw,560px);background:#141d38;border:2px solid rgba(255,255,255,.6);border-radius:14px}
-  #fullMap .cap{font-size:14px;color:rgba(255,255,255,.85);text-align:center;line-height:1.5}
+  #fullMapCanvas{position:absolute;inset:0;width:100vw;height:100dvh;display:block;background:#101a33;touch-action:none;cursor:grab}
+  #fullMapCanvas:active{cursor:grabbing}
+  #fullMapClose{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px;width:52px;height:52px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(20,30,55,.92);color:#fff;font-size:22px;font-weight:800;cursor:pointer;touch-action:manipulation;z-index:2}
+  #fullMap .cap{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(94vw,760px);font-size:13.5px;color:rgba(255,255,255,.92);text-align:center;line-height:1.55;background:rgba(8,12,26,.78);border:1px solid rgba(140,200,255,.35);border-radius:14px;padding:9px 14px;pointer-events:none}
   #loading{position:fixed;inset:0;z-index:30;background:#070b18;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;font-size:17px;letter-spacing:.1em;padding:24px;text-align:center}
   #loadBarWrap{width:min(320px,80vw);height:8px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
   #loadBar{height:100%;width:12%;border-radius:99px;background:#ff5fc8;transition:width .3s}
@@ -106,7 +109,7 @@ window.__bootTimer=setTimeout(function(){
 },15000);
 </script>
 <div class="hud" id="minimapWrap" title="全圖"><canvas id="minimap" width="296" height="296"></canvas></div>
-<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v21 太鼓DDR舞池換裝版</div></div>
+<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v24 本體・真實路網版</div></div>
 <div id="mpPanel">
   <div id="mpHead"><span id="mpDot"></span><span id="mpRoom">房間</span><span id="mpCount">線上 1 人</span><button type="button" id="mpToggle" aria-label="收合多人面板">–</button></div>
   <div id="mpBody">
@@ -130,7 +133,7 @@ window.__bootTimer=setTimeout(function(){
   <button type="button" class="emoteItem" data-emote="six7">67</button>
 </div>
 <div id="emoteHint">動作：1 揮手　2 跳舞　3 鞠躬　4 拍手　5 67</div>
-<div id="fullMap"><canvas id="fullMapCanvas" width="900" height="900"></canvas><div class="cap">靜音堂 一號店 平面圖（1 方格 = 1 塊地磚 ≈ 0.6 公尺，店面約 51×45 格（東西51×南北45，坪數為原 36×32 的兩倍，佈局等比例放大）；廁所走道寬約 3.5 格；舞蹈區入口＝南牆西段缺口）<br>紅＝實心牆／實心區　黃＝透明隔音板　灰＝玻璃牆　綠＝出入口　藍＝廁所門<br>點一下關閉</div></div>
+<div id="fullMap"><button type="button" id="fullMapClose" aria-label="關閉地圖">✕</button><canvas id="fullMapCanvas" width="900" height="900"></canvas><div class="cap">靜音堂本體（已建 3D）＋真實路網地圖：以文武一街18號為中心 ±600m，OpenStreetMap 全部 524 條路零刪減（主幹 37・住宅/行人 67・巷道 service 111・步道/自行車/階梯等 309），灰藍路網＝未建 3D，之後以靜音堂為中心向外重擴<br>全螢幕地圖：開啟先顯示小地圖目前範圍；滾輪／雙指捏合／＋－縮放、拖曳平移，按 0 看完整路網<br>紅＝實心牆　黃＝隔音板　灰＝玻璃牆　綠＝出入口　藍＝廁所門　✕／Esc／M 關閉　© OpenStreetMap contributors (ODbL)</div></div>
 <script src="assets/three.min.js"></script>
 <script src="assets/gltf-loader.js"></script>
 <script>
@@ -238,11 +241,13 @@ var camera=new THREE.PerspectiveCamera(innerWidth<innerHeight?70:56,innerWidth/i
 /* 軟體渲染自動降載，實機維持高解析 */
 try{var _gl=renderer.getContext(),_ext=_gl.getExtension('WEBGL_debug_renderer_info');
 var _rn=_ext?_gl.getParameter(_ext.UNMASKED_RENDERER_WEBGL):'';
-if(SOFT_GL){DPR=0.7;renderer.setPixelRatio(0.7);renderer.shadowMap.enabled=false;}}catch(e){}
+if(SOFT_GL){DPR=0.5;renderer.setPixelRatio(0.5);renderer.shadowMap.enabled=false;} /* 軟體渲染降載，實機維持高解析 */}catch(e){}
 
 /* ===== 燈光：夜晚。店內暖白主光池 + 機台彩光局部暈染；店外招牌藍光 ===== */
-scene.add(new THREE.HemisphereLight(0x8fa3cc,0x2a2118,0.52)); /* 微升補償主角自帶光移除，夜景不黑臉 */
-function pLight(color,inten,dist,gx,y,gz){var L=new THREE.PointLight(color,inten,dist,1.8);L.position.set(X(gx),y,Z(gz));scene.add(L);return L;}
+var hemiLight=new THREE.HemisphereLight(0x8fa3cc,0x2a2118,0.52);
+scene.add(hemiLight); /* 微升補償主角自帶光移除，夜景不黑臉 */
+var allPointLights=[];
+function pLight(color,inten,dist,gx,y,gz){var L=new THREE.PointLight(color,inten,dist,1.8);L.position.set(X(gx),y,Z(gz));scene.add(L);allPointLights.push(L);return L;}
 var keyLights=[];
 [[8,10],[9,22],[13,26],[24,6]].forEach(function(p){
   var L=pLight(0xffe3c0,18,24,p[0],3.8,p[1]);keyLights.push(L);
@@ -255,6 +260,10 @@ pLight(0x3fd2ff,14,14,23,3.1,7);        /* 舞蹈區青光 */
 pLight(0x2e7bff,40,26,8,4.4,36.5);     /* 招牌藍光灑街道 */
 pLight(0xffc98a,19,15,13.3,2.8,34.2);  /* 入口暖光 */
 pLight(0xffe6c4,16,14,28.25,4.2,18.5);   /* 廁所走道/門廳暖光，走道不黑 */
+if(SOFT_GL){ /* 軟體渲染：點光源逐像素成本極高，只留櫃檯/招牌/入口三盞 + 環境光補亮，實機全開 */
+  hemiLight.intensity=1.25;
+  allPointLights.forEach(function(L,i){L.visible=(i===2||i===8||i===9);});
+}
 
 
 /* ===== 材質 / 幾何 helpers ===== */
@@ -1149,46 +1158,23 @@ function loadGLB(path,useMeshopt,onLoad,onProgress,onError){
   });
 }
 
-/* ===== 店外夜景 ===== */
+/* ===== 靜音堂本體店面（v24 定案：只留本體） =====
+   本體外已建外圍街道/人行道/機車/A字牌/鄰店鐵捲門全刪、不保留圈；
+   之後以靜音堂（文武一街18號）為中心向外重擴。保留：上層立面與窗、
+   招牌燈箱、雨遮崁燈、入口柱與滑門、東側本體立面。 */
 (function storefront(){
   var g=new THREE.Group();scene.add(g);
-  /* 街道：Blender street GLB 模組（人行道/黃路緣/柏油/標線）橫排店外；
-     程序化路面為載入前/fallback，GLB 載入後隱藏 */
-  var sf=new THREE.Group();g.add(sf);propFallbackGroups['street']=sf;
-  for(var sti=0;sti<7;sti++)
-    addProp('street',18+(sti-3)*7.07,37.4,0,{sx:1,sz:1.65,y:-0.02}); /* 模組寬 6m，間距 7.07格=6m 貼齊 */
-  var asph=canvasTex(256,256,function(c,w,h){c.fillStyle='#23262e';c.fillRect(0,0,w,h);
-    for(var i=0;i<2200;i++){c.fillStyle=Math.random()<.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.25)';
-      c.fillRect(Math.random()*w,Math.random()*h,2.4,2.4);}});
-  asph.wrapS=asph.wrapT=THREE.RepeatWrapping;asph.repeat.set(16,5);
-  var road=new THREE.Mesh(new THREE.BoxGeometry(57,0.05,9),
-    new THREE.MeshStandardMaterial({map:asph,roughness:0.22,metalness:0.35}));
-  road.position.set(0,-0.055,Z(39.5));road.receiveShadow=true;sf.add(road);
-  var walkTex=canvasTex(256,256,function(c,w,h){c.fillStyle='#6d6f74';c.fillRect(0,0,w,h);
-    c.strokeStyle='rgba(30,30,34,.65)';c.lineWidth=4;c.strokeRect(0,0,w,h);
-    for(var i=0;i<900;i++){c.fillStyle='rgba(0,0,0,.14)';c.fillRect(Math.random()*w,Math.random()*h,3,2);}});
-  walkTex.wrapS=walkTex.wrapT=THREE.RepeatWrapping;walkTex.repeat.set(26,3);
-  var walk=new THREE.Mesh(new THREE.BoxGeometry(54,0.09,3*TILE),
-    new THREE.MeshStandardMaterial({map:walkTex,roughness:0.35,metalness:0.15}));
-  walk.position.set(0,-0.02,Z(33.5));walk.receiveShadow=true;sf.add(walk);
-  box(sf,54,0.13,0.22,0xf2c41c,0,0.02,Z(35.05),0,{rough:0.6});           /* 黃路緣 */
-  for(var i=0;i<7;i++)box(sf,1.5,0.012,0.16,0xe8ecf2,X(2+i*4.4),0.005,Z(37.6),0,{rough:0.5,shadow:false});
-  box(sf,9.9,0.012,0.14,0xf2c41c,X(13),0.005,Z(36.2),0,{rough:0.5,shadow:false});
   /* 上層深灰立面 + 窗 */
-  box(g,19.6*SCALE,3.6,0.5,0x3d4046,X(8),5.0,Z(32.1),0,{rough:0.9}); /* 立面寬隨店面放大 */
-  box(g,15*SCALE,3.6,0.5,0x33363d,X(25.5),5.0,Z(32.1),0,{rough:0.9}); /* 上層立面東段隨東延至 gx38 */
+  box(g,19.6*SCALE,3.6,0.5,0x3d4046,X(8),5.0,Z(32.1),0,{rough:0.9});
+  box(g,15*SCALE,3.6,0.5,0x33363d,X(25.5),5.0,Z(32.1),0,{rough:0.9});
   for(var wx=0;wx<6;wx++){var lit=wx%3===1;
     box(g,1.15,1.35,0.08,lit?0xffd9a0:0x141a28,X(1.6+wx*3.1),5.35,Z(32.38),0,
       lit?{emissive:0xffbe78,ei:0.9}:{rough:0.15,metal:0.4});}
-  /* 左鄰鐵捲門：Blender roller-shutter GLB */
-  addProp('roller-shutter',-3.4,32.2,0,{sx:3.4*SCALE/2.53,sy:2.9/2.79});
-  box(g,4.4*SCALE,3.6,0.5,0x4a423c,X(-3.4),5.0,Z(32.1),0,{rough:0.95});
-  box(g,0.5,3.2,0.6,0x8d8478,X(-0.6),1.6,Z(32.15),0,{rough:0.9});
   /* 招牌：Blender GLB 燈箱（寬 5m，左方塊標誌 + 靜音堂 + 右圓標誌），掛載高度偏移 3.45m */
   addModelSlot('sign','店面招牌',9.4,32.55,0,3.45);
   /* 雨遮 + 崁燈 */
   box(g,12.4*SCALE,0.16,1.7,0x2c2f36,X(8),3.18,Z(32.95),0,{rough:0.7});
-  [3,8,13].forEach(function(lx){ /* 雨遮燈板 GLB（含崁燈組） */
+  [3,8,13].forEach(function(lx){
     addProp('light-panel',lx,33.05,0,{y:2.98,scale:0.85});});
   /* 入口東側：條紋柱 + 木門 */
   var stripe=canvasTex(128,256,function(c,w,h){for(var x=0;x<w;x+=18){c.fillStyle=(x/18)%2?'#26282e':'#c8b490';c.fillRect(x,0,18,h);}});
@@ -1199,7 +1185,7 @@ function loadGLB(path,useMeshopt,onLoad,onProgress,onError){
   var woodDoor=canvasTex(128,256,function(c,w,h){c.fillStyle='#a87c4e';c.fillRect(0,0,w,h);
     c.strokeStyle='rgba(70,42,16,.55)';for(var x=8;x<w;x+=16){c.beginPath();c.moveTo(x,0);c.lineTo(x+4,h);c.stroke();}});
   plane(g,0.78,2.25,texMat(woodDoor),X(17.0),1.13,Z(32.32),{});
-  /* 東側鄰牆（東南實心區南面 gx18..36）深色立面，隨東延整段貼齊 */
+  /* 東側本體立面（東南實心區南面 gx18..36） */
   box(g,10.8*SCALE,3.2,0.4,0x3a3436,X(27),1.6,Z(32.15),0,{rough:0.9});
   box(g,1.3,1.7,0.08,0x1a2030,X(20.6),1.75,Z(32.38),0,{rough:0.15,metal:0.4});
   box(g,1.3,1.7,0.08,0xffd9a0,X(24.2),1.75,Z(32.38),0,{emissive:0xffbe78,ei:0.55});
@@ -1208,17 +1194,9 @@ function loadGLB(path,useMeshopt,onLoad,onProgress,onError){
   [21,25,29,33].forEach(function(wx2,wi){
     box(g,1.15,1.35,0.08,wi%2?0x141a28:0xffd9a0,X(wx2),5.35,Z(32.38),0,
       wi%2?{rough:0.15,metal:0.4}:{emissive:0xffbe78,ei:0.9});});
-  addCollider(16.15,32.35,1.1/SCALE,0.9/SCALE);addCollider(-3.4,32.2,6/SCALE,0.8/SCALE);addCollider(25.6,32.15,20.8,0.8/SCALE); /* 東鄰牆長隨店面放大 */
-  /* 紅白 A 字牌（Blender GLB，不堵門口） */
-  addProp('a-sign',17.6,33.9,-0.35,{});
-  addCollider(17.6,33.9,1.1/SCALE,1.1/SCALE);
-  /* 機車斜停排（Blender scooter GLB，車頭朝店面；玻璃前黃線區，入口淨空） */
-  [1.8,3.5,5.2,6.9,8.6].forEach(function(gx){
-    addProp('scooter',gx,33.35,Math.PI+0.62,{});
-    addColliderWorld(X(gx),Z(33.35),0.85,1.5);});
-  [[19.6,33.5],[21.3,33.5]].forEach(function(q){
-    addProp('scooter',q[0],q[1],Math.PI+0.55,{});
-    addColliderWorld(X(q[0]),Z(q[1]),0.85,1.5);});
+  addCollider(16.15,32.35,1.1/SCALE,0.9/SCALE);addCollider(25.6,32.15,20.8,0.8/SCALE);
+  /* 門口踏階（本體門檻，非外圍街道） */
+  box(g,4.6,0.09,1.1,0x4a4e56,X(13.3),-0.045,Z(32.55),0,{rough:0.8});
 })();
 /* 雙扇自動滑門：Blender entrance-sliding-door GLB（葉片拆分滑動），程序化為 fallback */
 var slideDoors=[];
@@ -2095,14 +2073,19 @@ function pulse(x){x=x-Math.floor(x);return Math.sin(Math.min(x*2,1)*Math.PI);} /
 var FURS=[0xe9d8ba,0xf0d7c0,0xd7e6d4,0xcfe0ee,0xe2d8f0,0xf2d8dc,0xdec7a8,0xf2e6c2,0xd8e8e2,0xe8dcc8];
 var charSeed=0;
 
-/* ===== 人物 GLB（Blender MCP 重建） =====
-   主角 muse-character.glb（10,684 面）／Yu yu-character.glb（瀏海眼鏡鬍子）／
-   NPC 共用主角模型，毛色染色 + 帽子/耳機/包包配件變化（變體 GLB 未個別匯出）。
-   原點地面中心、面向 +Z、高 1.2m。關節節點名帶 .001 後綴，以 includes 比對。
-   動畫：GLB 關節每幀同步程序化骨架旋轉（走跑跳/打機台手部全沿用），
-   程序化 mesh 隱藏但骨架保留（鼓棒/手機掛在手腕上跟著動）。
+/* ===== 人物 GLB（v23 本尊人物，Blender MCP 重建 ~/workspace/blender-character-v2） =====
+   六位全新檔名 char-v23-*.glb 防快取、無 query：主角（奶油蛋形一體、無耳無尾
+   無呆毛）／Yu（瀏海眼鏡鬍子）／NPC 四款（藍帽背包、紅耳機、眼鏡側背包、
+   毛帽圍巾）輪替，含多人遠端玩家。web 版 meshopt 減面，失敗自動改抓
+   char-v23-*-raw.glb 未壓縮備援。關節前綴各異（character_/yu_/npcCap_/
+   npcPhones_/npcGlasses_/npcBeanie_），以 includes 比對找關節。
+   肩關節在身體外側（±0.36m）手臂不穿模；主角無自帶光源（GLB 無燈光節點）。
+   動畫：GLB 關節每幀同步程序化骨架（走跑跳/機台玩法/動作67/對話/路人
+   狀態機全沿用），程序化 mesh 隱藏但骨架保留（鼓棒/手機掛手腕跟著動）。
    載入失敗保留程序化佔位並顯示原因。 */
-var CHAR_GLB={player:'assets/muse-character.glb',yu:'assets/yu-character.glb',npc:['assets/muse-character.glb']};
+var CHAR_GLB={player:'assets/char-v23-protagonist.glb',yu:'assets/char-v23-yu.glb',
+  npc:['assets/char-v23-npc-cap-backpack.glb','assets/char-v23-npc-headphones.glb',
+       'assets/char-v23-npc-glasses-bag.glb','assets/char-v23-npc-beanie-scarf.glb']};
 var charMixers=[],charGLBCache={},charGLBState={};
 function findJoint(root,key){
   var found=null;
@@ -2140,8 +2123,9 @@ function addCharAccessory(h,j){
 }
 function installCharacterGLB(h,scene){
   var inst=scene.clone(true);
-  /* NPC 毛色染色：fur 材質逐人 clone 後換色（主角/Yu 保留原色） */
-  if(h.role==='npc'){
+  /* v23 NPC 四款自帶配色與配件（帽/耳機/包/圍巾），不染色不加配件避免重複；
+     多人遠端玩家才以 fur 染色區分身分色（主角/Yu/路人保留原色） */
+  if(h.role==='npc'&&h.opts&&h.opts.type==='remote'){
     inst.traverse(function(o){
       if(o.isMesh&&o.material&&o.material.name&&o.material.name.indexOf('fur')>=0){
         o.material=o.material.clone();o.material.color=new THREE.Color(h.fur);
@@ -2157,12 +2141,13 @@ function installCharacterGLB(h,scene){
     thighL:findJoint(inst,'thighL'),shinL:findJoint(inst,'shinL'),footL:findJoint(inst,'footL'),
     thighR:findJoint(inst,'thighR'),shinR:findJoint(inst,'shinR'),footR:findJoint(inst,'footR')
   };
-  /* v10 手臂穿模修正：GLB 原肩關節 (±0.295, 0.72) 藏在圓身 (半寬 0.365) 與臉頰內，
-     手臂一往內收就穿進肚子/頭。肩關節外移到 ±0.36、微升至 0.74，肩球內緣仍與身體
-     重疊銜接不脫節；整臂放大 1.1 倍（上臂 0.253m + 前臂 0.264m），IK 目標距離才合理、
-     肘部保持自然彎曲不打直。程序化骨架同步改同座標（見 arm()），兩邊共用一套幾何。 */
+  /* v23 關節原點：_body 節點在 y=0.52（蛋形身體中心），head/肩/髖都是
+     相對 body 的 local 座標（肩 local y=0.20 = 世界 0.72，在身體外側 ±0.36
+     不穿模）。同步時 body.position 必須保留 0.52 基準，否則整個人沉入地面；
+     肩關節微升至世界 0.74（local 0.22）、整臂放大 1.1 倍配合既有 IK 幾何。 */
+  h.glbBodyY=h.joints.body?h.joints.body.position.y:0;
   [[h.joints.upperArmL,-1],[h.joints.upperArmR,1]].forEach(function(pr){
-    if(pr[0]){pr[0].position.set(pr[1]*0.36,0.74,0.02);pr[0].scale.setScalar(1.1);}
+    if(pr[0]){pr[0].position.set(pr[1]*0.36,0.74-h.glbBodyY,0.02);pr[0].scale.setScalar(1.1);}
   });
   /* 鼓棒/手機/抹布原本掛在程序化手腕（舊肩高 1.02m），與 GLB 手錯位約 0.3m 會穿機台/漂浮；
      換入 GLB 後改掛 GLB 手關節，保留原本相對手掌的位置/角度 */
@@ -2172,7 +2157,7 @@ function installCharacterGLB(h,scene){
       if(c.userData.keepVisible)pr[1].add(c);
     });
   });
-  if(h.role==='npc')addCharAccessory(h,h.joints);
+  /* v23：配件已在模型上，不再疊加程序化帽子/耳機/包包 */
   syncGLBJoints(h);
 }
 function loadCharacterGLB(h,url){
@@ -2200,8 +2185,19 @@ function loadCharacterGLB(h,url){
     charGLBState[url+'_wait']=[];
     if(window.console)console.info('人物 GLB 已換入',url);
   },null,function(err){
-    charGLBState[url]='failed';
     var msg=String((err&&err.message)||err);
+    /* web 版（meshopt）失敗改抓 raw 未壓縮備援，raw 再失敗才保留佔位 */
+    if(url.indexOf('-raw.glb')<0){
+      charGLBState[url]='failed';
+      var rawUrl=url.replace(/\.glb$/,'-raw.glb');
+      if(window.console)console.warn('人物 web GLB 載入失敗，改抓 raw 備援',url,msg);
+      var waiters=(charGLBState[url+'_wait']||[]).slice();
+      charGLBState[url+'_wait']=[];
+      loadCharacterGLB(h,rawUrl);
+      waiters.forEach(function(w){loadCharacterGLB(w,rawUrl);});
+      return;
+    }
+    charGLBState[url]='failed';
     if(window.console)console.warn('人物 GLB 載入失敗，保留 Muse 佔位',url,msg);
     setLoadStatus('人物模型載入失敗，已用簡易人物代替（'+msg+'）',true);
   });
@@ -2213,7 +2209,7 @@ function syncGLBJoints(h){
   if(j.body){
     j.body.rotation.set(h.hips.rotation.x+h.spine.rotation.x,
       h.hips.rotation.y+h.chest.rotation.y,h.hips.rotation.z);
-    j.body.position.set(h.hips.position.x,h.hips.position.y-h.baseY,0);
+    j.body.position.set(h.hips.position.x,(h.glbBodyY||0)+h.hips.position.y-h.baseY,0);
   }
   if(j.head)j.head.rotation.set(h.neck.rotation.x+h.head.rotation.x,
     h.neck.rotation.y+h.head.rotation.y,h.head.rotation.z);
@@ -2967,9 +2963,8 @@ function aiGoWander(h){
 function aiLeave(h){
   aiReleaseSlot(h);
   h.ai.state='leave';h.type='move';
-  var side=Math.random()<0.5?9.2:17.4;
-  aiGoTo(h,13.3,34.6,function(){
-    aiGoTo(h,side,38.4,function(){
+  aiGoTo(h,13.3,32.8,function(){
+    aiGoTo(h,13.3,32.8,function(){ /* 外圍未建：門口踏階離場 */
       h.ai.state='gone';h.g.visible=false;
       h.ai.timer=7+Math.random()*12;
       npcStats.left++;npcEvent('leave',h.ai.name,'');
@@ -2977,12 +2972,11 @@ function aiLeave(h){
   });
 }
 function aiEnter(h){
-  var side=Math.random()<0.5?9.2:17.4;
   h.g.visible=true;
-  h.g.position.set(X(side),0,Z(38.4));
+  h.g.position.set(X(13.3),0,Z(32.8)); /* 外圍未建：由門口踏階進場 */
   h.ai.state='enter';h.type='move';h.ai.targetY=0;
   npcStats.entered++;npcEvent('enter',h.ai.name,'');
-  aiGoTo(h,13.3,33.4,function(){
+  aiGoTo(h,13.3,31.2,function(){
     aiGoTo(h,12.4,30.2,function(){aiDecide(h,'enter');});
   });
 }
@@ -3312,6 +3306,11 @@ var npcAI={
 var yuCloth=null;
 var YU_LINES=['想吃竹筍炒肉絲嗎 拎老北一定會招待你','給我過來','到底是誰借店裡安全帽又沒還！','NiMaSBGA'];
 var yuLineIdx=0;
+/* ===== 外圍 3D 已刪除（v24 定案） =====
+   已建外圍街道/建築/街區全刪，只留靜音堂本體；之後以靜音堂
+   （文武一街18號）為中心向外重擴。地圖路網照真實 OSM 零刪減
+   （見 OSM_ROADS），未建 3D 區域在地圖上誠實標示。 */
+var cityZones=[];
 npcQueue.push(function(){yu=makeMuse({type:'yu',fur:0xe3cda6,shirt:0x5e7a9e,accent:0x2c4a6e,fringe:true,glasses:true,beard:true,height:1.03,phone:true});
 addStool(15.55,25.87,-Math.PI/2,0.3,true); /* Yu 站小板凳，眼睛/胸口高出 1.05m 檯面看得到玩家 */
 yu.stoolH=0.3;
@@ -3322,125 +3321,6 @@ interactables.push({name:'展示櫃',desc:'櫃檯南端玻璃展示櫃裡放著�
 interactables.push({name:'休息區',desc:'長椅休息區，排隊等機台或吃東西都坐這邊。',gx:7.1,gz:30.9});
 interactables.push({name:'置物櫃',desc:'置物櫃可以放包包和外套，打機前先寄放。',gx:1.6,gz:15.9});
 interactables.push({name:'出入口',desc:'感應自動門，靠近就會開。半夜要用儲值卡進門。',gx:12.6,gz:34.6});
-/* ===== 高雄城市模組（無縫連通）：與靜音堂同一連續世界 =====
-   走出滑門即在文武一街街道，往南/東/西直接探索高雄市區，無傳送無黑屏；
-   走回店門直接進店。城市模組與靜音堂模組分開：分區串流（near/park/mid/far），
-   玩家靠近才建置、遠離隱藏卸載，顧效能。以店面為中心向外擴：
-   文武一街 → 六合二路 → 美麗島站/中央公園 → 中正三路，逐區延伸。
-   城市為壓縮比例街區（非 1:1），路名依真實高雄新興區。 */
-var cityZones=[];
-function cityGround(g,gx,gz,w,d,color,y){
-  var m=new THREE.Mesh(new THREE.BoxGeometry(w*TILE,0.06,d*TILE),
-    new THREE.MeshStandardMaterial({color:color,roughness:0.95}));
-  m.position.set(X(gx),y||-0.04,Z(gz));m.receiveShadow=true;g.add(m);return m;
-}
-function cityRoad(g,gx,gz,w,d){
-  cityGround(g,gx,gz,w,d,0x23262e,-0.03);
-  var horiz=w>d,n=Math.floor((horiz?w:d)/3);
-  for(var i=0;i<n;i++){
-    var o=-((horiz?w:d)/2)+1.5+i*3;
-    box(g,horiz?1.4:0.14,0.015,horiz?0.14:1.4,0xe8ecf2,
-      X(gx+(horiz?o:0)),0.005,Z(gz+(horiz?0:o)),0,{rough:0.5,shadow:false});
-  }
-}
-var cityWinTex=null;
-function cityBuilding(g,gx,gz,w,d,hgt,hue){
-  if(!cityWinTex)cityWinTex=canvasTex(128,256,function(c,W,H){
-    c.fillStyle='#3a3f4a';c.fillRect(0,0,W,H);
-    for(var y=8;y<H-12;y+=18)for(var x=8;x<W-12;x+=18){
-      c.fillStyle=Math.random()<0.45?'#ffd9a0':'#161c2a';
-      c.fillRect(x,y,11,12);}
-  });
-  var mat=new THREE.MeshStandardMaterial({map:cityWinTex,color:hue,roughness:0.85});
-  var m=new THREE.Mesh(new THREE.BoxGeometry(w*TILE,hgt,d*TILE),mat);
-  m.position.set(X(gx),hgt/2,Z(gz));m.castShadow=false;m.receiveShadow=true;g.add(m);
-  box(g,w*TILE+0.15,0.22,d*TILE+0.15,0x22242c,X(gx),hgt+0.1,Z(gz),0,{rough:0.8,shadow:false});
-  addCollider(gx,gz,w,d);
-}
-function cityTree(g,gx,gz,s){
-  cyl(g,0.07*s,0.1*s,1.1*s,0x5a4230,X(gx),0.55*s,Z(gz),{rough:0.95,shadow:false});
-  sph(g,0.85*s,0x2e6b3e,X(gx),1.7*s,Z(gz),{rough:0.95,shadow:false});
-  sph(g,0.6*s,0x3a7d4a,X(gx)+0.4*s,2.15*s,Z(gz)+0.2*s,{rough:0.95,shadow:false});
-}
-function citySign(g,gx,gz,text,ry){
-  cyl(g,0.045,0.055,2.9,0x3a4048,X(gx),1.45,Z(gz),{metal:0.6,rough:0.4,shadow:false});
-  plane(g,2.3,0.52,texMat(textTex([text],'#14532d','#ffffff'),0.55),
-    X(gx),2.72,Z(gz),{ry:ry||0});
-  plane(g,2.3,0.52,texMat(textTex([text],'#14532d','#ffffff'),0.55),
-    X(gx),2.72,Z(gz),{ry:(ry||0)+Math.PI});
-}
-function cityBlock(g,x1,z1,x2,z2,seed){
-  var rnd=(function(s){return function(){s=(s*16807)%2147483647;return s/2147483647;};})(seed);
-  var hues=[0xb8bcc4,0xa8b4c0,0xc4b8a8,0x9aa4b4,0xb4a8b8,0xaab8a8];
-  for(var gx=x1+3;gx<x2-2;gx+=6.5)for(var gz=z1+3;gz<z2-2;gz+=6.5){
-    if(rnd()<0.16){cityTree(g,gx,gz,1+rnd()*0.5);continue;}
-    cityBuilding(g,gx+(rnd()-0.5),gz+(rnd()-0.5),4.6+rnd()*1.4,4.6+rnd()*1.4,
-      5+rnd()*16,hues[(rnd()*hues.length)|0]);
-  }
-}
-function buildCityNear(g){
-  cityGround(g,14,75,190,95,0x2c2f36,-0.07);
-  cityRoad(g,14,52,190,5.5);            /* 六合二路 */
-  [-30,-8,34,56,78].forEach(function(gx){cityRoad(g,gx,75,5.5,95);});
-  cityBlock(g,-27,41,-11,49,11);cityBlock(g,-5,41,31,49,23);
-  cityBlock(g,37,41,53,49,37);cityBlock(g,59,41,75,49,41);cityBlock(g,81,41,98,49,53);
-  citySign(g,16.5,34.6,'文武一街',0);
-  citySign(g,-5.2,49.5,'中山一路',Math.PI/2);
-  citySign(g,16.5,49.5,'六合二路',0);
-  for(var i=0;i<14;i++)cityTree(g,-24+i*7.5,35.6,0.95);
-}
-function buildCityPark(g){
-  /* 中央公園（西側綠地）+ 美麗島站玻璃穹頂入口 */
-  cityGround(g,-46,68,26,30,0x2e5d3a,-0.02);
-  cityGround(g,-46,68,24,3,0x8a7f6a,0.0);cityGround(g,-46,68,3,28,0x8a7f6a,0.0);
-  var pond=new THREE.Mesh(new THREE.CircleGeometry(4.6,28),
-    new THREE.MeshStandardMaterial({color:0x2a6b9e,roughness:0.15,metalness:0.4}));
-  pond.rotation.x=-Math.PI/2;pond.position.set(X(-50),0.02,Z(74));g.add(pond);
-  for(var i=0;i<26;i++)cityTree(g,-57+(i*37)%22,55+(i*23)%26,1.1+(i%3)*0.25);
-  citySign(g,-34.5,54,'中央公園',0);
-  /* 美麗島站：玻璃金字塔入口 + 站名牌 */
-  [[-19,61],[-13,61]].forEach(function(p){
-    var pyr=new THREE.Mesh(new THREE.ConeGeometry(2.6,2.4,4),
-      new THREE.MeshStandardMaterial({color:0x7fd4ff,transparent:true,opacity:0.55,
-        roughness:0.1,metalness:0.3,emissive:0x1a4e7a,emissiveIntensity:0.5}));
-    pyr.rotation.y=Math.PI/4;pyr.position.set(X(p[0]),1.2,Z(p[1]));g.add(pyr);
-    box(g,3.4,0.5,3.4,0x3a4048,X(p[0]),0.25,Z(p[1]),0,{rough:0.7});
-    addCollider(p[0],p[1],4,4);
-  });
-  citySign(g,-16,57.5,'美麗島站',0);
-  cityBlock(g,-27,55,-11,63,67);
-}
-function buildCityMid(g){
-  cityRoad(g,14,66,190,6);              /* 中正三路 */
-  cityBlock(g,-5,55,31,63,71);cityBlock(g,37,55,53,63,73);
-  cityBlock(g,59,55,75,63,79);cityBlock(g,81,55,98,63,83);
-  cityBlock(g,-27,69,-11,77,89);cityBlock(g,-5,69,31,77,97);
-  cityBlock(g,37,69,75,77,101);cityBlock(g,81,69,98,77,103);
-  citySign(g,16.5,63.5,'中正三路',0);
-  for(var i=0;i<12;i++)cityTree(g,-20+i*9,63.8,1.0);
-}
-function buildCityFar(g){
-  cityRoad(g,14,80,190,5.5);cityRoad(g,14,94,190,5.5);cityRoad(g,14,108,190,5.5);
-  cityBlock(g,-58,83,31,91,107);cityBlock(g,37,83,98,91,109);
-  cityBlock(g,-58,97,31,105,113);cityBlock(g,37,97,98,105,127);
-  cityBlock(g,-58,69,-34,77,131);
-  citySign(g,16.5,91.5,'民生一路',0);
-}
-[['near',14,46,60,buildCityNear],['park',-32,66,62,buildCityPark],
- ['mid',14,66,66,buildCityMid],['far',14,94,72,buildCityFar]].forEach(function(z){
-  var g=new THREE.Group();g.visible=false;scene.add(g);
-  cityZones.push({name:z[0],gx:z[1],gz:z[2],r:z[3],group:g,built:false,build:z[4]});
-});
-var cityTimer=0;
-function updateCityZones(dt){
-  cityTimer+=dt;if(cityTimer<0.5)return;cityTimer=0;
-  var pg=playerGrid();
-  cityZones.forEach(function(z){
-    var d=Math.hypot(pg[0]-z.gx,pg[1]-z.gz);
-    if(!z.built&&d<z.r+34){z.build(z.group);z.built=true;}
-    z.group.visible=z.built&&d<z.r+42; /* 分區載入/卸載（隱藏遠區） */
-  });
-}
 yuCloth=(function(){
   var CL=new Part();
   CL.ell(0xf2f2f4,0,-0.03,0,0.055,0.02,0.07);
@@ -3646,7 +3526,7 @@ function updatePlayer(t,dt){
   syncGLBJoints(h); /* 主角 GLB 關節跟隨走/跑/跳骨架 */
 }
 /* ===== 玩家狀態 / 操作（左右以鏡頭為基準，按左往左、按右往右） ===== */
-var player={x:X(11.8),z:Z(35.6),y:0,vy:0,yaw:Math.PI+0.1,pitch:0.2,face:Math.PI+0.1,speedSm:0,ground:true};
+var player={x:X(12.4),z:Z(30.0),y:0,vy:0,yaw:Math.PI+0.1,pitch:0.2,face:Math.PI+0.1,speedSm:0,ground:true}; /* 出生店內入口前（外圍 3D 已刪，只留本體） */
 var keys={};
 addEventListener('keydown',function(e){
   var tag=e.target&&e.target.tagName;
@@ -3795,8 +3675,8 @@ function collide(px,pz,r){
       }
     }
   }
-  px=Math.max(X(-72),Math.min(X(102),px));
-  pz=Math.max(Z(-0.6),Math.min(Z(116),pz));
+  px=Math.max(X(-0.6),Math.min(X(36.6),px)); /* 只留本體：活動範圍=店面+門口踏階 */
+  pz=Math.max(Z(-0.6),Math.min(Z(32.9),pz));
   return [px,pz];
 }
 function pointBlocked(px,pz,pad){
@@ -3872,25 +3752,58 @@ promptEl.addEventListener('click',promptTap);
 /* ===== 小地圖（GTA 局部、玩家置中、無文字）/ 全圖 ===== */
 var mini=document.getElementById('minimap').getContext('2d');
 var full=document.getElementById('fullMapCanvas').getContext('2d');
-function drawPlanShape(g,scale,ox,oy,labels){
+/* ===== 真實路網（OSM 1:1 零刪減） =====
+   以靜音堂（文武一街18號，22.62993,120.29485）為中心 ±約600m，
+   OpenStreetMap highway 全部 524 條 way 一條不刪（含巷弄/步道/自行車道/
+   階梯/走廊/電梯）：primary 11、secondary 3+link 2、tertiary 21、
+   residential 62、pedestrian 5、service 111、footway 230、cycleway 42、
+   path 24、steps 5、corridor 5、elevator 3（合計 524，2026-12-20 抓取）。
+   座標已換算為地圖格（1格=TILE≈0.849m，店中心 gx18,gz16，北上）。
+   灰藍路網 = 未建 3D（僅地圖資料）；3D 只留靜音堂本體，之後向外重擴。
+   © OpenStreetMap contributors (ODbL) */
+var OSM_ROADS=[[1,"成功一路",[[33.4,1167.8],[29.1,1156.1],[27.0,1150.6],[14.3,1116.2],[1.3,1081.3],[-1.7,1073.0],[-17.3,1031.1],[-33.0,988.6],[-48.5,946.8],[-59.6,916.9],[-63.7,905.7],[-65.3,901.2],[-73.4,878.0],[-75.6,872.0],[-82.3,854.2],[-92.4,827.2],[-97.1,814.5],[-111.4,777.1],[-121.5,746.8],[-124.0,739.4],[-126.4,732.8],[-132.2,716.4]]],[1,"自立二路",[[715.3,425.4],[710.3,410.7],[705.3,395.8],[701.0,383.2],[698.0,374.7],[694.5,365.1],[632.9,192.8],[612.6,128.5],[593.0,72.1],[575.5,18.5],[560.7,-26.6],[558.1,-33.5],[551.6,-50.4]]],[0,"中華三路",[[474.9,1007.7],[470.4,995.5],[458.7,963.3],[452.2,948.6],[448.7,940.6],[446.7,936.0],[408.8,831.9],[405.7,821.8],[345.8,655.1],[323.8,591.9],[322.0,586.2],[316.8,569.8],[310.2,551.8],[305.2,539.5],[300.0,525.8],[293.8,508.7],[241.9,356.5],[240.8,353.5],[235.1,337.5],[229.0,320.9],[160.4,138.4],[152.7,117.6],[151.1,113.1],[145.0,97.2]]],[1,"河南二路",[[-981.9,-238.0],[-975.2,-243.4],[-765.1,-379.9],[-753.5,-387.0],[-555.2,-460.7],[-339.6,-536.1],[-127.4,-612.7],[-119.2,-615.6],[-105.9,-619.8],[132.0,-702.9],[139.6,-705.6],[293.5,-763.2],[301.3,-776.4],[432.9,-825.5],[566.3,-878.3],[582.0,-881.3],[588.9,-882.7],[601.7,-883.1],[718.3,-871.3],[861.3,-862.8],[905.7,-859.4],[917.1,-858.6]]],[1,"瑞源路",[[482.9,245.0],[479.7,236.3],[462.4,185.4],[440.6,128.5],[420.6,72.7],[404.4,22.9],[402.9,18.6],[398.9,6.7],[394.3,-6.9],[390.7,-18.1],[389.1,-22.6],[374.4,-61.8],[357.1,-102.6],[341.2,-146.5],[332.4,-170.7],[331.3,-173.6],[325.8,-188.9],[322.3,-198.4],[320.9,-202.3],[308.7,-236.2],[292.9,-279.6],[278.1,-320.5],[264.9,-357.0],[247.5,-397.3],[230.4,-446.4],[212.3,-502.2],[195.3,-549.0],[178.4,-595.5],[161.7,-641.5],[142.5,-697.2],[139.6,-705.6],[136.7,-713.4],[135.7,-716.1]]],[0,"民生二路",[[-505.4,865.5],[-485.4,858.8],[-353.3,815.5],[-344.0,812.5],[-329.2,807.0],[-314.3,801.0],[-288.2,793.3],[-149.7,741.0],[-141.5,738.1],[-126.4,732.8],[-108.8,725.9],[61.1,663.4],[71.1,659.7],[86.1,654.2],[104.6,647.6],[201.4,613.5],[210.3,610.2],[219.1,607.2],[259.5,592.6],[282.0,583.1],[287.1,581.0],[295.7,577.4],[305.4,573.5],[316.8,569.8],[326.7,566.1],[342.3,560.7],[407.5,538.2],[413.4,536.1],[421.2,533.4],[430.0,530.3],[625.2,460.8],[633.4,457.9],[643.2,454.0],[705.7,429.2],[709.4,427.8],[715.3,425.4],[730.2,419.8],[775.2,401.6],[778.6,400.3],[803.7,391.2],[821.3,384.9]]],[1,"文武二街",[[375.0,1045.9],[370.0,1032.4],[368.6,1028.9],[355.4,990.1],[340.4,948.1],[331.5,923.0],[325.8,906.9],[312.5,866.3],[297.1,826.2],[281.5,782.5],[265.6,737.8],[248.6,690.1],[234.6,650.7],[223.8,620.4],[222.2,615.9],[219.1,607.2],[212.8,589.2],[209.6,580.2],[202.1,559.6],[199.2,551.4],[197.5,546.4],[185.5,512.7],[168.7,465.4]]],[1,"文武一街",[[44.0,115.0],[42.6,111.0],[40.1,104.1],[29.2,73.7],[26.7,66.6],[10.8,22.1],[4.0,3.2],[-4.9,-21.8],[-20.3,-64.8],[-35.8,-107.5],[-52.0,-153.1],[-81.0,-234.1],[-95.5,-274.7],[-106.1,-304.3],[-111.8,-320.2],[-117.5,-336.3],[-131.8,-376.1],[-145.2,-413.5],[-193.8,-543.3]]],[1,"大同二路",[[-591.1,630.1],[-581.3,626.5],[-547.5,614.1],[-441.5,575.2],[-429.5,570.8],[-414.4,565.2],[-403.2,561.3],[-378.4,552.6],[-375.1,551.8],[-300.6,525.4],[-248.9,507.4],[-226.1,499.5],[-212.8,494.9],[-195.9,489.0],[-106.1,457.6],[-8.3,424.6],[5.1,419.9],[18.4,415.2],[37.7,408.5],[78.4,393.3],[135.9,373.2],[177.2,358.8],[202.6,349.3],[207.8,347.4],[214.5,345.0],[224.2,341.5],[235.1,337.5]]],[1,"大同一路",[[235.1,337.5],[245.7,333.6],[253.4,330.8],[258.0,329.3],[296.4,315.9],[308.0,311.2],[327.1,304.3],[336.0,301.1],[342.9,298.7],[349.6,296.2],[473.5,248.5],[482.9,245.0],[493.2,241.4],[551.2,220.8],[592.5,205.5],[632.9,192.8],[735.2,154.7],[776.0,138.8],[815.9,125.5],[833.1,120.8],[853.8,122.5],[872.4,124.5],[924.1,129.9],[971.8,136.0]]],[1,"光復三街",[[354.7,651.9],[345.8,655.1],[336.4,658.5],[327.1,661.7],[292.2,674.4],[248.6,690.1],[115.8,737.9],[-97.1,814.5],[-260.8,873.5],[-301.3,888.1],[-484.7,954.1]]],[1,"中山橫路",[[872.4,-236.4],[824.2,-245.3],[819.7,-246.8],[797.6,-253.0],[771.9,-251.6],[738.8,-240.7],[655.1,-210.5],[579.6,-181.7],[512.1,-153.6],[357.1,-102.6],[213.2,-54.5]]],[1,"旺盛街",[[-871.2,56.7],[-864.2,54.2],[-645.6,-26.3],[-629.9,-32.1],[-620.3,-35.6],[-468.5,-91.5],[-433.6,-104.3],[-428.7,-106.1],[-418.1,-110.0],[-213.5,-185.4],[-81.0,-234.1]]],[1,"榮安街",[[48.3,-188.9],[34.8,-184.2],[-10.6,-167.6],[-52.0,-153.1],[-185.5,-105.7],[-400.3,-26.6]]],[1,"新盛一街",[[247.7,42.7],[243.9,32.3],[242.3,27.6],[228.7,-10.7],[216.7,-44.7],[213.2,-54.5],[207.7,-70.0],[197.7,-98.2],[183.8,-137.3],[166.1,-187.0],[150.2,-231.8],[136.9,-269.2],[123.6,-306.5],[109.1,-347.6],[92.8,-393.4],[72.2,-451.4],[56.7,-495.0],[33.7,-559.7],[12.5,-619.7]]],[1,"新盛二街",[[421.2,533.4],[414.8,515.2],[410.3,502.6],[405.9,489.9],[402.3,479.9],[400.2,474.0],[347.2,311.6],[342.9,298.7],[338.3,286.3],[315.2,218.8],[300.4,179.0],[278.3,123.7],[273.2,110.1],[260.4,78.6],[258.7,73.9],[253.2,58.2],[247.7,42.7]]],[0,"中華三路",[[128.3,85.4],[135.4,101.3],[141.0,116.2],[150.2,141.6],[216.2,319.7],[218.3,325.0],[224.2,341.5],[229.7,357.2],[282.1,508.2],[283.6,512.4],[289.4,529.8],[294.6,543.4],[299.4,555.9],[305.4,573.5],[311.4,590.1],[318.4,609.6],[336.4,658.5],[373.6,762.7],[395.7,825.3],[398.9,835.7],[438.4,936.7],[439.8,939.1],[443.4,952.4],[447.5,966.8],[457.9,994.3],[459.6,999.3],[463.6,1012.0]]],[0,"中華三路",[[-218.0,-891.4],[-211.4,-873.6],[-183.9,-799.0],[-182.7,-795.8],[-180.5,-789.9],[-178.4,-783.8],[-161.1,-734.3],[-140.2,-676.7],[-139.0,-673.4],[-137.0,-667.1]]],[0,"中華三路",[[458.7,963.3],[458.7,944.8],[456.1,931.9],[454.0,924.5],[416.6,829.0],[413.4,819.0],[410.9,811.9],[354.7,651.9],[333.5,588.0],[331.7,582.2],[326.7,566.1],[320.3,548.2],[315.9,536.0],[311.0,522.3],[304.7,504.8],[279.6,434.7],[272.2,409.2],[254.2,357.8],[252.6,353.3],[251.3,349.8],[245.7,333.6],[239.8,316.7],[168.2,134.2],[161.5,115.4],[159.8,110.4],[153.9,94.2],[139.2,81.4]]],[0,"中華三路",[[139.2,81.4],[135.1,69.6],[124.2,38.3],[84.7,-82.0],[83.5,-85.7],[78.5,-100.9],[74.0,-114.1],[48.3,-188.9],[-2.9,-330.7],[-3.5,-332.3],[-11.3,-357.1]]],[0,"中華三路",[[128.3,85.4],[124.8,104.8],[130.0,119.7],[138.3,143.0],[150.2,176.7],[206.2,323.2],[208.4,328.7],[214.5,345.0],[219.9,360.5],[272.4,511.4],[274.0,515.9],[280.1,533.4],[284.9,547.1],[289.5,559.8],[295.7,577.4],[302.1,593.7],[327.1,661.7],[385.9,828.6],[389.3,839.7],[429.2,939.1],[430.5,943.3],[436.4,957.7],[447.5,966.8]]],[1,"南台橫路",[[56.7,-495.0],[86.1,-510.0],[118.8,-521.2],[153.0,-533.3],[195.3,-549.0],[352.0,-600.2],[495.0,-654.0],[652.2,-708.2],[706.0,-707.5]]],[0,"中華橋",[[-137.0,-667.1],[-133.7,-657.8],[-122.1,-624.1],[-119.2,-615.6]]],[0,"中華橋",[[-105.9,-619.8],[-109.1,-628.6],[-120.0,-658.8],[-121.1,-661.9],[-124.5,-671.6]]],[1,"自強一路",[[-438.4,-815.2],[-431.7,-796.9],[-430.6,-793.9],[-416.1,-754.4],[-400.9,-711.2],[-378.8,-650.3],[-355.4,-583.6],[-353.6,-577.4]]],[1,"中庸橋",[[-557.4,-467.0],[-569.4,-503.7]]],[1,"市中一路",[[-770.4,-393.0],[-765.1,-379.9],[-740.5,-318.1],[-715.4,-255.1],[-699.9,-216.2],[-689.2,-189.3],[-683.4,-174.7],[-669.1,-138.9],[-661.4,-119.7]]],[0,"中華三路",[[-124.5,-671.6],[-127.0,-677.6],[-149.3,-735.9],[-167.2,-783.5],[-168.3,-786.6],[-170.9,-793.3],[-173.2,-799.1],[-198.6,-868.5],[-201.8,-876.7],[-208.4,-894.7]]],[1,"國民街",[[-552.8,725.2],[-537.9,719.8],[-381.2,662.9],[-342.5,650.1],[-191.3,593.8],[-178.0,588.9]]],[0,"中華三路",[[-119.2,-615.6],[-114.1,-602.2],[-108.4,-587.3],[-104.6,-577.2],[-101.7,-569.0],[-58.7,-447.8],[-34.2,-377.7],[-32.7,-373.1],[-25.6,-352.2]]],[1,"自立一路",[[385.7,-498.8],[380.3,-515.6],[365.8,-560.6],[354.3,-593.5],[352.0,-600.2],[349.5,-606.8],[334.1,-647.7],[319.9,-688.1],[316.5,-697.8],[314.5,-703.5]]],[1,"同愛街",[[718.3,-871.3],[715.9,-839.8],[712.7,-797.3],[709.2,-749.6],[706.0,-707.5],[703.0,-667.4],[698.9,-612.1]]],[1,"南台路",[[459.4,-752.9],[477.6,-700.9],[495.0,-654.0],[511.0,-613.1],[527.2,-567.8],[533.0,-551.4],[538.7,-535.6],[548.6,-507.9],[564.1,-464.8],[578.0,-425.8],[591.5,-388.0],[607.0,-344.8],[623.4,-298.9],[641.1,-249.6],[655.1,-210.5]]],[3,"",[[593.3,784.1],[596.3,778.7],[602.5,765.9],[607.7,759.8],[623.5,740.4],[628.3,733.1],[632.4,723.0],[643.9,688.4]]],[1,"八德二路",[[-326.0,-498.5],[-193.8,-543.3],[-150.8,-558.7],[-104.6,-577.2],[-91.0,-581.9],[-39.9,-599.0],[-16.5,-608.3],[12.5,-619.7],[43.8,-631.9],[73.0,-642.6],[87.2,-645.4],[115.3,-644.0],[161.7,-641.5],[316.5,-697.8]]],[1,"自立橫路",[[300.4,179.0],[384.6,149.2],[440.6,128.5],[534.7,92.2],[593.0,72.1],[634.8,57.8],[656.3,49.8],[659.1,48.8],[736.1,19.5]]],[1,"三民街",[[234.1,-938.6],[32.6,-865.9],[-109.3,-815.3],[-119.5,-811.7],[-158.9,-797.6],[-170.9,-793.3],[-180.5,-789.9],[-189.2,-786.8],[-224.8,-774.1],[-287.1,-751.8],[-296.0,-748.7],[-400.9,-711.2],[-615.4,-634.7],[-831.7,-557.5]]],[1,"自強橋",[[-353.6,-577.4],[-343.4,-546.5]]],[1,"自強一路",[[-343.4,-546.5],[-339.6,-536.1],[-326.0,-498.5],[-315.5,-469.6],[-292.7,-406.7],[-278.1,-366.3],[-263.7,-326.7],[-251.0,-291.5],[-244.0,-272.2]]],[1,"小圓環",[[186.7,64.6],[184.1,61.7],[174.6,50.8],[159.2,40.8],[141.5,36.7],[136.9,37.1],[124.2,38.3]]],[2,"民生二路46巷",[[592.5,205.5],[654.0,389.2],[657.3,399.0]]],[1,"民生二路36巷",[[736.5,279.9],[731.4,275.4],[675.1,228.7],[632.9,192.8]]],[2,"南台路62巷",[[738.8,-240.7],[751.7,-198.8],[669.6,-168.2]]],[2,"大同一路229巷",[[633.4,457.9],[627.0,440.1],[621.5,424.7],[617.4,413.4],[614.0,403.5],[551.2,220.8]]],[2,"",[[384.6,149.2],[404.2,207.1],[462.4,185.4]]],[1,"六合二路",[[807.4,-366.5],[803.7,-365.0],[623.4,-298.9],[549.6,-273.2],[489.2,-249.7],[487.3,-249.0],[475.5,-244.9]]],[1,"六合二路",[[475.5,-244.9],[465.8,-240.7],[459.4,-238.4],[338.4,-193.5],[333.2,-191.6],[325.8,-188.9],[313.0,-184.2],[309.1,-182.8],[183.8,-137.3],[134.3,-120.7],[97.0,-107.5],[88.7,-104.5],[78.5,-100.9],[64.7,-95.4],[55.9,-92.2],[51.8,-90.7],[22.4,-80.0],[-20.3,-64.8],[-36.0,-59.1],[-47.5,-55.0],[-153.9,-15.9],[-180.3,-5.8],[-244.8,17.2],[-353.4,56.5],[-368.7,62.3],[-379.6,65.9],[-479.7,99.2],[-554.9,124.2],[-560.9,126.5],[-571.8,129.9]]],[1,"大同一路18巷",[[735.2,154.7],[751.6,200.9],[675.1,228.7]]],[2,"自立二路140巷",[[578.0,-425.8],[431.8,-373.8]]],[2,"民主橫路9巷",[[790.2,-416.2],[607.0,-344.8]]],[2,"南台路43巷",[[716.8,-35.0],[638.7,-4.0],[575.5,18.5]]],[2,"民主橫路41巷",[[786.7,-560.7],[704.2,-563.9],[548.6,-507.9]]],[2,"中正四路56巷",[[613.1,-87.1],[609.6,-94.7],[594.5,-138.1],[579.6,-181.7]]],[1,"南台路74巷",[[803.7,-365.0],[820.5,-318.9],[641.1,-249.6]]],[1,"民主路",[[782.0,-455.1],[591.5,-388.0],[445.9,-332.2]]],[2,"自立一路41巷",[[334.1,-647.7],[178.4,-595.5]]],[2,"同愛街27巷",[[709.2,-749.6],[628.5,-754.0],[477.6,-700.9]]],[2,"同愛街7巷",[[703.0,-667.4],[663.8,-667.9],[511.0,-613.1]]],[2,"瑞源路123巷",[[278.1,-320.5],[136.9,-269.2]]],[2,"民生二路62巷",[[366.7,504.1],[363.4,495.6],[341.6,439.5]]],[2,"六合二路119巷",[[197.7,-98.2],[282.8,-124.7]]],[2,"新盛二街103巷",[[296.4,315.9],[224.2,127.2],[273.2,110.1]]],[1,"育才街",[[292.9,-279.6],[150.2,-231.8]]],[2,"自強二路88巷",[[234.6,650.7],[102.0,698.9]]],[2,"自強一路32巷",[[-4.9,-21.8],[-138.2,29.0]]],[2,"成功一路551巷",[[-532.7,-397.7],[-740.5,-318.1]]],[2,"成功一路477巷",[[-338.1,148.1],[-538.7,222.0]]],[2,"自強二路190巷",[[73.7,198.3],[-62.3,243.5]]],[2,"自強一路8巷",[[29.2,73.7],[-106.8,118.3]]],[2,"成功一路447巷",[[-274.6,321.3],[-477.0,394.7]]],[2,"新盛一街17巷",[[216.7,-44.7],[162.0,-25.2]]],[2,"自強一路65巷",[[-199.4,-145.2],[-414.4,-65.9]]],[2,"中華三路111巷",[[150.2,176.7],[148.6,177.3],[75.9,204.5]]],[2,"自強二路102巷",[[185.5,512.7],[53.5,561.0]]],[2,"民生二路76巷",[[241.9,545.8],[238.8,538.1],[177.2,358.8]]],[2,"",[[44.7,-10.5],[4.0,3.2]]],[2,"自強二路106巷",[[157.8,434.9],[26.8,483.5]]],[2,"成功一路361巷",[[-162.1,634.1],[-326.2,693.0],[-365.1,708.0]]],[2,"",[[-152.4,336.6],[-131.1,395.0],[-106.1,457.6]]],[2,"中華三路221巷",[[-58.7,-447.8],[-102.8,-430.1],[-145.2,-413.5]]],[2,"成功一路387巷",[[-192.2,548.6],[-360.0,603.8],[-397.1,616.3]]],[2,"中庸街11巷",[[-810.4,-500.0],[-593.7,-572.7]]],[2,"自強二路154巷",[[113.2,308.6],[74.3,320.4],[-18.3,356.6]]],[2,"",[[-367.7,479.3],[-370.4,482.7],[-401.1,488.9],[-413.3,492.9],[-437.8,500.9]]],[2,"",[[-300.6,525.4],[-310.0,498.6],[-310.7,496.5],[-311.4,494.2],[-316.2,480.0],[-318.1,468.3],[-316.0,467.6],[-315.7,454.7],[-317.7,450.8],[-317.4,446.5]]],[2,"自強一路52巷",[[-35.8,-107.5],[-170.8,-63.4]]],[2,"",[[-280.3,-732.0],[-205.8,-760.9],[-191.7,-722.3],[-181.7,-694.7],[-231.8,-674.7],[-257.5,-665.4]]],[2,"",[[-378.4,552.6],[-360.0,603.8],[-342.5,650.1],[-326.2,693.0],[-309.4,736.5],[-307.3,741.8]]],[2,"河北二路150巷",[[-287.1,-751.8],[-280.3,-732.0],[-266.5,-692.3],[-257.5,-665.4],[-244.2,-625.3]]],[2,"自強一路173巷",[[-315.5,-469.6],[-398.3,-444.0],[-391.6,-425.9],[-401.7,-422.2],[-382.0,-374.7]]],[2,"中華三路147巷",[[82.2,-46.1],[74.7,-43.4],[38.4,-30.5],[44.7,-10.5],[65.8,54.8],[26.7,66.6]]],[2,"六合二路140巷",[[109.1,-347.6],[60.0,-329.3],[75.3,-288.7],[134.3,-120.7]]],[1,"",[[-76.6,-689.7],[-78.0,-693.5],[-98.2,-746.5],[-91.8,-748.7],[-88.2,-750.0],[-37.9,-764.6],[-31.3,-769.9],[-19.0,-744.7],[-6.6,-713.8],[-76.6,-689.7]]],[2,"自強一路142巷",[[-150.8,-558.7],[-102.8,-430.1],[-89.5,-393.6],[-131.8,-376.1],[-263.7,-326.7]]],[1,"前金一街",[[94.3,256.3],[54.0,268.8],[-42.5,296.6]]],[1,"前金二街",[[-42.5,296.6],[-52.8,300.3],[-145.3,334.0],[-152.4,336.6],[-255.7,374.4],[-299.9,390.8],[-334.0,403.4],[-367.9,416.0],[-400.2,428.0],[-456.7,449.0]]],[1,"武強街",[[-699.9,-216.2],[-494.1,-289.4],[-278.1,-366.3],[-145.2,-413.5]]],[1,"永恆街",[[10.8,22.1],[-122.2,74.6]]],[2,"生興一巷",[[-183.9,217.0],[-182.0,222.7],[-155.8,302.7]]],[1,"福音街",[[37.3,515.0],[168.7,465.4]]],[1,"賢中街",[[-850.1,-53.3],[-874.8,-123.8],[-689.2,-189.3]]],[1,"鼎盛街",[[-715.4,-255.1],[-508.4,-329.4],[-382.0,-374.7],[-292.7,-406.7]]],[0,"七賢二路",[[-244.0,-272.2],[-227.0,-278.2],[-121.3,-316.7],[-111.8,-320.2],[-97.3,-325.8],[-46.8,-345.0],[-42.4,-346.5],[-25.6,-352.2]]],[0,"七賢二路",[[-661.4,-119.7],[-646.5,-125.0],[-462.2,-191.4],[-459.5,-192.4],[-262.5,-265.3],[-244.0,-272.2]]],[0,"中正四路",[[-90.6,164.4],[-105.3,169.5],[-123.3,175.6],[-176.6,194.7],[-288.7,233.6],[-290.2,234.0],[-305.2,239.3]]],[1,"市中一路",[[-661.4,-119.7],[-655.8,-104.1],[-644.7,-73.2],[-632.9,-40.3],[-629.9,-32.1],[-627.3,-24.9],[-592.5,72.3],[-575.7,119.0],[-575.1,121.2],[-571.8,129.9],[-565.4,148.2],[-562.5,155.9],[-538.7,222.0],[-511.0,299.3],[-509.8,302.7],[-505.9,313.5]]],[1,"自強一路",[[-244.0,-272.2],[-237.3,-253.1],[-227.3,-224.6],[-213.5,-185.4],[-199.4,-145.2],[-185.5,-105.7],[-170.8,-63.4],[-153.9,-15.9],[-138.2,29.0],[-122.2,74.6],[-106.8,118.3],[-96.9,147.0],[-93.9,154.0],[-91.4,162.1],[-90.6,164.4]]],[1,"自強二路",[[-90.6,164.4],[-85.8,180.3]]],[3,"",[[671.2,676.3],[669.8,679.3],[667.3,682.9],[664.2,685.8],[660.4,688.0],[656.4,689.4],[652.2,689.9],[648.0,689.6],[643.9,688.4],[639.7,686.1],[636.2,682.9],[633.5,678.9],[631.8,674.5],[631.1,669.8],[631.6,665.0],[632.8,661.1],[634.9,657.5],[637.5,654.3],[640.8,651.8],[644.7,649.9],[648.9,648.9],[653.2,648.7],[657.5,649.4],[661.5,651.1],[664.8,653.3],[667.7,656.2],[669.9,659.3],[671.4,662.8],[672.2,666.3],[672.4,669.8],[672.1,673.1],[671.2,676.3]]],[3,"",[[460.7,632.0],[469.3,626.3],[488.1,613.7],[497.4,594.6],[505.7,588.0],[527.8,580.6],[571.7,579.8],[590.7,581.5],[611.3,586.5],[621.6,592.0],[628.1,596.0],[632.0,602.2],[634.6,609.6],[634.1,617.9],[632.0,627.6]]],[3,"",[[631.6,665.0],[556.4,651.6],[548.5,649.9]]],[0,"七賢二路",[[385.7,-498.8],[403.0,-505.0],[524.6,-548.4],[533.0,-551.4],[540.8,-554.3],[688.6,-608.4],[698.9,-612.1],[708.4,-611.4],[791.4,-604.9],[834.7,-601.4],[879.5,-597.9],[883.0,-597.7],[899.5,-596.4]]],[0,"中華三路",[[-11.3,-357.1],[-19.0,-378.0],[-31.5,-411.7],[-88.1,-573.6],[-91.0,-581.9],[-95.0,-592.0],[-100.9,-607.0],[-105.9,-619.8]]],[1,"成功一路",[[-305.2,239.3],[-306.6,235.8],[-309.0,229.9],[-325.7,183.0],[-338.1,148.1],[-363.8,76.1],[-368.7,62.3],[-373.9,47.9],[-386.1,14.5],[-400.3,-26.6],[-414.4,-65.9],[-426.0,-98.5],[-428.7,-106.1],[-430.9,-112.0],[-443.4,-146.5],[-454.9,-179.4],[-459.5,-192.4],[-465.8,-209.9],[-479.1,-247.4],[-494.1,-289.4],[-508.4,-329.4],[-518.7,-358.4],[-532.7,-397.7],[-544.9,-431.9],[-552.4,-453.0],[-555.2,-460.7],[-557.4,-467.0]]],[0,"中正四路",[[-305.2,239.3],[-318.6,244.2],[-485.8,306.0],[-489.2,307.3],[-505.9,313.5]]],[0,"七賢二路",[[-25.6,-352.2],[-11.3,-357.1]]],[0,"中華三路",[[-25.6,-352.2],[-17.2,-327.2],[34.8,-184.2],[58.8,-112.9],[60.1,-109.0],[64.7,-95.4],[69.6,-81.5],[82.2,-46.1],[112.8,43.2],[122.4,69.5],[123.9,73.4],[128.3,85.4]]],[1,"自強二路",[[70.6,607.8],[76.9,627.6],[80.8,638.4],[86.1,654.2]]],[2,"",[[-147.6,136.0],[-140.5,124.6],[-139.0,114.4],[-177.3,4.5],[-180.3,-5.8]]],[2,"",[[-181.7,147.3],[-199.7,141.4],[-206.7,131.8],[-225.7,72.7]]],[2,"",[[-123.3,175.6],[-124.5,172.8],[-128.7,162.4],[-136.7,146.7],[-143.0,138.9],[-147.6,136.0],[-155.6,136.0],[-163.2,137.0],[-169.6,139.3],[-176.4,142.3],[-181.7,147.3],[-184.0,153.9],[-184.4,161.8],[-180.9,181.1],[-177.4,192.2],[-176.6,194.7]]],[1,"成功一路",[[-132.2,716.4],[-136.7,703.8],[-143.8,683.7],[-147.1,674.9],[-148.7,670.1],[-162.1,634.1],[-173.9,600.9],[-174.9,598.1],[-178.0,588.9],[-179.7,584.1],[-192.2,548.6],[-206.1,511.4],[-212.8,494.9],[-217.4,481.9],[-224.0,463.4],[-235.1,432.3],[-236.2,429.3],[-241.9,413.2],[-255.7,374.4],[-274.6,321.3],[-292.9,270.1],[-295.5,263.5],[-297.6,258.1]]],[0,"中正四路",[[-505.9,313.5],[-521.7,318.8],[-554.6,329.9],[-569.3,334.9],[-639.7,358.7],[-679.3,372.1],[-683.8,373.6],[-702.8,380.0]]],[1,"市中一路",[[-505.9,313.5],[-499.2,329.5]]],[0,"民生二路",[[-335.2,789.3],[-320.3,784.0],[-155.4,724.8],[-147.1,721.8],[-132.2,716.4]]],[0,"民生二路",[[-132.2,716.4],[-115.0,709.8],[57.0,647.1],[65.5,644.0],[80.8,638.4],[98.5,631.8],[196.0,595.5],[205.0,592.1],[212.8,589.2],[274.9,565.4],[280.5,563.3],[289.5,559.8],[299.4,555.9],[310.2,551.8],[320.3,548.2],[335.5,542.9],[401.7,519.8],[406.9,518.0],[414.8,515.2],[423.3,512.2],[621.7,442.0],[627.0,440.1],[636.6,436.7],[699.6,414.5],[703.8,413.0],[710.3,410.7],[777.6,385.9],[780.3,384.9],[805.5,375.8]]],[0,"中正四路",[[139.2,81.4],[128.3,85.4]]],[0,"中正四路",[[128.3,85.4],[116.2,89.7],[86.4,100.3],[55.6,111.0],[53.0,111.9],[44.0,115.0],[32.7,119.2],[-38.5,145.3],[-70.8,157.2],[-73.5,158.1],[-90.6,164.4]]],[1,"自強二路",[[241.5,1093.3],[236.4,1078.1],[234.2,1072.0],[207.5,996.6],[192.3,953.7],[178.2,914.1],[164.9,876.8],[148.4,830.0],[132.3,784.3],[115.8,737.9],[102.0,698.9],[92.8,672.9],[89.3,663.0],[86.1,654.2]]],[0,"中正四路",[[546.9,-62.6],[529.1,-56.4],[415.7,-14.9],[409.6,-12.5],[394.3,-6.9],[379.0,-1.3],[262.6,37.3],[247.7,42.7],[236.7,46.7],[186.7,64.6],[169.8,70.6],[165.1,72.2],[139.2,81.4]]],[2,"市中一路234巷",[[-644.7,-73.2],[-482.8,-131.7],[-468.5,-91.5]]],[2,"市中一路227巷",[[-889.7,20.7],[-644.7,-73.2]]],[2,"自強一路83巷",[[-443.4,-146.5],[-227.3,-224.6]]],[1,"成功一路",[[-297.6,258.1],[-305.2,239.3]]],[0,"中華三路",[[145.0,97.2],[139.2,81.4]]],[0,"中正四路",[[145.0,97.2],[153.9,94.2],[169.9,88.4],[190.9,80.7],[237.3,63.9],[241.8,62.3],[253.2,58.2],[268.3,52.7],[381.1,13.2],[383.8,12.2],[398.9,6.7],[414.3,1.0],[529.0,-42.4],[533.5,-44.0],[551.6,-50.4]]],[0,"中正四路",[[-499.2,329.5],[-483.6,324.0],[-313.0,263.5],[-311.3,262.9],[-297.6,258.1]]],[0,"中正四路",[[-297.6,258.1],[-284.2,253.2],[-183.9,217.0],[-141.4,201.6],[-124.9,195.2],[-102.5,186.7],[-100.2,185.8],[-85.8,180.3]]],[1,"市中一路",[[-499.2,329.5],[-492.8,348.3],[-491.9,350.8],[-477.0,394.7],[-465.3,426.1],[-456.7,449.0],[-440.6,493.8],[-437.8,500.9],[-418.0,555.5],[-414.4,565.2],[-408.6,582.2],[-397.1,616.3],[-396.4,617.7],[-381.2,662.9],[-365.1,708.0],[-353.8,739.5],[-351.3,746.6],[-346.9,757.3],[-339.9,777.1],[-335.2,789.3]]],[1,"南台路",[[655.1,-210.5],[669.6,-168.2],[685.8,-128.8],[687.4,-124.0],[691.3,-115.2],[696.3,-100.7],[701.7,-85.0],[703.0,-81.1],[716.8,-35.0],[736.1,19.5],[756.3,78.5],[776.0,138.8]]],[1,"明星街",[[728.8,-524.6],[564.1,-464.8],[417.9,-411.7],[264.9,-357.0],[123.6,-306.5],[75.3,-288.7]]],[2,"中華三路214巷",[[212.3,-502.2],[72.2,-451.4],[21.7,-433.0],[-31.5,-411.7]]],[2,"瑞源路141巷",[[247.5,-397.3],[109.1,-347.6]]],[2,"自立一路13巷",[[365.8,-560.6],[212.3,-502.2]]],[2,"自立一路6巷",[[511.0,-613.1],[365.8,-560.6]]],[2,"自立二路120巷",[[607.0,-344.8],[534.2,-319.2],[460.3,-291.2]]],[2,"自立二路127巷",[[402.5,-451.7],[247.5,-397.3]]],[2,"自立二路162巷",[[548.6,-507.9],[402.5,-451.7]]],[2,"",[[-19.0,-540.4],[6.0,-547.4],[33.7,-559.7],[67.3,-570.8],[96.7,-580.4]]],[2,"中正四路63巷",[[616.4,-75.0],[621.3,-60.1],[638.7,-4.0],[656.3,49.8]]],[2,"八德二路165巷",[[-16.5,-608.3],[6.0,-547.4],[25.8,-498.0]]],[2,"八德二路169巷",[[21.7,-433.0],[-19.0,-540.4],[-39.9,-599.0]]],[2,"六合二路75巷",[[579.6,-181.7],[567.3,-221.5],[549.6,-273.2]]],[2,"六合二路76巷",[[534.2,-319.2],[549.6,-273.2]]],[2,"南台橫路140巷",[[115.3,-644.0],[153.0,-533.3]]],[2,"南台橫路152巷",[[73.0,-642.6],[96.7,-580.4],[118.8,-521.2]]],[2,"南台橫路160巷",[[86.1,-510.0],[67.3,-570.8],[43.8,-631.9]]],[2,"南台路57巷",[[669.6,-168.2],[594.5,-138.1],[527.9,-112.3]]],[2,"南台路73巷",[[641.1,-249.6],[567.3,-221.5],[491.9,-201.7]]],[3,"南台路9巷20弄",[[678.1,105.3],[659.1,48.8]]],[3,"南台路9巷30弄",[[656.1,112.4],[634.8,57.8]]],[2,"南台路9巷",[[612.6,128.5],[656.1,112.4],[678.1,105.3],[756.3,78.5]]],[2,"新盛一街21巷",[[134.3,-120.7],[158.3,-52.2],[207.7,-70.0]]],[2,"新盛一街38巷",[[308.7,-236.2],[166.1,-187.0]]],[2,"瑞源路47巷",[[420.6,72.7],[278.3,123.7]]],[2,"瑞源路65巷",[[374.4,-61.8],[228.7,-10.7]]],[2,"自立二路15巷",[[462.4,185.4],[612.6,128.5]]],[2,"自立二路53巷",[[575.5,18.5],[514.7,37.0],[420.6,72.7]]],[2,"自立二路73巷",[[527.9,-112.3],[374.4,-61.8]]],[2,"自立二路95巷",[[491.9,-201.7],[341.2,-146.5]]],[3,"自立橫路56巷",[[534.7,92.2],[514.7,37.0]]],[2,"光復一街4巷",[[355.7,851.2],[292.2,674.4]]],[2,"光復三街4巷",[[292.2,674.4],[259.5,592.6]]],[2,"六合二路152巷",[[-95.5,-274.7],[-53.3,-289.6],[-10.6,-167.6],[22.4,-80.0]]],[3,"前金一街3巷",[[54.0,268.8],[74.3,320.4]]],[3,"大同二路28巷",[[60.1,342.1],[78.4,393.3]]],[3,"大同二路42巷",[[20.8,355.5],[37.7,408.5]]],[2,"成功一路519巷",[[-479.1,-247.4],[-683.4,-174.7]]],[2,"成功一路543巷",[[-518.7,-358.4],[-576.8,-340.8]]],[2,"成功一路565巷",[[-544.9,-431.9],[-603.7,-413.7]]],[2,"自強一路139巷",[[-263.7,-326.7],[-479.1,-247.4]]],[2,"自強一路49巷",[[-170.8,-63.4],[-386.1,14.5]]],[2,"自強一路96巷",[[-227.3,-224.6],[-95.5,-274.7]]],[3,"自強二路150巷",[[-13.3,368.0],[20.8,355.5],[60.1,342.1]]],[2,"自強二路161巷",[[-18.3,356.6],[-131.1,395.0],[-235.1,432.3]]],[2,"自強二路87巷",[[102.0,698.9],[-111.4,777.1]]],[2,"",[[-221.3,-637.2],[-231.8,-674.7]]],[2,"中庸街51巷",[[-631.7,-681.0],[-848.8,-603.8]]],[2,"自強一路206巷",[[-378.8,-650.3],[-266.5,-692.3]]],[2,"自強一路207巷",[[-593.7,-572.7],[-378.8,-650.3]]],[2,"自強一路243巷",[[-416.1,-754.4],[-631.7,-681.0]]],[1,"河東路",[[-692.9,396.8],[-685.2,414.5],[-683.4,418.0],[-655.1,483.0],[-611.9,582.3],[-595.7,619.8],[-591.1,630.1],[-584.2,646.5],[-570.0,680.3],[-555.4,718.4],[-552.8,725.2],[-550.1,732.7],[-525.7,796.3],[-522.7,806.5],[-519.6,817.0],[-513.5,838.8],[-509.3,852.3],[-505.4,865.5],[-501.0,880.6],[-499.5,885.8],[-495.0,910.3],[-484.7,954.1],[-482.1,965.7],[-470.2,1044.0],[-468.9,1052.8],[-468.2,1060.0],[-460.6,1142.9],[-455.9,1203.1],[-456.2,1210.8],[-457.5,1223.1]]],[0,"中正四路",[[-692.9,396.8],[-676.6,391.4],[-519.2,336.5],[-516.5,335.6],[-499.2,329.5]]],[0,"中正四路",[[-85.8,180.3],[-67.7,173.8],[34.2,137.4],[37.4,136.3],[50.0,131.8],[58.7,128.7],[91.9,116.8],[117.8,107.4],[121.4,106.1],[124.8,104.8],[135.4,101.3],[145.0,97.2]]],[1,"自強二路",[[-85.8,180.3],[-79.2,198.2],[-78.1,201.1],[-62.3,243.5],[-42.5,296.6],[-18.3,356.6],[-13.3,368.0],[0.4,404.6],[5.1,419.9],[26.8,483.5],[37.3,515.0],[53.5,561.0],[65.1,589.3],[68.2,596.7],[70.6,607.8]]],[3,"",[[579.7,784.7],[557.2,766.5],[543.4,758.1],[533.5,752.0],[496.7,736.6],[480.1,730.6],[471.5,725.3],[453.3,723.1],[444.7,724.5],[440.9,733.9],[439.2,769.0],[439.6,784.1],[437.7,799.1],[449.3,817.8],[457.0,818.3],[465.0,816.2],[471.2,820.0],[474.6,823.4],[477.5,826.7],[483.7,839.0]]],[3,"",[[548.5,649.9],[482.8,637.5]]],[3,"",[[482.8,637.5],[467.2,633.2],[460.7,632.0],[410.4,622.2],[394.6,619.2],[377.6,622.0],[370.7,620.3],[364.6,610.8],[358.6,603.9],[351.6,595.1]]],[3,"",[[661.5,651.1],[681.2,603.4],[684.4,578.4],[687.0,565.2],[697.4,543.3],[717.7,500.6],[744.2,456.6]]],[0,"民生二路",[[810.0,346.8],[783.6,354.8],[712.7,379.6],[708.1,381.2],[701.0,383.2],[693.6,385.9],[657.3,399.0],[627.0,410.0],[617.4,413.4],[611.8,415.5],[604.9,417.9],[528.9,445.4],[418.8,485.2],[413.8,487.0],[405.9,489.9],[398.0,492.8],[366.7,504.1],[331.1,515.7],[325.8,517.4],[311.0,522.3],[300.0,525.8],[289.4,529.8],[280.1,533.4],[270.9,537.3],[241.9,545.8],[212.0,556.1],[202.1,559.6],[195.4,562.0],[94.7,598.8],[86.9,601.7],[70.6,607.8],[54.5,613.3],[-119.6,674.1],[-127.8,677.0],[-143.8,683.7],[-158.5,689.3],[-307.3,741.8],[-323.8,748.0],[-331.1,750.7],[-346.9,757.3],[-361.4,763.0],[-409.3,779.8],[-491.9,807.4],[-502.6,810.9],[-519.6,817.0]]],[0,"民生二路",[[825.2,353.1],[808.2,358.6],[782.1,368.3],[716.6,391.6],[705.3,395.8],[698.3,398.2],[630.8,421.5],[621.5,424.7],[616.2,426.7],[425.8,496.9],[418.5,499.5],[410.3,502.6],[402.4,505.2],[336.5,528.9],[331.1,530.9],[315.9,536.0],[305.2,539.5],[294.6,543.4],[284.9,547.1],[275.6,551.3],[219.2,575.8],[209.6,580.2],[201.9,582.7],[101.2,618.9],[94.4,621.3],[76.9,627.6],[61.6,633.4],[-111.0,694.7],[-119.7,697.8],[-136.7,703.8],[-151.5,709.2],[-316.5,768.6],[-324.7,771.5],[-339.9,777.1],[-354.6,782.3],[-402.1,798.6],[-486.2,828.2],[-494.9,831.2],[-513.5,838.8]]],[0,"七賢二路",[[-912.2,-34.6],[-895.3,-39.7],[-850.1,-53.3],[-675.1,-114.9],[-661.4,-119.7]]],[0,"七賢二路",[[-11.3,-357.1],[-2.1,-360.5],[1.8,-361.8],[92.8,-393.4],[230.4,-446.4],[372.8,-494.4],[385.7,-498.8]]],[1,"中庸街",[[-923.9,-1491.9],[-918.1,-1476.2],[-917.7,-1474.9],[-904.1,-1437.7],[-899.5,-1424.9],[-887.9,-1393.0],[-869.0,-1341.2],[-855.4,-1303.6],[-847.7,-1282.5],[-839.9,-1261.2],[-823.5,-1216.0],[-807.6,-1172.4],[-792.2,-1130.2],[-791.3,-1127.6],[-787.8,-1117.9],[-783.6,-1106.3],[-782.5,-1103.4],[-768.0,-1063.5],[-752.4,-1020.5],[-737.8,-980.6],[-728.7,-958.4],[-725.7,-951.0],[-716.7,-928.8],[-715.9,-919.9],[-714.3,-915.3],[-702.3,-881.9],[-699.2,-873.0],[-698.3,-870.5],[-696.4,-865.0],[-684.5,-831.0],[-671.0,-792.8],[-657.9,-755.6],[-655.4,-748.4],[-652.8,-741.0],[-647.9,-727.0],[-646.8,-723.9],[-631.7,-681.0],[-615.4,-634.7],[-593.7,-572.7],[-571.5,-509.6],[-569.4,-503.7]]],[1,"河北二路",[[117.2,-757.2],[75.3,-741.8],[-6.6,-713.8],[-76.6,-689.7],[-110.3,-677.1],[-115.6,-675.1],[-124.5,-671.6],[-137.0,-667.1],[-148.4,-663.3],[-221.3,-637.2],[-244.2,-625.3],[-355.4,-583.6],[-571.5,-509.6],[-771.8,-437.2],[-785.1,-431.6]]],[2,"",[[-396.4,617.7],[-570.0,680.3]]],[3,"",[[693.6,815.5],[690.5,793.4],[688.5,779.1],[680.7,752.8],[671.3,720.6],[660.4,688.0]]],[3,"",[[734.4,539.8],[731.6,545.5],[730.5,547.8],[727.9,558.9],[726.2,575.1],[724.9,585.8],[721.4,593.9],[713.2,607.6],[698.9,623.2],[693.6,629.8]]],[3,"",[[690.2,640.1],[692.2,639.3],[693.8,637.9],[694.9,635.9],[695.2,633.8],[694.8,631.7],[693.6,629.8],[692.1,628.5],[690.3,627.8],[688.3,627.7],[686.4,628.2],[684.7,629.2],[683.5,630.8],[682.8,632.6],[682.6,634.6],[683.1,636.5],[684.2,638.1],[685.9,639.5],[688.0,640.2],[690.2,640.1]]],[3,"",[[684.2,638.1],[680.9,640.6],[677.3,644.1],[672.8,649.0],[667.7,656.2]]],[3,"",[[410.4,622.2],[412.9,617.7],[408.6,606.4],[407.0,602.0]]],[3,"",[[469.3,626.3],[462.1,619.2],[451.6,613.0],[444.3,609.9],[440.7,608.3],[428.8,605.2],[417.6,604.3],[408.6,606.4]]],[3,"",[[449.4,601.2],[448.5,601.7],[446.3,605.6],[444.3,609.9]]],[2,"",[[279.6,434.7],[285.2,432.6],[313.1,422.1],[303.8,397.6],[276.6,407.9],[272.2,409.2]]],[1,"民生圓環",[[819.9,246.7],[810.6,247.1],[805.3,247.3],[794.3,248.9],[783.5,251.5],[773.0,255.2],[763.0,260.0],[753.5,265.7],[744.7,272.4],[736.5,279.9],[728.5,289.1],[721.5,299.1],[715.7,309.8],[711.2,321.1],[707.9,332.8],[705.9,344.9],[705.3,357.0],[706.0,369.2],[706.3,371.2],[708.1,381.2]]],[3,"",[[712.9,668.1],[712.9,673.7],[712.6,679.2]]],[3,"",[[691.9,671.0],[712.9,673.7]]],[3,"",[[691.5,665.2],[712.9,668.1]]],[3,"",[[686.0,670.6],[672.4,669.8]]],[3,"",[[691.5,665.2],[691.9,671.0],[690.8,675.9]]],[3,"",[[712.9,673.7],[719.4,676.3],[776.7,681.6],[783.3,826.1]]],[3,"",[[690.8,675.9],[712.6,679.2]]],[1,"小圓環",[[91.9,116.8],[95.6,121.2],[100.8,127.4],[109.5,134.5],[126.8,141.8],[135.8,142.8],[138.3,143.0]]],[1,"小圓環",[[168.2,134.2],[171.9,130.8],[178.7,124.7],[185.2,115.4],[191.2,97.3],[191.1,85.6],[190.9,80.7]]],[1,"小圓環",[[112.8,43.2],[108.3,46.1],[105.9,47.7],[93.8,60.9],[86.7,77.4],[85.5,94.8],[85.8,96.7],[86.4,100.3]]],[3,"",[[148.9,64.4],[135.1,69.6],[123.9,73.4],[118.2,75.3]]],[3,"",[[115.1,86.5],[116.2,89.7],[121.4,106.1],[123.6,113.1]]],[3,"",[[169.9,107.3],[159.8,110.4],[151.1,113.1],[141.0,116.2],[130.0,119.7],[127.6,120.4]]],[3,"",[[163.6,67.4],[165.1,72.2],[169.9,88.4],[173.5,100.3]]],[3,"",[[136.9,37.1],[146.4,61.4],[148.9,64.4],[149.7,65.4],[152.8,67.4],[157.3,69.4],[160.9,68.3],[163.6,67.4],[184.1,61.7]]],[3,"",[[108.3,46.1],[118.2,75.3],[115.1,86.5],[85.8,96.7]]],[3,"",[[95.6,121.2],[123.6,113.1],[126.2,117.2],[127.6,120.4],[135.8,142.8]]],[3,"",[[171.9,130.8],[167.2,115.9],[169.9,107.3],[173.5,100.3],[175.7,96.4],[191.1,85.6]]],[3,"",[[252.0,29.3],[261.3,33.8],[375.6,-12.0]]],[3,"",[[806.4,-125.4],[750.0,-106.0],[712.8,-92.7]]],[3,"",[[85.8,96.7],[51.3,108.1]]],[3,"",[[-497.0,298.7],[-509.8,302.7],[-521.2,307.2]]],[3,"",[[-521.2,307.2],[-523.0,312.4],[-523.5,312.9],[-524.8,314.5],[-571.0,329.9],[-627.8,348.8],[-641.6,353.3],[-658.9,358.9],[-684.0,367.0],[-686.1,367.2],[-689.5,367.4],[-693.6,365.1],[-698.6,361.5]]],[3,"",[[-715.9,435.0],[-684.2,495.2],[-646.8,566.3],[-616.7,636.7],[-608.1,657.0],[-596.7,683.7],[-584.3,714.1],[-578.8,727.6],[-573.1,741.8],[-567.7,754.9],[-551.5,816.3],[-539.5,861.3],[-528.4,895.5],[-513.7,940.4],[-506.6,974.7],[-502.0,997.5],[-491.3,1047.4],[-487.8,1063.8],[-479.3,1103.9],[-469.4,1210.5],[-472.7,1213.5],[-476.5,1217.0]]],[3,"",[[-686.1,367.2],[-683.8,373.6],[-676.6,391.4],[-671.9,402.5]]],[3,"",[[-703.1,421.0],[-685.2,414.5],[-673.0,409.0]]],[3,"",[[-673.0,409.0],[-671.9,402.5],[-669.5,398.2],[-520.8,346.9],[-514.2,346.6],[-509.7,348.6],[-505.4,352.2]]],[3,"",[[-514.2,346.6],[-516.5,335.6],[-521.7,318.8],[-523.5,312.9]]],[3,"",[[-505.4,352.2],[-492.8,348.3],[-481.4,344.7]]],[3,"",[[-481.4,344.7],[-481.4,341.2],[-479.5,336.7],[-479.1,336.0],[-476.8,331.6],[-472.2,326.8],[-432.4,312.0],[-309.2,268.4]]],[3,"",[[-97.3,193.6],[-100.2,185.8],[-105.3,169.5],[-106.5,166.1]]],[3,"",[[-86.6,200.8],[-79.2,198.2],[-71.8,195.6]]],[3,"",[[-71.8,195.6],[-72.0,190.3],[-70.1,185.6],[-65.1,180.2],[-56.8,176.3],[36.3,144.0],[39.6,142.8]]],[3,"",[[31.2,115.2],[32.7,119.2],[37.4,136.3],[39.6,142.8]]],[3,"",[[51.3,108.1],[53.0,111.9],[58.7,128.7],[58.1,134.2],[58.0,136.6]]],[3,"",[[51.3,108.1],[42.6,111.0],[31.2,115.2]]],[3,"",[[31.2,115.2],[-75.0,154.5],[-77.4,155.3],[-80.4,154.2],[-82.8,151.0],[-84.3,150.4]]],[3,"",[[58.0,136.6],[61.8,139.8],[86.3,132.3],[86.6,124.9],[95.6,121.2]]],[3,"",[[39.6,142.8],[52.4,138.5],[58.0,136.6]]],[3,"",[[-65.1,180.2],[-67.7,173.8],[-73.5,158.1],[-75.0,154.5]]],[3,"",[[-291.5,230.7],[-290.2,234.0],[-284.2,253.2],[-282.4,258.8]]],[3,"",[[-319.9,240.7],[-318.6,244.2],[-311.3,262.9],[-309.2,268.4]]],[3,"",[[-490.6,302.7],[-489.2,307.3],[-483.6,324.0],[-479.5,336.7]]],[3,"",[[-309.2,268.4],[-295.5,263.5],[-282.4,258.8]]],[3,"",[[-282.4,258.8],[-182.0,222.7],[-139.6,206.9],[-99.2,193.6],[-97.3,193.6],[-93.3,193.6],[-89.3,195.7],[-86.6,200.8],[-84.5,204.8],[-52.8,300.3]]],[3,"",[[-319.9,240.7],[-488.4,302.7],[-490.6,302.7],[-493.6,302.7],[-497.0,298.7]]],[3,"",[[-291.5,230.7],[-306.6,235.8],[-319.9,240.7]]],[3,"",[[-104.9,158.1],[-104.1,160.3],[-104.1,162.8],[-106.5,166.1],[-124.5,172.8],[-177.4,192.2],[-291.5,230.7]]],[3,"",[[-84.3,150.4],[-93.9,154.0],[-104.9,158.1]]],[3,"",[[406.2,-23.1],[409.6,-12.5],[414.3,1.0],[418.6,13.3]]],[3,"",[[406.2,-23.1],[528.6,-65.9]]],[3,"",[[375.6,-12.0],[390.7,-18.1],[406.2,-23.1]]],[3,"",[[375.6,-12.0],[379.0,-1.3],[383.8,12.2],[388.1,24.4]]],[3,"",[[388.1,24.4],[269.8,56.7],[265.5,70.7]]],[3,"",[[418.6,13.3],[402.9,18.6],[388.1,24.4]]],[3,"",[[528.6,-65.9],[529.1,-56.4],[533.5,-44.0],[542.2,-28.7]]],[3,"",[[561.3,-78.4],[564.9,-68.9],[569.6,-56.3],[574.6,-43.2]]],[3,"",[[561.3,-78.4],[609.6,-94.7],[676.3,-119.5]]],[3,"",[[528.6,-65.9],[543.2,-72.5],[561.3,-78.4]]],[3,"",[[542.2,-28.7],[418.6,13.3]]],[3,"",[[574.6,-43.2],[569.3,-37.7],[558.1,-33.5],[542.2,-28.7]]],[3,"",[[699.4,-128.7],[703.2,-119.6],[708.4,-104.8],[712.8,-92.7]]],[3,"",[[676.3,-119.5],[679.6,-111.0],[684.5,-96.7],[690.1,-85.6]]],[3,"",[[699.4,-128.7],[788.5,-160.3]]],[3,"",[[676.3,-119.5],[687.4,-124.0],[699.4,-128.7]]],[3,"",[[690.1,-85.6],[621.3,-60.1],[574.6,-43.2]]],[3,"",[[712.8,-92.7],[709.7,-88.6],[701.7,-85.0],[694.3,-83.1],[690.1,-85.6]]],[3,"",[[493.0,-232.0],[487.3,-249.0],[484.0,-258.7]]],[3,"",[[493.0,-232.0],[475.5,-244.9],[462.0,-250.9]]],[3,"",[[484.0,-258.7],[475.5,-244.9],[471.2,-224.6]]],[3,"",[[-150.0,-669.6],[-139.0,-673.4],[-127.0,-677.6],[-118.4,-680.3]]],[3,"",[[-118.4,-680.3],[-115.6,-675.1],[-111.8,-665.3]]],[3,"",[[-150.0,-669.6],[-148.4,-663.3],[-145.9,-653.7]]],[3,"",[[-145.9,-653.7],[-133.7,-657.8],[-121.1,-661.9],[-111.8,-665.3]]],[3,"",[[-126.5,-622.6],[-122.1,-624.1],[-109.1,-628.6],[-100.2,-631.8]]],[3,"",[[-122.6,-599.6],[-114.1,-602.2],[-100.9,-607.0],[-92.7,-609.3]]],[3,"",[[-111.4,-586.1],[-108.4,-587.3],[-95.0,-592.0],[-90.3,-593.7]]],[3,"",[[-104.6,-567.9],[-101.7,-569.0],[-88.1,-573.6],[-84.2,-574.9]]],[3,"",[[-43.5,-368.1],[-32.7,-373.1],[-19.0,-378.0],[-11.2,-380.7]]],[3,"",[[-46.9,-358.6],[-42.4,-346.5],[-37.7,-332.2]]],[3,"",[[-19.1,-326.6],[-17.2,-327.2],[-3.5,-332.3],[1.0,-333.7]]],[3,"",[[-6.8,-373.8],[-2.1,-360.5],[4.2,-343.1]]],[3,"",[[-125.0,-326.8],[-121.3,-316.7],[-118.9,-310.5]]],[3,"",[[-122.0,-334.8],[-117.5,-336.3],[-107.5,-339.9]]],[3,"",[[-102.0,-338.0],[-97.3,-325.8],[-94.2,-318.1]]],[3,"",[[-260.4,-288.4],[-251.0,-291.5],[-240.4,-294.7]]],[3,"",[[-266.2,-275.9],[-262.5,-265.3],[-258.9,-255.0]]],[3,"",[[-248.1,-249.0],[-237.3,-253.1],[-228.8,-257.3]]],[3,"",[[-229.8,-289.2],[-227.0,-278.2],[-223.8,-265.5]]],[3,"",[[-420.7,-115.9],[-430.9,-112.0],[-435.6,-110.2]]],[3,"",[[-435.6,-110.2],[-433.6,-104.3],[-430.8,-97.3]]],[3,"",[[-415.6,-102.4],[-426.0,-98.5],[-430.8,-97.3]]],[3,"",[[-420.7,-115.9],[-418.1,-110.0],[-415.6,-102.4]]],[3,"",[[-383.2,51.9],[-373.9,47.9],[-359.5,42.4]]],[3,"",[[-359.5,42.4],[-353.4,56.5],[-348.6,69.7]]],[3,"",[[-383.2,51.9],[-379.6,65.9],[-373.6,79.0]]],[3,"",[[-373.6,79.0],[-363.8,76.1],[-348.6,69.7]]],[3,"",[[-221.0,514.2],[-226.1,499.5],[-229.2,490.4]]],[3,"",[[-184.5,601.0],[-174.9,598.1],[-159.9,593.0]]],[3,"",[[-131.2,669.2],[-127.8,677.0],[-119.7,697.8],[-115.0,709.8],[-108.8,725.9],[-105.9,733.5]]],[3,"",[[309.5,503.1],[304.7,504.8],[293.8,508.7],[283.6,512.4],[274.0,515.9],[268.3,517.9]]],[3,"",[[324.1,512.7],[325.8,517.4],[331.1,530.9],[335.5,542.9],[342.3,560.7],[345.3,568.5]]],[3,"",[[339.4,579.2],[331.7,582.2],[322.0,586.2],[311.4,590.1],[302.1,593.7],[297.0,595.7]]],[3,"",[[267.7,528.7],[270.9,537.3],[275.6,551.3],[280.5,563.3],[287.1,581.0],[289.8,588.2]]],[3,"",[[538.2,966.5],[673.5,918.7],[714.6,904.1],[730.3,898.9],[736.6,895.8],[740.1,891.6],[741.9,886.4],[742.7,878.9],[744.4,856.1],[751.6,759.9],[754.5,730.3],[764.2,635.1],[779.9,479.5],[778.5,473.7],[772.4,469.4],[744.2,456.6],[725.8,436.8],[720.9,435.1],[719.7,434.7],[712.2,435.2],[645.3,459.5],[626.3,466.4],[516.7,507.0],[432.5,536.8],[415.8,542.9],[345.3,568.5],[341.9,572.9],[339.4,579.2]]],[3,"",[[339.4,579.2],[339.9,584.2],[342.0,588.9],[345.6,592.6],[424.5,805.5],[424.9,806.7],[427.5,813.6],[430.2,820.8],[463.0,918.5],[463.6,924.2],[461.4,929.9],[464.5,933.1],[477.2,931.7],[487.0,932.8],[498.3,935.8],[509.4,940.1],[516.9,944.1],[527.4,953.6],[528.1,954.3],[532.5,958.7],[538.2,966.5]]],[3,"",[[764.2,635.1],[671.4,662.8]]],[3,"",[[669.8,679.3],[754.5,730.3]]],[3,"",[[712.2,435.2],[709.4,427.8],[703.8,413.0],[698.3,398.2],[693.6,385.9],[689.6,377.7]]],[3,"",[[608.0,405.8],[611.8,415.5],[616.2,426.7],[621.2,439.2],[621.7,442.0],[625.2,460.8],[626.3,466.4]]],[3,"",[[432.5,536.8],[430.0,530.3],[423.3,512.2],[418.5,499.5],[413.8,487.0],[410.0,476.8]]],[3,"",[[814.5,139.3],[820.8,144.3],[811.2,241.0],[810.6,247.1],[802.5,323.3],[799.1,328.9],[794.2,333.8],[787.2,338.1],[785.5,338.8],[706.3,371.2],[702.2,373.0]]],[3,"",[[702.2,373.0],[698.0,374.7],[690.9,377.0]]],[3,"",[[778.5,473.7],[785.8,461.7],[789.5,455.7],[794.6,414.0],[789.9,411.3],[784.6,412.0],[777.0,414.7],[734.5,430.1],[720.9,435.1]]],[3,"",[[811.2,241.0],[787.1,244.9],[758.8,255.5],[739.6,267.2],[731.4,275.4],[726.1,280.8],[716.8,292.9],[706.8,313.9],[700.4,333.5],[700.0,357.7],[702.2,373.0]]],[3,"",[[527.8,580.6],[521.3,554.9],[518.2,542.3],[515.7,532.2],[516.1,513.3],[516.7,507.0]]],[3,"",[[505.7,588.0],[495.3,563.9],[521.3,554.9]]],[3,"",[[534.7,538.8],[518.2,542.3]]],[3,"",[[444.7,724.5],[431.6,725.9],[418.7,724.3],[407.9,711.8],[402.3,697.4],[393.2,681.5],[390.4,666.0],[377.6,622.0]]],[3,"",[[-582.2,153.6],[-788.0,228.5]]],[2,"生興一巷",[[-155.8,302.7],[-145.3,334.0]]],[3,"",[[394.5,482.9],[363.4,495.6],[324.1,512.7],[316.3,511.7],[309.5,503.1],[285.2,432.6],[276.6,407.9],[257.9,356.8],[259.2,346.6]]],[3,"",[[608.0,405.8],[525.2,435.5],[410.0,476.8]]],[3,"",[[622.5,400.1],[654.0,389.2],[689.6,377.7],[690.9,377.0]]],[3,"",[[268.3,517.9],[267.7,528.7],[242.8,537.3]]],[3,"",[[207.3,548.6],[233.1,539.7]]],[3,"",[[242.8,537.3],[238.8,538.1],[233.1,539.7]]],[3,"",[[94.0,-89.2],[88.7,-104.5],[84.0,-117.3]]],[3,"",[[51.7,-104.5],[55.9,-92.2],[61.8,-77.8]]],[3,"",[[84.0,-117.3],[74.0,-114.1],[60.1,-109.0],[51.7,-104.5]]],[3,"",[[61.8,-77.8],[69.6,-81.5],[83.5,-85.7],[94.0,-89.2]]],[3,"",[[309.5,-193.7],[313.0,-184.2],[318.6,-168.9]]],[3,"",[[410.5,-395.5],[432.2,-334.1],[458.0,-261.0],[453.8,-248.0],[329.6,-201.1]]],[3,"",[[462.0,-250.9],[458.0,-261.0]]],[3,"",[[453.8,-248.0],[462.0,-250.9]]],[3,"",[[462.0,-250.9],[465.8,-240.7],[471.2,-224.6]]],[3,"",[[471.2,-224.6],[482.5,-228.4],[493.0,-232.0]]],[3,"",[[484.0,-258.7],[472.6,-254.8],[462.0,-250.9]]],[3,"",[[460.7,632.0],[443.0,634.1],[421.6,640.1],[408.7,649.4],[405.0,665.9],[406.5,677.6],[410.8,690.2],[418.8,700.2],[430.0,705.7],[449.9,711.2],[459.5,713.2],[471.5,716.4],[484.2,722.3],[501.8,727.3],[515.5,726.4],[527.9,720.1],[534.5,710.8],[541.5,700.0],[545.2,684.1],[547.3,672.2],[548.6,663.3],[551.4,656.9],[556.4,651.6],[567.1,647.9],[618.4,639.5],[624.4,636.1],[626.0,634.6],[629.2,631.7],[632.0,627.6]]],[3,"",[[-139.4,745.2],[-141.5,738.1],[-147.1,721.8],[-151.5,709.2],[-158.5,689.3],[-160.3,684.4]]],[3,"",[[-157.1,678.9],[-147.1,674.9],[-131.2,669.2]]],[3,"",[[-111.6,735.6],[-105.9,733.5],[73.7,666.9],[76.7,668.2]]],[3,"",[[51.9,605.0],[54.5,613.3],[61.6,633.4],[65.5,644.0],[71.1,659.7],[73.7,666.9]]],[3,"",[[51.9,605.0],[56.9,600.3],[3.8,442.4],[-3.2,437.3],[-191.1,501.7],[-191.8,507.2],[-159.9,593.0],[-131.2,669.2],[51.9,605.0]]],[3,"",[[-157.1,678.9],[-160.3,684.4],[-301.9,733.5]]],[3,"",[[-199.7,478.9],[-195.9,489.0],[-191.1,501.7]]],[3,"",[[84.5,595.5],[86.9,601.7],[94.4,621.3],[98.5,631.8],[104.6,647.6],[107.8,655.8]]],[3,"",[[-540.3,713.5],[-555.4,718.4],[-568.7,723.6]]],[3,"",[[-563.9,737.9],[-550.1,732.7],[-535.2,726.7]]],[3,"",[[-535.2,726.7],[-537.9,719.8],[-540.3,713.5]]],[3,"",[[-568.7,723.6],[-578.8,727.6]]],[3,"",[[-606.1,624.4],[-595.7,619.8],[-586.2,615.7]]],[3,"",[[-596.6,651.8],[-584.2,646.5],[-573.9,642.9]]],[3,"",[[-643.4,-18.8],[-627.3,-24.9],[-617.4,-28.5]]],[3,"",[[-648.4,-35.9],[-645.6,-26.3],[-643.4,-18.8]]],[3,"",[[-623.2,-44.0],[-632.9,-40.3],[-648.4,-35.9]]],[3,"",[[-617.4,-28.5],[-620.3,-35.6],[-623.2,-44.0]]],[3,"",[[56.9,600.3],[68.2,596.7],[80.6,592.8]]],[3,"",[[80.6,592.8],[84.5,595.5],[192.3,553.6]]],[3,"",[[207.3,548.6],[199.2,551.4],[192.3,553.6]]],[3,"",[[192.3,553.6],[195.4,562.0],[201.9,582.7],[205.0,592.1],[210.3,610.2],[213.1,619.6]]],[3,"",[[289.8,588.2],[297.0,595.7]]],[3,"",[[107.8,655.8],[89.3,663.0],[76.7,668.2]]],[3,"",[[-228.8,485.5],[-217.4,481.9],[-205.4,477.5]]],[3,"",[[-205.4,477.5],[-199.7,478.9]]],[3,"",[[-191.8,507.2],[-206.1,511.4],[-215.2,515.1]]],[3,"",[[-215.2,515.1],[-221.0,514.2]]],[3,"",[[-229.2,490.4],[-228.8,485.5]]],[3,"",[[-3.2,437.3],[-8.3,424.6],[-12.3,413.5]]],[3,"",[[-12.3,413.5],[-8.6,408.1]]],[3,"",[[-8.6,408.1],[0.4,404.6],[12.6,400.1]]],[3,"",[[-579.7,70.0],[-592.5,72.3],[-613.3,76.0]]],[3,"",[[-554.6,144.8],[-565.4,148.2],[-582.2,153.6]]],[3,"",[[-591.2,126.6],[-575.1,121.2],[-564.1,117.5]]],[3,"",[[-564.1,117.5],[-560.9,126.5],[-554.6,144.8]]],[3,"",[[432.2,-334.1],[443.7,-338.9],[454.5,-343.5]]],[3,"",[[410.5,-395.5],[422.3,-400.2],[430.3,-403.4]]],[3,"",[[338.8,-176.4],[333.2,-191.6],[329.6,-201.1]]],[3,"",[[329.6,-201.1],[322.3,-198.4],[309.5,-193.7]]],[3,"",[[318.6,-168.9],[331.3,-173.6],[338.8,-176.4]]],[3,"",[[-128.2,-614.5],[-127.4,-612.7],[-122.6,-599.6]]],[3,"",[[-11.2,-380.7],[-6.8,-373.8]]],[3,"",[[-43.5,-368.1],[-46.9,-358.6]]],[3,"",[[1.0,-333.7],[4.2,-343.1]]],[3,"",[[-37.7,-332.2],[-19.1,-326.6]]],[3,"",[[163.0,-139.3],[161.0,-145.3],[159.6,-149.3]]],[3,"",[[171.5,-150.7],[167.6,-149.7],[168.3,-147.7],[169.0,-145.7],[172.9,-147.1],[171.5,-150.7]]],[3,"",[[164.5,-151.0],[162.8,-150.4]]],[3,"",[[164.2,-146.4],[161.0,-145.3]]],[3,"",[[162.8,-150.4],[159.6,-149.3]]],[3,"",[[165.8,-146.9],[164.2,-146.4]]],[3,"",[[167.0,-151.8],[164.5,-151.0]]],[3,"",[[170.0,-154.9],[166.4,-153.6],[167.0,-151.8],[167.6,-149.7],[171.5,-150.7],[170.0,-154.9]]],[3,"",[[168.3,-147.7],[165.8,-146.9]]],[3,"",[[136.9,-138.6],[137.4,-137.1],[138.0,-135.4],[135.3,-134.5],[134.2,-137.6],[136.9,-138.6]]],[3,"",[[205.4,329.8],[208.4,328.7],[218.3,325.0],[229.0,320.9],[239.8,316.7],[246.8,314.2],[253.4,330.8],[259.2,346.6]]],[3,"",[[216.1,361.8],[219.9,360.5],[229.7,357.2],[240.8,353.5],[251.3,349.8],[259.2,346.6]]],[3,"",[[203.6,334.1],[207.8,347.4],[212.9,361.3]]],[3,"",[[212.9,361.3],[216.1,361.8],[268.9,514.9],[268.3,517.9]]],[3,"",[[203.6,334.1],[205.4,329.8],[148.6,177.3],[135.8,142.8]]],[3,"",[[171.9,130.8],[244.0,311.3],[246.8,314.2]]],[3,"",[[61.8,-77.8],[74.7,-43.4],[108.3,46.1]]],[3,"",[[94.0,-89.2],[136.9,37.1]]],[3,"",[[691.9,671.0],[686.0,670.6]]],[3,"",[[394.5,482.9],[398.0,492.8],[402.4,505.2],[406.9,518.0],[413.4,536.1],[415.8,542.9]]],[3,"",[[410.0,476.8],[402.3,479.9],[394.5,482.9]]],[3,"",[[184.1,61.7],[235.5,43.2],[240.7,34.2]]],[3,"",[[240.7,34.2],[243.9,32.3],[252.0,29.3]]],[3,"",[[254.7,75.2],[243.2,66.5],[191.1,85.6]]],[3,"",[[265.5,70.7],[258.7,73.9],[254.7,75.2]]],[3,"",[[235.5,43.2],[236.7,46.7],[241.8,62.3],[243.2,66.5]]],[3,"",[[261.3,33.8],[262.6,37.3],[268.3,52.7],[269.8,56.7]]],[3,"",[[645.3,459.5],[643.2,454.0],[636.6,436.7],[630.8,421.5],[627.0,410.0],[622.5,400.1]]],[3,"",[[622.5,400.1],[614.0,403.5],[608.0,405.8]]],[2,"",[[-655.1,483.0],[-619.7,471.3],[-617.2,479.8],[-616.9,482.5],[-616.4,484.3],[-615.8,485.7],[-614.3,487.5],[-611.4,490.1],[-609.6,492.3],[-608.6,494.7],[-595.9,537.3],[-595.2,542.2],[-595.2,545.7],[-594.7,550.2],[-593.8,553.1],[-591.6,557.3],[-588.8,561.5],[-586.8,563.3],[-585.5,565.1],[-584.6,567.6],[-584.6,568.5],[-584.8,569.3],[-611.9,582.3]]],[2,"",[[-619.7,471.3],[-627.7,447.2],[-632.6,448.9],[-644.3,413.9]]],[2,"",[[-465.3,426.1],[-497.6,437.9],[-473.0,505.6],[-440.6,493.8]]],[2,"",[[-441.5,575.2],[-449.4,554.4],[-463.6,511.9],[-478.7,517.2],[-464.0,559.5],[-449.4,554.4]]],[2,"",[[-547.5,614.1],[-557.9,585.1],[-494.6,562.3]]],[2,"",[[-639.7,358.7],[-641.6,353.3],[-644.7,344.6],[-574.5,319.9],[-571.0,329.9],[-569.3,334.9]]],[3,"",[[213.1,619.6],[222.2,615.9],[231.7,612.1]]],[3,"",[[-432.9,560.5],[-429.5,570.8],[-424.2,587.1],[-408.6,582.2],[-396.4,578.3],[-403.2,561.3],[-406.9,551.8],[-418.0,555.5],[-432.9,560.5]]],[3,"",[[-483.3,89.1],[-479.7,99.2],[-474.4,114.3]]],[3,"",[[-383.2,51.9],[-483.3,89.1],[-564.1,117.5]]],[3,"",[[-653.0,-144.2],[-646.5,-125.0],[-641.1,-108.8]]],[3,"",[[-682.5,-134.4],[-669.1,-138.9],[-653.0,-144.2]]],[3,"",[[-641.1,-108.8],[-655.8,-104.1],[-669.2,-99.7]]],[3,"",[[-682.5,-134.4],[-675.1,-114.9],[-669.2,-99.7]]],[3,"",[[-468.8,-208.8],[-462.2,-191.4],[-457.3,-178.4]]],[3,"",[[-460.2,-212.0],[-465.8,-209.9],[-468.8,-208.8]]],[3,"",[[-457.3,-178.4],[-454.9,-179.4],[-449.0,-181.9]]],[3,"",[[-260.4,-288.4],[-266.2,-275.9]]],[3,"",[[-240.4,-294.7],[-229.8,-289.2]]],[3,"",[[-228.8,-257.3],[-223.8,-265.5]]],[3,"",[[-258.9,-255.0],[-248.1,-249.0]]],[3,"",[[-113.9,-301.6],[-109.5,-303.1],[-106.1,-304.3],[-99.4,-306.7]]],[3,"",[[146.9,-717.6],[136.7,-713.4],[129.2,-710.3],[132.0,-702.9],[135.1,-694.6],[142.5,-697.2],[152.6,-700.8]]],[3,"",[[-702.2,425.8],[-703.2,437.4],[-686.2,475.7],[-684.2,495.2]]],[3,"",[[-593.8,719.3],[-584.3,714.1]]],[3,"",[[309.6,-684.5],[319.9,-688.1],[332.7,-692.4]]],[3,"",[[325.1,-716.1],[327.7,-708.0],[332.7,-692.4]]],[3,"",[[343.6,-589.7],[354.3,-593.5],[365.6,-597.5]]],[3,"",[[339.8,-603.2],[349.5,-606.8],[359.4,-610.4]]],[3,"",[[371.7,-512.5],[380.3,-515.6],[393.7,-520.3]]],[3,"",[[381.6,-478.7],[391.6,-482.3],[403.6,-486.5]]],[3,"",[[408.1,-491.5],[403.0,-505.0],[398.9,-515.9]]],[3,"",[[377.7,-480.8],[372.8,-494.4],[368.6,-506.0]]],[3,"",[[371.7,-512.5],[368.6,-506.0]]],[3,"",[[398.9,-515.9],[393.7,-520.3]]],[3,"",[[408.1,-491.5],[403.6,-486.5]]],[3,"",[[381.6,-478.7],[377.7,-480.8]]],[3,"",[[519.0,-564.5],[527.2,-567.8],[532.7,-570.1]]],[3,"",[[532.7,-570.1],[534.7,-566.8],[536.5,-566.2]]],[3,"",[[536.5,-566.2],[540.8,-554.3],[546.4,-538.6]]],[3,"",[[531.3,-532.9],[538.7,-535.6],[546.4,-538.6]]],[3,"",[[531.3,-532.9],[524.6,-548.4],[519.0,-564.5]]],[3,"",[[693.7,-594.4],[688.6,-608.4],[684.7,-618.9]]],[3,"",[[705.9,-595.5],[708.4,-611.4],[710.0,-621.7]]],[0,"中正四路",[[865.9,-180.4],[852.6,-177.6],[795.7,-157.0],[789.7,-154.8],[707.2,-121.0],[703.2,-119.6],[691.3,-115.2],[679.6,-111.0],[613.1,-87.1],[572.1,-71.5],[564.9,-68.9],[546.9,-62.6]]],[1,"自立二路",[[546.9,-62.6],[543.2,-72.5],[540.8,-78.8],[527.9,-112.3],[512.1,-153.6],[491.9,-201.7],[484.6,-222.7],[482.5,-228.4],[475.5,-244.9],[472.6,-254.8],[470.3,-262.0],[460.3,-291.2],[445.9,-332.2],[443.7,-338.9],[431.8,-373.8],[422.3,-400.2],[417.9,-411.7],[402.5,-451.7],[391.6,-482.3],[385.7,-498.8]]],[0,"中正四路",[[551.6,-50.4],[569.6,-56.3],[616.4,-75.0],[676.4,-93.9],[684.5,-96.7],[696.3,-100.7],[708.4,-104.8],[741.9,-121.3],[787.3,-137.6],[796.7,-140.4],[846.8,-159.3],[864.7,-163.1],[881.1,-166.6]]],[1,"自立二路",[[551.6,-50.4],[546.9,-62.6]]],[3,"",[[-367.7,479.3],[-360.9,478.6],[-359.7,478.2],[-357.1,477.3],[-354.9,476.5],[-351.2,475.1],[-351.1,469.5],[-350.9,464.4],[-354.1,450.7],[-344.0,447.1],[-349.7,430.6],[-360.5,435.6],[-378.0,443.7],[-375.8,449.0],[-371.0,460.9],[-370.5,463.6],[-369.7,467.2],[-367.7,479.3]]],[3,"",[[-378.0,443.7],[-384.7,446.2],[-391.8,448.7],[-400.2,428.0]]],[3,"",[[-391.8,448.7],[-388.6,459.0],[-405.7,464.7],[-421.5,468.8],[-419.4,478.6],[-418.2,481.4],[-413.9,492.4],[-413.3,492.9]]],[3,"",[[-370.4,482.7],[-368.4,495.8],[-382.0,498.5],[-380.6,504.0],[-384.3,504.6],[-388.5,509.3],[-386.8,518.5],[-381.7,534.2],[-375.1,551.8]]],[3,"",[[-351.2,475.1],[-350.2,477.4],[-347.7,478.0],[-345.2,480.3],[-340.2,480.5],[-339.8,482.3],[-335.5,482.2],[-335.3,484.6],[-330.7,483.8],[-326.6,482.5],[-316.2,480.0]]],[3,"",[[-345.2,480.3],[-344.3,490.1],[-343.4,500.5],[-343.1,503.0],[-326.0,498.1],[-330.7,483.8]]],[3,"",[[-310.7,496.5],[-305.7,494.9],[-302.7,493.9],[-301.9,495.6],[-259.0,480.7],[-248.0,476.6],[-249.7,471.7],[-252.3,464.2],[-264.2,468.9]]],[3,"",[[-249.7,471.7],[-224.0,463.4]]],[3,"",[[-360.5,435.6],[-367.9,416.0]]],[3,"",[[-344.0,447.1],[-342.8,450.1],[-333.3,446.3],[-330.6,453.9],[-317.7,450.8]]],[3,"",[[-317.4,446.5],[-334.0,403.4]]],[3,"",[[-317.4,446.5],[-303.5,442.6]]],[3,"",[[-315.7,454.7],[-310.1,452.9],[-287.0,446.1],[-283.6,453.0],[-273.4,447.6],[-263.8,439.6],[-236.2,429.3]]],[3,"",[[-259.0,480.7],[-248.9,507.4]]],[3,"",[[-264.2,468.9],[-273.4,447.6]]],[3,"",[[-305.7,494.9],[-305.8,488.3],[-304.9,484.0],[-303.1,480.0],[-300.5,476.5],[-298.1,473.9]]],[3,"",[[-283.6,453.0],[-288.0,455.3]]],[3,"",[[-287.0,446.1],[-294.1,429.1],[-302.6,431.9]]],[3,"",[[-294.1,429.1],[-295.9,421.4],[-293.0,418.6],[-291.2,415.5],[-299.9,390.8]]],[3,"",[[-294.1,429.1],[-289.9,428.7]]],[3,"",[[-289.9,428.7],[-289.1,430.0],[-281.4,426.0],[-241.9,413.2]]],[3,"",[[-288.0,455.3],[-291.7,460.4],[-290.8,470.0],[-298.1,473.9]]],[3,"",[[-335.5,482.2],[-336.1,475.4]]],[3,"",[[-326.0,498.1],[-324.7,500.5],[-313.0,497.7],[-312.4,499.7],[-310.0,498.6]]],[2,"",[[528.9,445.4],[525.2,435.5],[521.4,426.4],[520.4,423.9]]],[2,"",[[508.2,428.3],[520.4,423.9],[530.9,420.1],[517.6,383.2],[494.9,391.4],[500.4,406.6],[508.2,428.3]]],[2,"",[[494.9,391.4],[447.0,409.6],[452.7,424.6],[500.4,406.6]]],[3,"",[[354.3,309.0],[550.8,235.8]]],[3,"",[[340.5,314.1],[347.2,311.6],[354.3,309.0]]],[3,"",[[340.5,314.1],[336.0,301.1],[331.6,288.4]]],[3,"",[[345.1,284.0],[338.3,286.3],[331.6,288.4]]],[3,"",[[345.1,284.0],[349.6,296.2],[354.3,309.0]]],[2,"",[[338.5,209.8],[315.2,218.8]]],[2,"",[[308.0,311.2],[312.8,324.3],[316.8,335.3],[317.9,338.4],[331.6,333.4],[334.1,326.7],[331.1,317.5],[327.1,304.3]]],[2,"",[[254.2,357.8],[257.9,356.8],[316.8,335.3]]],[3,"",[[259.2,346.6],[312.8,324.3],[331.1,317.5],[340.5,314.1]]],[3,"",[[12.6,400.1],[18.4,415.2],[22.2,425.1]]],[1,"文武二街",[[168.7,465.4],[157.8,434.9]]],[1,"文武二街",[[157.8,434.9],[135.9,373.2],[113.2,308.6],[94.3,256.3],[75.9,204.5],[73.7,198.3],[58.5,155.6],[52.4,138.5],[50.0,131.8],[44.0,115.0]]],[3,"",[[-596.6,651.8],[-608.1,657.0]]],[3,"",[[-606.1,624.4],[-616.7,636.7]]],[3,"",[[-586.2,615.7],[-581.3,626.5],[-573.9,642.9]]],[3,"",[[607.7,759.8],[613.2,766.5],[620.9,770.5],[630.4,772.6],[637.3,770.4],[644.2,763.3],[648.1,755.2],[650.3,748.3],[650.5,742.1],[647.7,735.5],[641.2,728.2],[632.4,723.0]]],[3,"",[[467.2,633.2],[455.8,638.8],[432.3,645.5],[423.4,650.0],[416.9,658.5],[415.3,666.6]]],[3,"",[[484.2,722.3],[480.1,730.6]]],[3,"",[[626.0,634.6],[640.8,651.8]]],[3,"",[[707.6,563.4],[706.2,550.1],[702.8,546.8],[697.4,543.3]]]];
+var OSM_STATS={ways:524,primary:11,secondary:5,tertiary:21,residential:62,pedestrian:5,
+  service:111,footway:230,cycleway:42,path:24,steps:5,corridor:5,elevator:3,
+  center:'文武一街18號',radiusM:600,source:'OpenStreetMap (ODbL)',fetched:'2026-12-20'};
+var OSM_WIDTH=[15,7.5,4.2,1.7]; /* 各級路寬概估 m（繪圖用，中心線位置 1:1） */
+var OSM_COLOR=['#5b6b82','#4a5870','#3d4a60','#33415a'];
+function drawPlanShape(g,scale,ox,oy,labels,vw,vh){
   function px(gx){return ox+gx*scale;}function pz(gz){return oy+gz*scale;}
-  g.fillStyle='#23262e';g.fillRect(px(-6),pz(32),48*scale,11*scale);
-  g.fillStyle='#5a5e66';g.fillRect(px(-6),pz(32),48*scale,3*scale);
-  g.fillStyle='#f2c41c';g.fillRect(px(-6),pz(35),48*scale,scale*0.28);
-  /* 高雄市區（無縫連通）：街道網格 + 中央公園 + 美麗島站 */
-  g.fillStyle='#20242e';g.fillRect(px(-72),pz(40),174*scale,76*scale);
-  g.fillStyle='#2e5d3a';g.fillRect(px(-59),pz(53),26*scale,30*scale);
-  g.strokeStyle='#454b58';g.lineCap='round';
-  [52,66,80,94,108].forEach(function(rz){g.lineWidth=5.5*scale;
-    g.beginPath();g.moveTo(px(-72),pz(rz));g.lineTo(px(102),pz(rz));g.stroke();});
-  [-30,-8,34,56,78].forEach(function(rx){g.lineWidth=5.5*scale;
-    g.beginPath();g.moveTo(px(rx),pz(40));g.lineTo(px(rx),pz(116));g.stroke();});
-  g.fillStyle='#7fd4ff';g.beginPath();
-  g.arc(px(-16),pz(61),Math.max(3,2.2*scale),0,7);g.fill();
-  if(labels){g.fillStyle='#dff2ff';g.font='700 '+Math.max(11,scale*0.55)+'px sans-serif';
-    g.textAlign='center';g.fillText('中央公園',px(-46),pz(68));
-    g.fillText('美麗島站',px(-16),pz(58));g.fillText('文武一街',px(13.3),pz(36.5));
-    g.fillText('六合二路',px(20),pz(50.5));g.fillText('中正三路',px(20),pz(64.5));}
+  /* OSM 路網（未建 3D）：視野剔除後逐條繪製，一條不刪 */
+  var vx0=-ox/scale-20,vx1=vx0+((vw||900)/scale)+40;
+  var vz0=-oy/scale-20,vz1=vz0+((vh||900)/scale)+40;
+  g.lineCap='round';g.lineJoin='round';
+  for(var cls=3;cls>=0;cls--){
+    g.strokeStyle=OSM_COLOR[cls];
+    g.lineWidth=Math.max(cls===3?1:1.4,OSM_WIDTH[cls]/TILE*scale);
+    g.beginPath();
+    for(var wi=0;wi<OSM_ROADS.length;wi++){
+      var w=OSM_ROADS[wi];if(w[0]!==cls)continue;
+      var pts=w[2],vis=false;
+      for(var pi=0;pi<pts.length;pi++){
+        if(pts[pi][0]>=vx0&&pts[pi][0]<=vx1&&pts[pi][1]>=vz0&&pts[pi][1]<=vz1){vis=true;break;}
+      }
+      if(!vis)continue;
+      g.moveTo(px(pts[0][0]),pz(pts[0][1]));
+      for(var pj=1;pj<pts.length;pj++)g.lineTo(px(pts[pj][0]),pz(pts[pj][1]));
+    }
+    g.stroke();
+  }
+  if(labels&&scale>1.6){
+    g.textAlign='center';
+    for(var ni=0;ni<OSM_ROADS.length;ni++){
+      var nw=OSM_ROADS[ni];
+      if(!nw[1])continue;
+      if(nw[0]>=2&&scale<4.5)continue; /* 巷弄名放大才顯示，路本身永遠全畫 */
+      var mp=nw[2][(nw[2].length/2)|0];
+      if(mp[0]<vx0||mp[0]>vx1||mp[1]<vz0||mp[1]>vz1)continue;
+      g.font='700 '+Math.min(22,Math.max(11,scale*1.1))+'px sans-serif';
+      g.fillStyle='rgba(190,210,235,.92)';
+      g.fillText(nw[1],px(mp[0]),pz(mp[1]));
+    }
+    g.font='800 '+Math.min(26,Math.max(13,scale*1.4))+'px sans-serif';
+    g.fillStyle='#ffd7ec';g.fillText('靜音堂（已建3D）',px(18),pz(-2.5));
+  }
   g.fillStyle='#1d2a4d';g.fillRect(px(0),pz(0),36*scale,32*scale); /* 店面 36(東西) x 32(南北) */
   g.strokeStyle='rgba(255,255,255,.14)';g.lineWidth=1;
   for(var i=0;i<=36;i++){g.beginPath();g.moveTo(px(i),pz(0));g.lineTo(px(i),pz(32));g.stroke();}
@@ -3907,7 +3820,7 @@ function drawPlanShape(g,scale,ox,oy,labels){
   g.fillStyle='#2b5a78';g.fillRect(px(27),pz(12.5),2.5*scale,12.5*scale);
   g.fillRect(px(29.5),pz(16.8),6.5*scale,3.4*scale);
   g.fillStyle='#bfe6ff';g.fillRect(px(27.3),pz(24.15),1.9*scale,0.85*scale);
-  if(labels){g.save();g.translate(px(28.25),pz(14.6));g.rotate(Math.PI/2);
+  if(labels&&scale>2.5){g.save();g.translate(px(28.25),pz(14.6));g.rotate(Math.PI/2);
     g.fillStyle='#dff2ff';g.font='700 '+Math.max(11,scale*0.5)+'px sans-serif';g.textAlign='center';
     g.fillText('廁所走道 3.5格',0,0);g.restore();
     g.fillStyle='#dff2ff';g.font='700 '+Math.max(10,scale*0.44)+'px sans-serif';g.textAlign='center';
@@ -3929,7 +3842,7 @@ function drawPlanShape(g,scale,ox,oy,labels){
       oz=(fv[1]*mt.off+sv[1]*(mt.xoff||0))*CAB_SCALE/TILE;
     }
     g.fillRect(px(c[2]+ox-w/2),pz(c[3]+oz-d/2),w*scale,d*scale);
-    if(labels){g.fillStyle='#dff2ff';g.font='700 '+Math.max(11,scale*0.52)+'px sans-serif';
+    if(labels&&scale>9){g.fillStyle='#dff2ff';g.font='700 '+Math.min(24,Math.max(11,scale*0.52))+'px sans-serif';
       g.textAlign='center';g.fillText(c[1].replace('DanceDanceRevolusion','DDP').replace('Danserush Stardam','Danserush')
         .replace('GITADOTA DrumMenya','DrumMenya').replace('GITADOTA GuitarFreeks','GuitarFreeks')
         .replace('SOND VOLTEKS','VOLTEKS').replace('beatmenia IIDY','IIDY'),
@@ -3937,11 +3850,11 @@ function drawPlanShape(g,scale,ox,oy,labels){
   });
   /* 招牌（店外南牆） */
   g.fillStyle='#2e7bff';g.fillRect(px(6.46),pz(32.1),8.33/SCALE*scale,1.58/SCALE*scale); /* 招牌 5m 寬真實尺寸 */
-  if(labels){g.fillStyle='#dff2ff';g.font='700 '+scale*0.55+'px sans-serif';g.textAlign='center';
+  if(labels&&scale>2.5){g.fillStyle='#dff2ff';g.font='700 '+Math.min(24,Math.max(11,scale*0.55))+'px sans-serif';g.textAlign='center';
     g.fillText('招牌',px(9.4),pz(33.05));}
   g.fillStyle='#f5c86b';g.fillRect(px(13.55),pz(20.69),1.5*scale,7.02*scale); /* 主櫃檯真實尺寸 gz20.69..27.71 */
   g.fillRect(px(13.55),pz(27.11),4.45*scale,0.78*scale); /* L 型橫邊東伸貼實心牆 gx18 */
-  if(labels){g.fillStyle='#ffe9b0';g.font='700 '+scale*0.6+'px sans-serif';g.textAlign='center';
+  if(labels&&scale>2.5){g.fillStyle='#ffe9b0';g.font='700 '+Math.min(24,Math.max(11,scale*0.6))+'px sans-serif';g.textAlign='center';
     g.fillText('櫃檯',px(16.4),pz(24.2));g.fillText('WC 2',px(32.75),pz(14.6));
     g.fillText('WC 1',px(32.75),pz(22.4));g.fillText('出入口',px(13.3),pz(31.2));}
   PLAN.walls.forEach(function(s){
@@ -3953,7 +3866,7 @@ function drawPlanShape(g,scale,ox,oy,labels){
   g.strokeStyle='#35e0d0';g.lineWidth=Math.max(3,scale*0.24);g.lineCap='round';
   g.beginPath();g.moveTo(px(PLAN.danceEntrance[0]),pz(PLAN.danceEntrance[2]));
   g.lineTo(px(PLAN.danceEntrance[1]),pz(PLAN.danceEntrance[2]));g.stroke();
-  if(labels){g.fillStyle='#a8fff4';g.font='700 '+Math.max(11,scale*0.5)+'px sans-serif';g.textAlign='center';
+  if(labels&&scale>2.5){g.fillStyle='#a8fff4';g.font='700 '+Math.max(11,scale*0.5)+'px sans-serif';g.textAlign='center';
     g.fillText('舞蹈區入口',px(23.25),pz(13.85));}
   g.strokeStyle='#3ddc6a';g.lineWidth=Math.max(3,scale*0.24);
   g.beginPath();g.moveTo(px(PLAN.entrance[0]),pz(32));g.lineTo(px(PLAN.entrance[1]),pz(32));g.stroke();
@@ -3962,11 +3875,12 @@ function drawPlanShape(g,scale,ox,oy,labels){
     g.lineTo(px(dr[0]+0.7),pz(dr[1]));g.stroke();});
 }
 function playerGrid(){return [player.x/TILE+GW/2,player.z/TILE+GD/2];}
+var MINI_SPAN=16; /* 小地圖顯示範圍：橫跨 16 格（玩家置中） */
 function drawMinimap(){
-  var S=296,scale=S/16,pg=playerGrid(); /* v13 店面放大，小地圖同樣顯示約 13.6m 範圍 */
+  var S=296,scale=S/MINI_SPAN,pg=playerGrid();
   mini.clearRect(0,0,S,S);
   mini.fillStyle='#0d1526';mini.fillRect(0,0,S,S);
-  drawPlanShape(mini,scale,S/2-pg[0]*scale,S/2-pg[1]*scale,false);
+  drawPlanShape(mini,scale,S/2-pg[0]*scale,S/2-pg[1]*scale,false,S,S);
   /* 玩家光標（置中）：跟隨主角正面朝向 player.face（角色面向），不是鏡頭 yaw；
      face 前向量 (sin,cos) 對應地圖 (東,南)，箭頭原朝上，旋轉角 = atan2(sin,-cos) */
   var ang=Math.atan2(Math.sin(player.face),-Math.cos(player.face));
@@ -3975,30 +3889,116 @@ function drawMinimap(){
   mini.beginPath();mini.moveTo(0,-21);mini.lineTo(13,16);mini.lineTo(0,7);mini.lineTo(-13,16);
   mini.closePath();mini.fill();mini.stroke();mini.restore();
 }
+/* ===== 全螢幕完整地圖（v23）：佔滿畫面，開啟先顯示小地圖目前範圍
+   （玩家置中、短邊跨距同小地圖 16 格），滾輪/雙指捏合縮放比例、拖曳平移；
+   縮到最遠看靜音堂+高雄市區完整地圖，放大看機台細節。
+   玩家光標跟正面朝向；✕/Esc/M 關閉。 ===== */
+var mapW=900,mapH=900;
+var MAP_MAX_SCALE=160;  /* 放大看單台機台細節（px/格，內部解析度計） */
+var mapView={cx:18,cz:16,scale:56};
+function mapFitScale(){return Math.min(mapW/1500,mapH/1500);} /* 全圖：OSM ±600m 路網全入鏡 */
+function sizeFullMap(){
+  var cv=document.getElementById('fullMapCanvas');
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  mapW=Math.max(320,Math.round(innerWidth*dpr));
+  mapH=Math.max(320,Math.round(innerHeight*dpr));
+  if(cv.width!==mapW||cv.height!==mapH){cv.width=mapW;cv.height=mapH;}
+}
+function clampMapView(){
+  mapView.scale=Math.max(mapFitScale(),Math.min(MAP_MAX_SCALE,mapView.scale));
+  mapView.cx=Math.max(-700,Math.min(740,mapView.cx));
+  mapView.cz=Math.max(-700,Math.min(740,mapView.cz));
+}
 function drawFullMap(){
-  var S=900,scale=S/40; /* 36 格寬 + 邊距 */
-  full.clearRect(0,0,S,S);full.fillStyle='#101a33';full.fillRect(0,0,S,S);
-  drawPlanShape(full,scale,scale*1.5,scale*1.0,true);
+  sizeFullMap();clampMapView();
+  var scale=mapView.scale,ox=mapW/2-mapView.cx*scale,oy=mapH/2-mapView.cz*scale;
+  full.clearRect(0,0,mapW,mapH);full.fillStyle='#101a33';full.fillRect(0,0,mapW,mapH);
+  drawPlanShape(full,scale,ox,oy,true,mapW,mapH);
   var pg=playerGrid();
-  /* 全圖玩家標記同理：箭頭跟隨主角正面朝向 player.face */
   var ang=Math.atan2(Math.sin(player.face),-Math.cos(player.face));
-  full.save();full.translate(scale*1.5+pg[0]*scale,scale*1.0+pg[1]*scale);full.rotate(ang);
+  full.save();full.translate(ox+pg[0]*scale,oy+pg[1]*scale);full.rotate(ang);
   full.fillStyle='#fff';full.strokeStyle='#1250c8';full.lineWidth=3;
   full.beginPath();full.moveTo(0,-19);full.lineTo(12,15);full.lineTo(0,6);full.lineTo(-12,15);
   full.closePath();full.fill();full.stroke();full.restore();
 }
+function openMap(){
+  /* 初始視野 = 小地圖原本顯示的範圍：玩家置中、短邊跨距同 MINI_SPAN 格 */
+  sizeFullMap();
+  var pg=playerGrid();
+  mapView.cx=pg[0];mapView.cz=pg[1];
+  mapView.scale=Math.min(mapW,mapH)/MINI_SPAN;
+  document.body.classList.add('mapOpen');drawFullMap();
+}
 function toggleMap(){
-  document.body.classList.toggle('mapOpen');
-  if(document.body.classList.contains('mapOpen'))drawFullMap();
+  if(document.body.classList.contains('mapOpen'))document.body.classList.remove('mapOpen');
+  else openMap();
 }
 document.getElementById('minimapWrap').addEventListener('pointerdown',function(e){toggleMap();e.stopPropagation();});
-document.getElementById('fullMap').addEventListener('pointerdown',function(){toggleMap();});
+document.getElementById('fullMapClose').addEventListener('pointerdown',function(e){
+  e.preventDefault();e.stopPropagation();toggleMap();
+});
+addEventListener('keydown',function(e){
+  if(!document.body.classList.contains('mapOpen'))return;
+  if(e.code==='Escape')toggleMap();
+  else if(e.code==='Equal'||e.code==='NumpadAdd'){mapView.scale*=1.3;clampMapView();drawFullMap();}
+  else if(e.code==='Minus'||e.code==='NumpadSubtract'){mapView.scale/=1.3;clampMapView();drawFullMap();}
+  else if(e.code==='Digit0'){mapView.cx=18;mapView.cz=16;mapView.scale=mapFitScale();clampMapView();drawFullMap();}
+});
+(function(){
+  var cv=document.getElementById('fullMapCanvas');
+  var ptrs=new Map(),pinchD=0;
+  function toCanvas(e){
+    var r=cv.getBoundingClientRect();
+    return [(e.clientX-r.left)*mapW/r.width,(e.clientY-r.top)*mapH/r.height];
+  }
+  function zoomAt(px,py,factor){
+    /* 以指標下世界點為錨縮放，縮放時該點不漂移 */
+    var wx=mapView.cx+(px-mapW/2)/mapView.scale;
+    var wz=mapView.cz+(py-mapH/2)/mapView.scale;
+    mapView.scale=Math.max(mapFitScale(),Math.min(MAP_MAX_SCALE,mapView.scale*factor));
+    mapView.cx=wx-(px-mapW/2)/mapView.scale;
+    mapView.cz=wz-(py-mapH/2)/mapView.scale;
+    clampMapView();drawFullMap();
+  }
+  cv.addEventListener('wheel',function(e){
+    e.preventDefault();
+    var p=toCanvas(e);
+    var dy=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?innerHeight:1);
+    zoomAt(p[0],p[1],Math.exp(-dy*(e.ctrlKey?0.008:0.0016))); /* 上滾放大、下滾縮小 */
+  },{passive:false});
+  cv.addEventListener('pointerdown',function(e){
+    e.preventDefault();e.stopPropagation();
+    try{cv.setPointerCapture(e.pointerId);}catch(_){}
+    ptrs.set(e.pointerId,toCanvas(e));
+    if(ptrs.size===2){
+      var a=Array.from(ptrs.values());
+      pinchD=Math.max(1,Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]));
+    }
+  });
+  cv.addEventListener('pointermove',function(e){
+    if(!ptrs.has(e.pointerId))return;
+    var prev=ptrs.get(e.pointerId),cur=toCanvas(e);
+    ptrs.set(e.pointerId,cur);
+    if(ptrs.size===2){
+      var a=Array.from(ptrs.values());
+      var d=Math.max(1,Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]));
+      var mid=[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2];
+      if(pinchD>0)zoomAt(mid[0],mid[1],d/pinchD); /* 雙指捏合縮放 */
+      pinchD=d;
+    }else if(ptrs.size===1){
+      mapView.cx-=(cur[0]-prev[0])/mapView.scale; /* 拖曳平移 */
+      mapView.cz-=(cur[1]-prev[1])/mapView.scale;
+      clampMapView();drawFullMap();
+    }
+  });
+  function end(e){ptrs.delete(e.pointerId);if(ptrs.size<2)pinchD=0;}
+  cv.addEventListener('pointerup',end);
+  cv.addEventListener('pointercancel',end);
+})();
 /* ===== 區域名稱 ===== */
 var zoneEl=document.getElementById('zoneName');
 function zoneName(gx,gz){
-  if(gz>32.4){if(gx<-32&&gz>50)return '中央公園';if(gx>-24&&gx<-8&&gz>54&&gz<66)return '美麗島站';
-    if(gz<42)return '文武一街';if(gz<59)return '六合二路・新興區';
-    if(gz<73)return '中正三路・新興區';return '高雄市區';}
+  if(gz>32.4)return '門口・文武一街（外圍未建）';
   if(gx>26&&gz>12.5)return '廁所走道';
   if(gx>21.5&&gz<12.5)return '舞蹈區';
   if(gx>16.5&&gz<12.5)return '太鼓區';
@@ -4410,7 +4410,7 @@ if(q.get('view')&&VIEWS[q.get('view')]){
   player.pitch=v.pitch;camDist=camDistTarget=v.dist;camFracSm=null;
   if(v.ceil===false)ceilings.visible=false;
 }
-if(q.get('map')==='1'){document.body.classList.add('mapOpen');drawFullMap();}
+if(q.get('map')==='1'){openMap();}
 /* ===== 主迴圈 ===== */
 var clock=new THREE.Clock(),elapsed=0,doorOpen=0,fpsAcc=0,fpsN=0,fpsT=0,frameNo=0;
 var entered=false,fpsEMA=60,lodTimer=0,bootStart=performance.now();
@@ -4453,9 +4453,8 @@ function animate(){
   /* 路人行為狀態機（本機各自，不進多人同步） */
   try{updateNPCAI(dt);}catch(e){if(!updateNPCAI._err){updateNPCAI._err=1;console.warn('NPC 行為錯誤',e);}}
   /* NPC / Yu / 風扇（單一人物動畫出錯只跳過該人物，絕不凍結鏡頭與渲染） */
-  npcs.forEach(function(h){if(!h.g.visible)return;try{animateHuman(h,t);}catch(e){if(!h._animErr){h._animErr=1;console.warn('NPC 動畫錯誤',e);}}});
+  npcs.forEach(function(h,hi){if(!h.g.visible)return;if(SOFT_GL&&((frameNo+hi)%2))return;try{animateHuman(h,t);}catch(e){if(!h._animErr){h._animErr=1;console.warn('NPC 動畫錯誤',e);}}});
   try{updateCabScreens(t,dt);}catch(e){if(!updateCabScreens._err){updateCabScreens._err=1;console.warn('機台畫面錯誤',e);}}
-  try{updateCityZones(dt);}catch(e){if(!updateCityZones._err){updateCityZones._err=1;console.warn('城市串流錯誤',e);}}
   /* 對話中玩家走遠自動結束，NPC 恢復行為 */
   if(talkingNPC&&document.body.classList.contains('dialogOpen')){
     var tg=aiGrid(talkingNPC),pg2=playerGrid();
@@ -4504,7 +4503,7 @@ function animate(){
   var camY=player.y+1.35+(camH-1.35)*Math.max(frac,0.35);
   camera.position.set(camX,Math.max(camY,0.55),camZ);
   camera.lookAt(player.x,player.y+1.12,player.z);
-  if((frameNo++%3)===0){drawMinimap();
+  if((frameNo++%(SOFT_GL?9:3))===0){drawMinimap();
     if(document.body.classList.contains('mapOpen'))drawFullMap();}
   renderer.render(scene,camera);
   if(dt>0)fpsEMA+=(1/Math.max(dt,0.001)-fpsEMA)*0.05;
@@ -4526,7 +4525,7 @@ function animate(){
   fpsAcc+=dt;fpsN++;fpsT+=dt;
   if(fpsT>1.6){
     var fps=fpsN/fpsAcc;
-    if(fps<24&&DPR>1.3){DPR=Math.max(1.3,DPR-0.6);renderer.setPixelRatio(DPR);}
+    if(fps<24&&DPR>(SOFT_GL?0.4:1.3)){DPR=Math.max(SOFT_GL?0.4:1.3,DPR-0.6);renderer.setPixelRatio(DPR);}
     else if(fps<15&&keyLights[2].castShadow){keyLights[2].castShadow=false;}
     fpsAcc=0;fpsN=0;fpsT=0;
   }
@@ -4550,6 +4549,7 @@ window.__game={player:player,keys:keys,colliders:colliders,PLAN:PLAN,CABINETS:CA
     sendChat:function(text){mpEl.mpChat.value=text;mpLastChatSend=0;mpSendChat();}},
   playEmote:startEmote,emoteState:function(){return playerEmote.id;},
   npcPending:function(){return npcQueue.length;},npcAI:npcAI,cabScreens:cabScreens,cityZones:cityZones,
+  mapView:mapView,toggleMap:toggleMap,openMap:openMap,drawFullMap:drawFullMap,MINI_SPAN:MINI_SPAN,osmStats:OSM_STATS,osmRoads:OSM_ROADS.length,
   renderInfo:function(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     fps:Math.round(fpsEMA),dpr:DPR,entered:entered,
     miamia:miamiaSlots.map(function(s){return {name:s.name,mode:s.mode,dist:+s.dist.toFixed(2)};}),
