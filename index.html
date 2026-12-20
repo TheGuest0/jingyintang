@@ -15,7 +15,12 @@
   #minimapWrap{top:calc(10px + env(safe-area-inset-top,0px));left:12px;width:118px;height:118px;border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,.75);box-shadow:0 4px 18px rgba(0,0,0,.55);pointer-events:auto;cursor:pointer;background:#10182e}
   #minimap{width:100%;height:100%;display:block}
   #zoneBox{top:calc(12px + env(safe-area-inset-top,0px));right:14px;text-align:right;text-shadow:0 2px 8px rgba(0,0,0,.8)}
-  #zoneBox .shop{font-size:19px;font-weight:800;letter-spacing:.06em}
+  #mapClock{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:14px;z-index:2;background:rgba(8,12,26,.82);border:1px solid rgba(255,255,255,.4);border-radius:14px;padding:8px 14px;color:#fff;pointer-events:none}
+  #mapClock .t{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+  #mapClock .p{font-size:13px;opacity:.92}
+  #mapCompass{position:absolute;top:calc(74px + env(safe-area-inset-top,0px));right:14px;width:52px;height:52px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(20,30,55,.92);color:#fff;cursor:pointer;touch-action:manipulation;z-index:2;padding:0}
+  #compassNeedle{display:block;font-size:15px;line-height:1;color:#ff5a5a;transform-origin:50% 50%}
+  #compassNeedle i{display:block;font-style:normal;font-size:12px;font-weight:800;color:#fff}
   #zoneName{font-size:15px;color:#ffd7ec;font-weight:700;margin-top:2px}
   #ver{font-size:12px;color:rgba(255,255,255,.75);margin-top:2px}
   #prompt{color:#fff;font-family:inherit;left:50%;transform:translateX(-50%);bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(10,14,28,.92);border:2px solid #f5c86b;border-radius:999px;padding:15px 30px;min-height:56px;min-width:180px;text-align:center;font-size:17px;font-weight:800;display:none;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.55);pointer-events:auto;cursor:pointer;z-index:25;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform .08s,background .08s}
@@ -44,7 +49,7 @@
   #fullMapCanvas{position:absolute;inset:0;width:100vw;height:100dvh;display:block;background:#101a33;touch-action:none;cursor:grab}
   #fullMapCanvas:active{cursor:grabbing}
   #fullMapClose{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:14px;width:52px;height:52px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(20,30,55,.92);color:#fff;font-size:22px;font-weight:800;cursor:pointer;touch-action:manipulation;z-index:2}
-  #fullMap .cap{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(94vw,760px);font-size:13.5px;color:rgba(255,255,255,.92);text-align:center;line-height:1.55;background:rgba(8,12,26,.78);border:1px solid rgba(140,200,255,.35);border-radius:14px;padding:9px 14px;pointer-events:none}
+  #fullMap .cap{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:11.5px;color:rgba(255,255,255,.75);text-align:center;white-space:nowrap;text-shadow:0 1px 4px rgba(0,0,0,.9);pointer-events:none}
   #loading{position:fixed;inset:0;z-index:30;background:#070b18;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;font-size:17px;letter-spacing:.1em;padding:24px;text-align:center}
   #loadBarWrap{width:min(320px,80vw);height:8px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
   #loadBar{height:100%;width:12%;border-radius:99px;background:#ff5fc8;transition:width .3s}
@@ -119,7 +124,7 @@ window.__bootTimer=setTimeout(function(){
 },15000);
 </script>
 <div class="hud" id="minimapWrap" title="全圖"><canvas id="minimap" width="296" height="296"></canvas></div>
-<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v26 外圍第一圈・載具版</div></div>
+<div class="hud" id="zoneBox"><div id="zoneName">店外</div></div>
 <div id="mpPanel">
   <div id="mpHead"><span id="mpDot"></span><span id="mpRoom">房間</span><span id="mpCount">線上 1 人</span><button type="button" id="mpToggle" aria-label="收合多人面板">–</button></div>
   <div id="mpBody">
@@ -149,7 +154,7 @@ window.__bootTimer=setTimeout(function(){
   <button type="button" class="emoteItem" data-emote="six7">67</button>
 </div>
 <div id="emoteHint">動作：1 揮手　2 跳舞　3 鞠躬　4 拍手　5 67</div>
-<div id="fullMap"><button type="button" id="fullMapClose" aria-label="關閉地圖">✕</button><canvas id="fullMapCanvas" width="900" height="900"></canvas><div class="cap">靜音堂在文武一街東側路邊（18號門牌點粉點在店內），正面／招牌／出入口朝西偏南面對文武一街。外圍第一圈已建 3D：以店門口為中心半徑 120m（綠圈內），OSM 真實路網 42 條路（全圖 524 條零刪減）＋8 棟 OSM 建築輪廓（高度推估）＋84 棟原創街屋立面、路燈號誌植栽，Blender 建模；綠圈外灰藍路網＝未建 3D。門口機車／路邊汽車按 F 上下車，沿真實道路駕駛<br>全螢幕地圖：開啟先顯示小地圖目前範圍；滾輪／雙指捏合／＋－縮放、拖曳平移，按 0 看完整路網<br>紅＝實心牆　黃＝隔音板　灰＝玻璃牆　綠＝出入口　藍＝廁所門　✕／Esc／M 關閉　© OpenStreetMap contributors (ODbL)</div></div>
+<div id="fullMap"><div id="mapClock"><div class="t">--:--</div><div class="p"></div><div class="p">v28 建築類型・日夜版</div></div><button type="button" id="fullMapClose" aria-label="關閉地圖">✕</button><button type="button" id="mapCompass" aria-label="回正北方" title="回正北方"><span id="compassNeedle">▲<i>N</i></span></button><canvas id="fullMapCanvas" width="900" height="900"></canvas><div class="cap">✕／Esc／M 關閉　© OpenStreetMap contributors (ODbL)</div></div>
 <script src="assets/three.min.js"></script>
 <script src="assets/gltf-loader.js"></script>
 <script>
@@ -282,6 +287,112 @@ if(SOFT_GL){ /* 軟體渲染：點光源逐像素成本極高，只留櫃檯/招
   hemiLight.intensity=1.25;
   allPointLights.forEach(function(L,i){L.visible=(i===2||i===8||i===9);});
 }
+
+/* ===== v27 24小時日夜循環：太陽/月亮/天空/霧/路燈招牌機台燈/室內光 ===== */
+var sunLight=new THREE.DirectionalLight(0xfff2dd,0);
+sunLight.castShadow=!SOFT_GL;
+sunLight.shadow.mapSize.set(1024,1024);
+sunLight.shadow.camera.left=-58;sunLight.shadow.camera.right=58;
+sunLight.shadow.camera.top=58;sunLight.shadow.camera.bottom=-58;
+sunLight.shadow.camera.near=10;sunLight.shadow.camera.far=300;
+sunLight.shadow.bias=-0.0006;
+scene.add(sunLight);scene.add(sunLight.target);
+var sunDisc=new THREE.Mesh(new THREE.SphereGeometry(7,20,14),new THREE.MeshBasicMaterial({color:0xffedb5,fog:false}));
+var moonDisc=new THREE.Mesh(new THREE.SphereGeometry(4.2,20,14),new THREE.MeshBasicMaterial({color:0xe9eff9,fog:false}));
+scene.add(sunDisc);scene.add(moonDisc);
+var starGeo=new THREE.BufferGeometry();var starPos=[];
+for(var si=0;si<700;si++){var sa=Math.random()*Math.PI*2,se=Math.acos(Math.random()*0.92);starPos.push(Math.cos(sa)*Math.sin(se)*300,Math.cos(se)*300+4,Math.sin(sa)*Math.sin(se)*300);}
+starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPos,3));
+var starMat=new THREE.PointsMaterial({color:0xcfe0ff,size:1.7,sizeAttenuation:false,transparent:true,opacity:0.9,fog:false,depthWrite:false});
+var stars=new THREE.Points(starGeo,starMat);scene.add(stars);
+var DN_STOPS=[ /* hour, sky, hemi, sunI, sunColor, exposure, darkness(路燈) */
+ [0,0x0a1024,0.52,0,0xfff2dd,1.0,1],[5,0x0d1428,0.50,0,0xffc9a0,1.0,1],
+ [6,0x46598a,0.64,0.30,0xffb37a,1.02,0.72],[7.5,0x9fc4e8,0.98,1.7,0xffe0b8,1.05,0.14],
+ [12,0x87bfe8,1.18,2.5,0xfff2dd,1.06,0],[16.5,0x8fb8dd,1.06,2.0,0xffe6c4,1.05,0.05],
+ [18,0xe8935c,0.78,0.75,0xff9a4d,1.03,0.45],[19,0x4a4470,0.62,0.10,0xff7a55,1.01,0.86],
+ [20,0x141c38,0.54,0,0xfff2dd,1.0,1],[24,0x0a1024,0.52,0,0xfff2dd,1.0,1]];
+var _dnQ=new URLSearchParams(location.search);
+var _nowD=new Date();
+var dn={hour:_nowD.getHours()+_nowD.getMinutes()/60+_nowD.getSeconds()/3600,mode:'fast',darkness:1,scanT:0,uiT:0};
+if(_dnQ.get('time')!==null){dn.hour=parseFloat(_dnQ.get('time'))||0;dn.mode='pause';}
+if(_dnQ.get('timemode'))dn.mode=_dnQ.get('timemode');
+var DN_MODES={fast:'加速・12分鐘/天',real:'現實時間',pause:'暫停'};
+var lightMats=[],lightMatSet=new Set();
+function scanLightMats(){
+  scene.traverse(function(o){
+    var ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];
+    ms.forEach(function(m){
+      if(!m||lightMatSet.has(m)||!m.emissive||!(m.emissiveIntensity>0.05))return;
+      if(m.emissive.r+m.emissive.g+m.emissive.b<0.03)return;
+      lightMatSet.add(m);
+      var nm=(m.name||'').toLowerCase();
+      var floor=/screen|dash|tail|head|ind|lightbar/.test(nm)?0.55:(/lamp|sign|win|neon|strip|glow|panel/.test(nm)?0.05:0.30);
+      lightMats.push({m:m,base:m.emissiveIntensity,floor:floor});
+    });
+  });
+}
+var pointBase=allPointLights.map(function(L){return L.intensity;});
+function dnPhase(h){return h<1?'午夜':h<5?'深夜':h<7?'清晨':h<11?'上午':h<13.5?'正午':h<17?'下午':h<19?'黃昏':h<23?'夜晚':'午夜';}
+function dnClockText(){var hh=Math.floor(dn.hour)%24,mm=Math.floor((dn.hour%1)*60);
+  return (hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm;}
+var _cA=new THREE.Color(),_cB=new THREE.Color();
+function applyDayNight(){
+  var h=((dn.hour%24)+24)%24,i=0;
+  while(i<DN_STOPS.length-2&&h>DN_STOPS[i+1][0])i++;
+  var a=DN_STOPS[i],b=DN_STOPS[i+1],f=Math.min(1,Math.max(0,(h-a[0])/(b[0]-a[0])));
+  function L(j){return a[j]+(b[j]-a[j])*f;}
+  _cA.setHex(a[1]);_cB.setHex(b[1]);scene.background.copy(_cA).lerp(_cB,f);
+  scene.fog.color.copy(scene.background);
+  var dark=L(6);dn.darkness=dark;
+  scene.fog.near=92-27*dark;scene.fog.far=345-85*dark;
+  hemiLight.intensity=L(2)*(SOFT_GL?1.55:1);
+  hemiLight.color.copy(scene.background).lerp(_cB.setHex(0xffffff),0.45);
+  renderer.toneMappingExposure=L(5);
+  var px=(typeof player!=='undefined'&&player.group)?player.group.position.x:0;
+  var pz=(typeof player!=='undefined'&&player.group)?player.group.position.z:0;
+  var ha=(h-6)/12*Math.PI;
+  var shx=0.34*Math.cos(ha)+0.94*0.35*Math.sin(ha),shz=-0.94*Math.cos(ha)+0.34*0.35*Math.sin(ha);
+  var sy=Math.sin(ha)*0.95+0.06;
+  var sl=Math.sqrt(shx*shx+shz*shz+sy*sy);
+  sunLight.position.set(px+shx/sl*150,sy/sl*150,pz+shz/sl*150);
+  sunLight.target.position.set(px,0,pz);
+  sunLight.intensity=L(3);_cA.setHex(a[4]);_cB.setHex(b[4]);sunLight.color.copy(_cA).lerp(_cB,f);
+  sunDisc.position.set(px+shx/sl*260,sy/sl*260,pz+shz/sl*260);
+  sunDisc.visible=sy>-0.04;
+  sunDisc.material.color.copy(sunLight.color).lerp(_cB.setHex(0xffffff),0.35);
+  var ma=((h-18+24)%24)/12*Math.PI;
+  var mhx=0.34*Math.cos(ma)+0.94*0.3*Math.sin(ma),mhz=-0.94*Math.cos(ma)+0.34*0.3*Math.sin(ma);
+  var my=Math.sin(ma)*0.9+0.08,ml=Math.sqrt(mhx*mhx+mhz*mhz+my*my);
+  moonLight.position.set(px+mhx/ml*140,my/ml*140,pz+mhz/ml*140);
+  moonLight.intensity=0.55*dark*Math.max(0,Math.min(1,my*2.2));
+  moonDisc.position.set(px+mhx/ml*260,my/ml*260,pz+mhz/ml*260);
+  moonDisc.visible=my>0.02&&dark>0.25;
+  stars.position.set(px,0,pz);starMat.opacity=0.9*Math.max(0,dark-0.35)/0.65;
+  for(var k=0;k<lightMats.length;k++){var e=lightMats[k];
+    e.m.emissiveIntensity=e.base*(e.floor+(1-e.floor)*dark);}
+  allPointLights.forEach(function(Lt,idx){
+    var outdoor=(idx===8||idx===9);
+    Lt.intensity=pointBase[idx]*(outdoor?(0.04+0.96*dark):(0.55+0.45*dark));
+  });
+}
+function updateDayNight(dt){
+  if(dn.mode==='fast')dn.hour=(dn.hour+dt*24/720)%24;
+  else if(dn.mode==='real'){var d=new Date();dn.hour=d.getHours()+d.getMinutes()/60+d.getSeconds()/3600;}
+  dn.scanT-=dt;if(dn.scanT<=0){dn.scanT=3;scanLightMats();}
+  applyDayNight();
+  dn.uiT-=dt;
+  if(dn.uiT<=0){dn.uiT=0.25;
+    var txt=dnClockText(),ph=dnPhase(dn.hour);
+    var mc=document.getElementById('mapClock');
+    if(mc){mc.querySelector('.t').textContent=txt;mc.querySelector('.p').textContent=ph+'・'+DN_MODES[dn.mode];}
+  }
+}
+function cycleDnMode(){dn.mode=dn.mode==='fast'?'real':dn.mode==='real'?'pause':'fast';dn.uiT=0;}
+addEventListener('keydown',function(e){
+  if(e.code==='KeyT')cycleDnMode();
+  if(e.code==='KeyY'){if(dn.mode==='real')dn.mode='fast';dn.hour=(dn.hour+3)%24;dn.uiT=0;}
+});
+scanLightMats();applyDayNight();
 
 
 /* ===== 材質 / 幾何 helpers ===== */
@@ -1281,15 +1392,15 @@ var slideDoors=[];
 var OUTER_RADIUS_M=120;
 var OUTER_STATS={radiusM:120,roadsTotal:524,roadsInRing:42,buildingsOSM:8,
   frontageUnits:84,lamps:77,junctions:11,blender:'4.0.2 via MCP execute_blender_code',
-  files:['outer-roads-v26.glb','outer-buildings-v26.glb','outer-lamps-props-v26.glb',
+  files:['outer-roads-v26.glb','outer-buildings-v28.glb','outer-lamps-props-v28.glb',
          'vehicle-scooter-v26.glb','vehicle-car-v26.glb']};
-var OUTER_POLYS=[[[97.4, 34.1], [68.2, 33.7], [68.1, -9.7], [78.7, -19.2], [85.9, -13.5], [92.2, -8.8], [96.0, -6.1], [97.8, -2.6]], [[97.9, -114.3], [61.8, -115.6], [52.6, -100.8], [23.0, -100.5], [22.5, -77.1], [59.5, -76.8], [63.4, -79.1], [66.0, -83.8], [71.3, -92.6], [80.5, -101.5], [93.4, -109.2], [96.8, -111.8]], [[108.9, 25.7], [110.2, 0.8], [102.8, 0.5], [101.5, 25.3]], [[142.4, 31.0], [143.7, 6.2], [136.3, 5.8], [135.0, 30.6]], [[-84.4, -17.6], [-84.0, -33.4], [-88.8, -38.0], [-119.5, -37.1], [-118.9, -23.6], [-104.1, -24.2], [-103.8, -17.5]], [[-64.5, 13.2], [-41.3, 14.5], [-42.7, 37.7], [-65.9, 36.4]], [[63.7, 210.7], [64.1, 192.5], [102.4, 191.4], [104.0, 127.3], [112.3, 126.7], [112.6, 56.6], [99.7, 56.7], [101.5, -1.7], [112.6, -2.0], [113.1, -7.8], [104.8, -7.2], [104.8, -30.4], [98.2, -30.0], [97.8, -35.0], [90.3, -34.9], [91.2, -42.5], [113.4, -42.6], [113.3, -31.1], [137.0, -30.3], [137.6, -38.4], [158.3, -36.4], [158.1, -30.1], [150.9, -30.3], [150.3, -24.3], [145.3, -24.3], [143.9, -4.7], [135.8, -3.8], [136.3, 3.8], [144.7, 3.9], [142.6, 56.3], [135.5, 57.2], [133.9, 124.2], [141.1, 124.4], [139.1, 168.7], [141.8, 173.0], [163.2, 173.3], [163.2, 180.6], [160.8, 180.7], [159.9, 220.1], [166.1, 219.8], [165.9, 228.7], [160.8, 229.4], [160.8, 237.2], [144.2, 237.4], [144.3, 209.3], [100.4, 208.2], [100.0, 211.3]], [[-111.8, 80.6], [-111.9, 75.0], [-112.1, 68.2], [-85.1, 68.7], [-85.5, 79.8]], [[98.8, 46.5], [91.1, 46.5], [91.0, 58.5], [98.7, 58.5]], [[90.8, 46.5], [83.2, 46.5], [83.2, 58.8], [90.7, 58.8]], [[58.9, 46.4], [52.8, 46.4], [52.8, 56.4], [58.9, 56.4]], [[52.7, 32.1], [45.4, 32.1], [45.4, 21.7], [52.8, 21.7]], [[52.7, 46.4], [45.3, 46.3], [45.3, 56.7], [52.6, 56.7]], [[44.6, 46.3], [37.1, 46.3], [37.1, 57.8], [44.6, 57.9]], [[36.8, 46.3], [30.5, 46.3], [30.5, 59.4], [36.7, 59.5]], [[5.2, 46.2], [-3.3, 46.2], [-3.3, 56.7], [5.1, 56.8]], [[-8.4, 46.1], [-14.8, 46.1], [-14.9, 59.1], [-8.5, 59.2]], [[-15.4, 31.8], [-22.2, 31.8], [-22.1, 21.0], [-15.4, 21.0]], [[-15.5, 46.1], [-22.2, 46.1], [-22.3, 56.9], [-15.6, 56.9]], [[-22.3, 31.8], [-29.6, 31.8], [-29.5, 18.1], [-22.2, 18.1]], [[-44.0, 46.0], [-50.1, 46.0], [-50.2, 57.1], [-44.0, 57.1]], [[-50.3, 46.0], [-56.4, 45.9], [-56.4, 56.4], [-50.3, 56.4]], [[-57.0, 45.9], [-64.3, 45.9], [-64.4, 58.6], [-57.1, 58.6]], [[-89.8, 31.6], [-98.1, 31.6], [-98.1, 17.9], [-89.8, 17.9]], [[-89.7, 45.9], [-98.1, 45.9], [-98.1, 59.6], [-89.7, 59.6]], [[-98.7, 31.6], [-107.4, 31.6], [-107.4, 19.7], [-98.7, 19.7]], [[-98.6, 45.9], [-107.4, 45.9], [-107.4, 57.9], [-98.6, 57.9]], [[-107.6, 31.6], [-114.9, 31.6], [-114.9, 21.2], [-107.6, 21.2]], [[-107.6, 45.9], [-114.9, 45.9], [-114.9, 56.4], [-107.6, 56.4]], [[-115.4, 31.6], [-123.3, 31.6], [-123.3, 18.8], [-115.4, 18.8]], [[-115.4, 45.9], [-123.3, 45.9], [-123.3, 58.8], [-115.4, 58.8]], [[-68.6, -33.2], [-68.5, -25.5], [-58.4, -25.5], [-58.4, -33.2]], [[-68.5, -25.0], [-68.5, -17.9], [-55.9, -17.9], [-55.9, -25.0]], [[-82.8, -17.4], [-82.8, -10.4], [-96.3, -10.4], [-96.3, -17.4]], [[-68.5, -17.4], [-68.5, -10.5], [-55.0, -10.5], [-55.1, -17.5]], [[-82.8, -1.9], [-82.8, 5.3], [-92.4, 5.3], [-92.4, -2.0]], [[-68.5, -1.8], [-68.6, 5.4], [-59.0, 5.5], [-59.0, -1.8]], [[-82.8, 5.7], [-82.9, 11.9], [-94.5, 11.8], [-94.5, 5.6]], [[-68.6, 5.7], [-68.6, 11.9], [-57.0, 12.0], [-57.0, 5.8]], [[-82.9, 12.7], [-82.9, 20.9], [-92.6, 20.8], [-92.6, 12.6]], [[-82.9, 21.2], [-83.0, 29.1], [-93.3, 29.1], [-93.2, 21.1]], [[-83.0, 51.2], [-83.0, 57.5], [-96.1, 57.5], [-96.1, 51.3]], [[-83.0, 60.1], [-83.1, 67.3], [-93.2, 67.3], [-93.1, 60.1]], [[-68.8, 60.2], [-68.8, 67.4], [-58.7, 67.5], [-58.7, 60.2]], [[9.9, 60.2], [10.1, 66.6], [0.4, 66.9], [0.2, 60.5]], [[24.1, 59.8], [24.3, 66.2], [34.0, 65.9], [33.8, 59.6]], [[10.1, 66.9], [10.3, 75.1], [-2.3, 75.4], [-2.5, 67.3]], [[24.3, 66.5], [24.6, 74.7], [37.1, 74.3], [36.9, 66.2]], [[10.3, 75.7], [10.5, 82.4], [-1.1, 82.7], [-1.3, 76.0]], [[24.6, 75.2], [24.8, 82.0], [36.4, 81.6], [36.2, 74.9]], [[10.5, 82.8], [10.7, 89.5], [-1.4, 89.8], [-1.6, 83.2]], [[24.8, 82.4], [25.0, 89.1], [37.1, 88.7], [36.9, 82.1]], [[10.7, 90.0], [11.0, 98.8], [-2.7, 99.2], [-2.9, 90.4]], [[25.0, 89.6], [25.2, 98.4], [38.9, 98.0], [38.6, 89.2]], [[11.0, 99.7], [11.3, 108.4], [-2.6, 108.8], [-2.9, 100.0]], [[25.3, 99.2], [25.5, 108.0], [39.4, 107.6], [39.1, 98.8]], [[11.3, 108.5], [11.4, 114.7], [-1.5, 115.0], [-1.7, 108.9]], [[25.5, 108.1], [25.7, 114.3], [38.7, 113.9], [38.5, 107.8]], [[11.4, 114.9], [11.6, 121.0], [-2.3, 121.3], [-2.5, 115.3]], [[25.7, 114.5], [25.9, 120.5], [39.8, 120.1], [39.6, 114.1]], [[11.6, 121.4], [11.8, 129.1], [-1.0, 129.5], [-1.2, 121.8]], [[25.9, 121.0], [26.1, 128.7], [38.9, 128.3], [38.7, 120.6]], [[11.9, 129.3], [12.0, 135.3], [1.3, 135.7], [1.1, 129.6]], [[26.1, 128.9], [26.3, 134.9], [37.0, 134.6], [36.8, 128.6]], [[12.0, 135.6], [12.2, 142.6], [-1.9, 143.0], [-2.1, 136.0]], [[26.3, 135.2], [26.5, 142.2], [40.6, 141.8], [40.4, 134.7]], [[12.2, 143.1], [12.4, 149.1], [-1.4, 149.4], [-1.6, 143.5]], [[26.5, 142.7], [26.7, 148.6], [40.5, 148.2], [40.3, 142.3]], [[12.4, 149.4], [12.7, 157.1], [1.8, 157.4], [1.6, 149.7]], [[26.7, 149.0], [26.9, 156.7], [37.7, 156.4], [37.5, 148.7]], [[12.7, 157.8], [12.9, 165.4], [-0.4, 165.7], [-0.6, 158.2]], [[26.9, 157.4], [27.1, 164.9], [40.4, 164.6], [40.2, 157.0]], [[-56.3, -39.9], [-48.0, -39.9], [-48.1, -28.3], [-56.4, -28.3]], [[-47.7, -39.9], [-40.4, -39.8], [-40.5, -27.7], [-47.8, -27.8]], [[-40.0, -39.8], [-31.4, -39.8], [-31.5, -29.6], [-40.0, -29.6]], [[-18.9, -39.6], [-10.3, -39.5], [-10.5, -29.8], [-19.1, -29.9]], [[-9.6, -39.5], [-2.8, -39.4], [-3.0, -25.9], [-9.9, -26.1]], [[-2.2, -39.4], [5.2, -39.2], [5.0, -25.1], [-2.5, -25.2]], [[6.0, -39.2], [13.7, -39.1], [13.6, -29.1], [5.8, -29.3]], [[14.1, -39.1], [22.8, -38.9], [22.6, -26.4], [13.8, -26.6]], [[23.1, -38.9], [30.7, -38.8], [30.5, -28.1], [22.9, -28.2]], [[30.8, -38.8], [37.4, -38.7], [37.2, -27.1], [30.6, -27.2]], [[38.2, -38.7], [45.6, -38.5], [45.3, -24.8], [38.0, -24.9]], [[46.1, -38.5], [53.7, -38.4], [53.5, -26.6], [45.9, -26.8]], [[54.2, -38.4], [60.9, -38.3], [60.7, -26.0], [54.0, -26.1]], [[103.7, 64.8], [103.7, 73.6], [92.5, 73.7], [92.5, 64.9]], [[103.7, 74.4], [103.7, 81.8], [90.9, 81.8], [90.9, 74.5]], [[103.7, 82.6], [103.8, 88.5], [93.7, 88.5], [93.7, 82.6]], [[103.8, 89.1], [103.8, 97.0], [90.6, 97.1], [90.6, 89.2]], [[103.8, 97.8], [103.8, 106.2], [94.3, 106.2], [94.3, 97.8]], [[103.8, 107.0], [103.9, 114.1], [93.0, 114.1], [92.9, 107.0]], [[103.9, 114.5], [103.9, 122.6], [94.2, 122.6], [94.2, 114.6]]];
+var OUTER_POLYS=[[[-99.28,-33.57],[-97.75,-23.07],[-110.58,-21.21],[-112.11,-31.71]],[[97.4, 34.1], [68.2, 33.7], [68.1, -9.7], [78.7, -19.2], [85.9, -13.5], [92.2, -8.8], [96.0, -6.1], [97.8, -2.6]], [[97.9, -114.3], [61.8, -115.6], [52.6, -100.8], [23.0, -100.5], [22.5, -77.1], [59.5, -76.8], [63.4, -79.1], [66.0, -83.8], [71.3, -92.6], [80.5, -101.5], [93.4, -109.2], [96.8, -111.8]], [[108.9, 25.7], [110.2, 0.8], [102.8, 0.5], [101.5, 25.3]], [[142.4, 31.0], [143.7, 6.2], [136.3, 5.8], [135.0, 30.6]], [[-84.4, -17.6], [-84.0, -33.4], [-88.8, -38.0], [-119.5, -37.1], [-118.9, -23.6], [-104.1, -24.2], [-103.8, -17.5]], [[-64.5, 13.2], [-41.3, 14.5], [-42.7, 37.7], [-65.9, 36.4]], [[63.7, 210.7], [64.1, 192.5], [102.4, 191.4], [104.0, 127.3], [112.3, 126.7], [112.6, 56.6], [99.7, 56.7], [101.5, -1.7], [112.6, -2.0], [113.1, -7.8], [104.8, -7.2], [104.8, -30.4], [98.2, -30.0], [97.8, -35.0], [90.3, -34.9], [91.2, -42.5], [113.4, -42.6], [113.3, -31.1], [137.0, -30.3], [137.6, -38.4], [158.3, -36.4], [158.1, -30.1], [150.9, -30.3], [150.3, -24.3], [145.3, -24.3], [143.9, -4.7], [135.8, -3.8], [136.3, 3.8], [144.7, 3.9], [142.6, 56.3], [135.5, 57.2], [133.9, 124.2], [141.1, 124.4], [139.1, 168.7], [141.8, 173.0], [163.2, 173.3], [163.2, 180.6], [160.8, 180.7], [159.9, 220.1], [166.1, 219.8], [165.9, 228.7], [160.8, 229.4], [160.8, 237.2], [144.2, 237.4], [144.3, 209.3], [100.4, 208.2], [100.0, 211.3]], [[-111.8, 80.6], [-111.9, 75.0], [-112.1, 68.2], [-85.1, 68.7], [-85.5, 79.8]], [[98.8, 46.5], [91.1, 46.5], [91.0, 58.5], [98.7, 58.5]], [[90.8, 46.5], [83.2, 46.5], [83.2, 58.8], [90.7, 58.8]], [[58.9, 46.4], [52.8, 46.4], [52.8, 56.4], [58.9, 56.4]], [[52.7, 32.1], [45.4, 32.1], [45.4, 21.7], [52.8, 21.7]], [[52.7, 46.4], [45.3, 46.3], [45.3, 56.7], [52.6, 56.7]], [[44.6, 46.3], [37.1, 46.3], [37.1, 57.8], [44.6, 57.9]], [[36.8, 46.3], [30.5, 46.3], [30.5, 59.4], [36.7, 59.5]], [[5.2, 46.2], [-3.3, 46.2], [-3.3, 56.7], [5.1, 56.8]], [[-8.4, 46.1], [-14.8, 46.1], [-14.9, 59.1], [-8.5, 59.2]], [[-15.4, 31.8], [-22.2, 31.8], [-22.1, 21.0], [-15.4, 21.0]], [[-15.5, 46.1], [-22.2, 46.1], [-22.3, 56.9], [-15.6, 56.9]], [[-22.3, 31.8], [-29.6, 31.8], [-29.5, 18.1], [-22.2, 18.1]], [[-44.0, 46.0], [-50.1, 46.0], [-50.2, 57.1], [-44.0, 57.1]], [[-50.3, 46.0], [-56.4, 45.9], [-56.4, 56.4], [-50.3, 56.4]], [[-57.0, 45.9], [-64.3, 45.9], [-64.4, 58.6], [-57.1, 58.6]], [[-89.8, 31.6], [-98.1, 31.6], [-98.1, 17.9], [-89.8, 17.9]], [[-89.7, 45.9], [-98.1, 45.9], [-98.1, 59.6], [-89.7, 59.6]], [[-98.7, 31.6], [-107.4, 31.6], [-107.4, 19.7], [-98.7, 19.7]], [[-98.6, 45.9], [-107.4, 45.9], [-107.4, 57.9], [-98.6, 57.9]], [[-107.6, 31.6], [-114.9, 31.6], [-114.9, 21.2], [-107.6, 21.2]], [[-107.6, 45.9], [-114.9, 45.9], [-114.9, 56.4], [-107.6, 56.4]], [[-115.4, 31.6], [-123.3, 31.6], [-123.3, 18.8], [-115.4, 18.8]], [[-115.4, 45.9], [-123.3, 45.9], [-123.3, 58.8], [-115.4, 58.8]], [[-68.6, -33.2], [-68.5, -25.5], [-58.4, -25.5], [-58.4, -33.2]], [[-68.5, -25.0], [-68.5, -17.9], [-55.9, -17.9], [-55.9, -25.0]], [[-82.8, -17.4], [-82.8, -10.4], [-96.3, -10.4], [-96.3, -17.4]], [[-68.5, -17.4], [-68.5, -10.5], [-55.0, -10.5], [-55.1, -17.5]], [[-82.8, -1.9], [-82.8, 5.3], [-92.4, 5.3], [-92.4, -2.0]], [[-68.5, -1.8], [-68.6, 5.4], [-59.0, 5.5], [-59.0, -1.8]], [[-82.8, 5.7], [-82.9, 11.9], [-94.5, 11.8], [-94.5, 5.6]], [[-68.6, 5.7], [-68.6, 11.9], [-57.0, 12.0], [-57.0, 5.8]], [[-82.9, 12.7], [-82.9, 20.9], [-92.6, 20.8], [-92.6, 12.6]], [[-82.9, 21.2], [-83.0, 29.1], [-93.3, 29.1], [-93.2, 21.1]], [[-83.0, 51.2], [-83.0, 57.5], [-96.1, 57.5], [-96.1, 51.3]], [[-83.0, 60.1], [-83.1, 67.3], [-93.2, 67.3], [-93.1, 60.1]], [[-68.8, 60.2], [-68.8, 67.4], [-58.7, 67.5], [-58.7, 60.2]], [[9.9, 60.2], [10.1, 66.6], [0.4, 66.9], [0.2, 60.5]], [[24.1, 59.8], [24.3, 66.2], [34.0, 65.9], [33.8, 59.6]], [[10.1, 66.9], [10.3, 75.1], [-2.3, 75.4], [-2.5, 67.3]], [[24.3, 66.5], [24.6, 74.7], [37.1, 74.3], [36.9, 66.2]], [[10.3, 75.7], [10.5, 82.4], [-1.1, 82.7], [-1.3, 76.0]], [[24.6, 75.2], [24.8, 82.0], [36.4, 81.6], [36.2, 74.9]], [[10.5, 82.8], [10.7, 89.5], [-1.4, 89.8], [-1.6, 83.2]], [[24.8, 82.4], [25.0, 89.1], [37.1, 88.7], [36.9, 82.1]], [[10.7, 90.0], [11.0, 98.8], [-2.7, 99.2], [-2.9, 90.4]], [[25.0, 89.6], [25.2, 98.4], [38.9, 98.0], [38.6, 89.2]], [[11.0, 99.7], [11.3, 108.4], [-2.6, 108.8], [-2.9, 100.0]], [[25.3, 99.2], [25.5, 108.0], [39.4, 107.6], [39.1, 98.8]], [[11.3, 108.5], [11.4, 114.7], [-1.5, 115.0], [-1.7, 108.9]], [[25.5, 108.1], [25.7, 114.3], [38.7, 113.9], [38.5, 107.8]], [[11.4, 114.9], [11.6, 121.0], [-2.3, 121.3], [-2.5, 115.3]], [[25.7, 114.5], [25.9, 120.5], [39.8, 120.1], [39.6, 114.1]], [[11.6, 121.4], [11.8, 129.1], [-1.0, 129.5], [-1.2, 121.8]], [[25.9, 121.0], [26.1, 128.7], [38.9, 128.3], [38.7, 120.6]], [[11.9, 129.3], [12.0, 135.3], [1.3, 135.7], [1.1, 129.6]], [[26.1, 128.9], [26.3, 134.9], [37.0, 134.6], [36.8, 128.6]], [[12.0, 135.6], [12.2, 142.6], [-1.9, 143.0], [-2.1, 136.0]], [[26.3, 135.2], [26.5, 142.2], [40.6, 141.8], [40.4, 134.7]], [[12.2, 143.1], [12.4, 149.1], [-1.4, 149.4], [-1.6, 143.5]], [[26.5, 142.7], [26.7, 148.6], [40.5, 148.2], [40.3, 142.3]], [[12.4, 149.4], [12.7, 157.1], [1.8, 157.4], [1.6, 149.7]], [[26.7, 149.0], [26.9, 156.7], [37.7, 156.4], [37.5, 148.7]], [[12.7, 157.8], [12.9, 165.4], [-0.4, 165.7], [-0.6, 158.2]], [[26.9, 157.4], [27.1, 164.9], [40.4, 164.6], [40.2, 157.0]], [[-56.3, -39.9], [-48.0, -39.9], [-48.1, -28.3], [-56.4, -28.3]], [[-47.7, -39.9], [-40.4, -39.8], [-40.5, -27.7], [-47.8, -27.8]], [[-40.0, -39.8], [-31.4, -39.8], [-31.5, -29.6], [-40.0, -29.6]], [[-18.9, -39.6], [-10.3, -39.5], [-10.5, -29.8], [-19.1, -29.9]], [[-9.6, -39.5], [-2.8, -39.4], [-3.0, -25.9], [-9.9, -26.1]], [[-2.2, -39.4], [5.2, -39.2], [5.0, -25.1], [-2.5, -25.2]], [[6.0, -39.2], [13.7, -39.1], [13.6, -29.1], [5.8, -29.3]], [[14.1, -39.1], [22.8, -38.9], [22.6, -26.4], [13.8, -26.6]], [[23.1, -38.9], [30.7, -38.8], [30.5, -28.1], [22.9, -28.2]], [[30.8, -38.8], [37.4, -38.7], [37.2, -27.1], [30.6, -27.2]], [[38.2, -38.7], [45.6, -38.5], [45.3, -24.8], [38.0, -24.9]], [[46.1, -38.5], [53.7, -38.4], [53.5, -26.6], [45.9, -26.8]], [[54.2, -38.4], [60.9, -38.3], [60.7, -26.0], [54.0, -26.1]], [[103.7, 64.8], [103.7, 73.6], [92.5, 73.7], [92.5, 64.9]], [[103.7, 74.4], [103.7, 81.8], [90.9, 81.8], [90.9, 74.5]], [[103.7, 82.6], [103.8, 88.5], [93.7, 88.5], [93.7, 82.6]], [[103.8, 89.1], [103.8, 97.0], [90.6, 97.1], [90.6, 89.2]], [[103.8, 97.8], [103.8, 106.2], [94.3, 106.2], [94.3, 97.8]], [[103.8, 107.0], [103.9, 114.1], [93.0, 114.1], [92.9, 107.0]], [[103.9, 114.5], [103.9, 122.6], [94.2, 122.6], [94.2, 114.6]]];
 var OUTER_NAMED_ROADS=[["文武一街", [[115.1, 39.5], [110.8, 39.4], [103.5, 39.4], [71.2, 39.3], [63.7, 39.3], [16.4, 39.1], [-3.7, 39.0], [-30.2, 38.9], [-75.9, 38.7], [-121.3, 38.8]]], ["中華三路", [[115.9, -49.9], [133.3, -51.1], [149.2, -51.3]]], ["中華三路", [[132.9, -70.9], [115.9, -61.5]]], ["中華三路", [[115.9, -61.5], [103.4, -61.6], [70.2, -62.0], [-56.3, -65.8], [-60.2, -66.0], [-76.2, -66.5], [-90.2, -66.7]]], ["中華三路", [[115.9, -49.9], [133.0, -40.0], [148.8, -39.8]]], ["小圓環", [[99.2, -105.2], [84.5, -94.1], [74.6, -78.8], [73.4, -74.4], [70.2, -62.0]]], ["六合二路", [[-76.1, -86.1], [-76.1, -77.3], [-76.2, -66.5], [-75.7, -51.6], [-75.7, -42.2], [-75.7, -37.9], [-75.7, -6.6], [-75.9, 38.7], [-75.9, 55.4], [-75.9, 67.7]]], ["永恆街", [[16.4, 39.1], [20.5, 182.0]]], ["中華三路", [[-94.2, -52.0], [-90.1, -51.9], [-75.7, -51.6], [-61.0, -51.5], [-23.4, -51.3], [71.0, -49.7], [99.0, -49.7], [103.1, -49.8], [115.9, -49.9]]], ["中正四路", [[115.9, -61.5], [115.9, -49.9]]], ["中正四路", [[115.9, -49.9], [115.8, -37.0], [115.7, -5.4], [115.2, 27.2], [115.2, 30.0], [115.1, 39.5], [115.2, 51.5], [115.5, 127.4], [115.7, 161.8]]], ["中正四路", [[116.1, -93.9], [116.0, -89.0], [115.9, -61.5]]], ["中華三路", [[132.7, -61.5], [115.9, -61.5]]], ["中正四路", [[132.8, 56.3], [132.8, 52.9], [132.9, 39.5], [132.9, 30.3], [133.1, -5.0], [133.0, -32.5], [133.0, -36.3], [133.0, -40.0], [133.3, -51.1], [132.7, -61.5]]], ["小圓環", [[133.1, -5.0], [138.5, -6.9], [146.1, -9.7], [155.7, -15.5], [168.4, -29.3]]], ["小圓環", [[71.0, -49.7], [72.2, -44.4], [72.8, -41.6], [81.1, -25.8], [94.2, -13.5], [110.2, -6.4], [112.1, -6.1], [115.7, -5.4]]], ["文武二街", [[158.2, 39.7], [140.0, 39.6], [132.9, 39.5], [115.1, 39.5]]]];
 var outerState={loaded:0,failed:[],groups:{}};
 function loadOuterGLB(file,key,onDone){
   loadGLB('assets/'+file,false,function(gltf){
     var g=gltf.scene;g.name=key;
-    g.traverse(function(o){if(o.isMesh){o.receiveShadow=true;o.castShadow=false;}});
+    g.traverse(function(o){if(o.isMesh){o.receiveShadow=true;o.castShadow=(key==='buildings');}});
     scene.add(g);outerState.groups[key]=g;outerState.loaded++;
     if(onDone)onDone(g);
   },null,function(err){
@@ -1301,8 +1412,8 @@ function loadOuterRing(){
   loadOuterGLB('outer-roads-v26.glb','roads',function(){
     if(streetFallback)streetFallback.visible=false; /* Blender 街道換入後隱藏程序化門前段 */
   });
-  loadOuterGLB('outer-buildings-v26.glb','buildings');
-  loadOuterGLB('outer-lamps-props-v26.glb','props');
+  loadOuterGLB('outer-buildings-v28.glb','buildings');
+  loadOuterGLB('outer-lamps-props-v28.glb','props');
   loadVehicle('scooter');loadVehicle('car');
 }
 /* 載具狀態：停放位置在平面圖格系（文武一街人行道/路邊停車格） */
@@ -4259,7 +4370,7 @@ function drawMinimap(){
    玩家光標跟正面朝向；✕/Esc/M 關閉。 ===== */
 var mapW=900,mapH=900;
 var MAP_MAX_SCALE=160;  /* 放大看單台機台細節（px/格，內部解析度計） */
-var mapView={cx:SHOP_CENTER_MAP[0],cz:SHOP_CENTER_MAP[1],scale:56};
+var mapView={cx:SHOP_CENTER_MAP[0],cz:SHOP_CENTER_MAP[1],scale:56,rot:0}; /* rot: 地圖方位角（雙指扭轉） */
 function mapFitScale(){return Math.min(mapW/1500,mapH/1500);} /* 全圖：OSM ±600m 路網全入鏡 */
 function sizeFullMap(){
   var cv=document.getElementById('fullMapCanvas');
@@ -4277,6 +4388,7 @@ function drawFullMap(){
   sizeFullMap();clampMapView();
   var scale=mapView.scale,ox=mapW/2-mapView.cx*scale,oy=mapH/2-mapView.cz*scale;
   full.clearRect(0,0,mapW,mapH);full.fillStyle='#101a33';full.fillRect(0,0,mapW,mapH);
+  full.save();full.translate(mapW/2,mapH/2);full.rotate(mapView.rot);full.translate(-mapW/2,-mapH/2);
   drawPlanShape(full,scale,ox,oy,true,mapW,mapH);
   var pg=playerMapGrid();
   var ang=playerMapAngle();
@@ -4284,6 +4396,9 @@ function drawFullMap(){
   full.fillStyle='#fff';full.strokeStyle='#1250c8';full.lineWidth=3;
   full.beginPath();full.moveTo(0,-19);full.lineTo(12,15);full.lineTo(0,6);full.lineTo(-12,15);
   full.closePath();full.fill();full.stroke();full.restore();
+  full.restore();
+  var nd=document.getElementById('compassNeedle');
+  if(nd)nd.style.transform='rotate('+mapView.rot+'rad)';
 }
 function openMap(){
   /* 初始視野 = 小地圖原本顯示的範圍：玩家置中、短邊跨距同 MINI_SPAN 格 */
@@ -4301,27 +4416,34 @@ document.getElementById('minimapWrap').addEventListener('pointerdown',function(e
 document.getElementById('fullMapClose').addEventListener('pointerdown',function(e){
   e.preventDefault();e.stopPropagation();toggleMap();
 });
+document.getElementById('mapCompass').addEventListener('pointerdown',function(e){
+  e.preventDefault();e.stopPropagation();mapView.rot=0;drawFullMap(); /* 回正北方 */
+});
 addEventListener('keydown',function(e){
   if(!document.body.classList.contains('mapOpen'))return;
   if(e.code==='Escape')toggleMap();
   else if(e.code==='Equal'||e.code==='NumpadAdd'){mapView.scale*=1.3;clampMapView();drawFullMap();}
   else if(e.code==='Minus'||e.code==='NumpadSubtract'){mapView.scale/=1.3;clampMapView();drawFullMap();}
-  else if(e.code==='Digit0'){mapView.cx=SHOP_CENTER_MAP[0];mapView.cz=SHOP_CENTER_MAP[1];mapView.scale=mapFitScale();clampMapView();drawFullMap();}
+  else if(e.code==='Digit0'){mapView.cx=SHOP_CENTER_MAP[0];mapView.cz=SHOP_CENTER_MAP[1];mapView.scale=mapFitScale();mapView.rot=0;clampMapView();drawFullMap();}
+  else if(e.code==='KeyQ'){mapView.rot-=Math.PI/12;drawFullMap();}
+  else if(e.code==='KeyE'){mapView.rot+=Math.PI/12;drawFullMap();}
+  else if(e.code==='KeyR'){mapView.rot=0;drawFullMap();}
 });
 (function(){
   var cv=document.getElementById('fullMapCanvas');
-  var ptrs=new Map(),pinchD=0;
+  var ptrs=new Map(),pinchD=0,pinchAng=0;
   function toCanvas(e){
     var r=cv.getBoundingClientRect();
     return [(e.clientX-r.left)*mapW/r.width,(e.clientY-r.top)*mapH/r.height];
   }
   function zoomAt(px,py,factor){
     /* 以指標下世界點為錨縮放，縮放時該點不漂移 */
-    var wx=mapView.cx+(px-mapW/2)/mapView.scale;
-    var wz=mapView.cz+(py-mapH/2)/mapView.scale;
+    var dxp=px-mapW/2,dyp=py-mapH/2,cr=Math.cos(-mapView.rot),sr=Math.sin(-mapView.rot);
+    var wx=mapView.cx+(dxp*cr-dyp*sr)/mapView.scale;
+    var wz=mapView.cz+(dxp*sr+dyp*cr)/mapView.scale;
     mapView.scale=Math.max(mapFitScale(),Math.min(MAP_MAX_SCALE,mapView.scale*factor));
-    mapView.cx=wx-(px-mapW/2)/mapView.scale;
-    mapView.cz=wz-(py-mapH/2)/mapView.scale;
+    mapView.cx=wx-(dxp*cr-dyp*sr)/mapView.scale;
+    mapView.cz=wz-(dxp*sr+dyp*cr)/mapView.scale;
     clampMapView();drawFullMap();
   }
   cv.addEventListener('wheel',function(e){
@@ -4337,6 +4459,7 @@ addEventListener('keydown',function(e){
     if(ptrs.size===2){
       var a=Array.from(ptrs.values());
       pinchD=Math.max(1,Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]));
+      pinchAng=Math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]);
     }
   });
   cv.addEventListener('pointermove',function(e){
@@ -4347,11 +4470,16 @@ addEventListener('keydown',function(e){
       var a=Array.from(ptrs.values());
       var d=Math.max(1,Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]));
       var mid=[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2];
+      var ang2=Math.atan2(a[1][1]-a[0][1],a[1][0]-a[0][0]);
+      var dAng=ang2-pinchAng;
+      while(dAng>Math.PI)dAng-=2*Math.PI;while(dAng<-Math.PI)dAng+=2*Math.PI;
+      mapView.rot+=dAng;pinchAng=ang2; /* 雙指扭轉方位 */
       if(pinchD>0)zoomAt(mid[0],mid[1],d/pinchD); /* 雙指捏合縮放 */
-      pinchD=d;
+      pinchD=d;drawFullMap();
     }else if(ptrs.size===1){
-      mapView.cx-=(cur[0]-prev[0])/mapView.scale; /* 拖曳平移 */
-      mapView.cz-=(cur[1]-prev[1])/mapView.scale;
+      var pdx=cur[0]-prev[0],pdy=cur[1]-prev[1],pc=Math.cos(-mapView.rot),ps=Math.sin(-mapView.rot);
+      mapView.cx-=(pdx*pc-pdy*ps)/mapView.scale; /* 拖曳平移（依方位） */
+      mapView.cz-=(pdx*ps+pdy*pc)/mapView.scale;
       clampMapView();drawFullMap();
     }
   });
@@ -4812,6 +4940,7 @@ function animate(){
   var rightX=-fwdZ,rightZ=fwdX;
   var running=runHeld||keys.ShiftLeft||keys.ShiftRight;
   var speed=(running?5.6:3.1)*len;
+  updateDayNight(dt);
   if(driving){updateDriving(dt);}
   else player.speedSm+=(speed-player.speedSm)*Math.min(1,dt*9);
   if(!driving&&len>0.05){
@@ -4942,7 +5071,7 @@ window.__game={player:player,keys:keys,colliders:colliders,PLAN:PLAN,CABINETS:CA
   playEmote:startEmote,emoteState:function(){return playerEmote.id;},
   npcPending:function(){return npcQueue.length;},npcAI:npcAI,cabScreens:cabScreens,cityZones:cityZones,
   mapView:mapView,toggleMap:toggleMap,openMap:openMap,drawFullMap:drawFullMap,MINI_SPAN:MINI_SPAN,osmStats:OSM_STATS,osmRoads:OSM_ROADS.length,
-  shopMap:SHOP_MAP,shopToMap:shopToMap,playerGrid:playerGrid,playerMapGrid:playerMapGrid,playerMapAngle:playerMapAngle,version:'v26 外圍第一圈・載具版',
+  shopMap:SHOP_MAP,shopToMap:shopToMap,playerGrid:playerGrid,playerMapGrid:playerMapGrid,playerMapAngle:playerMapAngle,version:'v28 建築類型・日夜版',dn:dn,setHour:function(h){dn.hour=h;dn.mode='pause';applyDayNight();},
   outerStats:OUTER_STATS,outerState:outerState,vehicles:vehicles,
   driving:function(){return driving?driving.type:null;},
   enterVehicle:function(t){if(vehicles[t]&&vehicles[t].loaded)enterVehicle(vehicles[t]);},
