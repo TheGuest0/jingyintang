@@ -87,6 +87,10 @@
 <div id="app"></div>
 <div id="loading"><div>靜音堂 一號店　載入中…</div><div id="loadBarWrap"><div id="loadBar"></div></div><div id="loadMsg">建立場景中，馬上進場（人物、全部機台、招牌、櫃檯與 32 類道具模型會在進場後陸續載入）</div></div>
 <div id="loadStatus"></div>
+<div id="portalFade" style="position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:linear-gradient(180deg,rgba(10,18,44,.25),rgba(10,18,44,.92));opacity:0;transition:opacity .9s;pointer-events:none;text-align:center">
+  <div style="font-size:30px;font-weight:900;letter-spacing:.14em;text-shadow:0 2px 14px rgba(0,0,0,.8)">前往高雄市區</div>
+  <div style="font-size:16px;color:#bfe6ff">文武一街 → 探索高雄全市開放世界，載入中…</div>
+</div>
 <script>
 /* 進場保險絲：主程式若卡住/出錯，載入畫面最晚 15 秒自動放行，不無限等待 */
 window.__bootErrors=[];
@@ -1407,8 +1411,8 @@ function makeScreenTex(w,h){
   return {cv:cv,g:cv.getContext('2d'),tex:tex,last:0};
 }
 cabScreens.miamia=makeScreenTex(320,320);
-cabScreens.chunisum=makeScreenTex(256,352);
-cabScreens.sond=makeScreenTex(256,340);
+cabScreens.chunisum=makeScreenTex(512,288); /* 16:9 橫向 */
+cabScreens.sond=makeScreenTex(256,360);
 /* v21：太鼓 / DDP / Danserush 原創動態畫面，同時遮蓋使用者模型自帶官方字樣 */
 cabScreens.taiko=makeScreenTex(384,288);
 cabScreens.ddp=makeScreenTex(384,256);
@@ -1418,16 +1422,22 @@ var screenGroups=[]; /* {type,group} 供距離判斷 */
 function addCabScreen(type,group){
   var mat=new THREE.MeshBasicMaterial({map:cabScreens[type].tex,toneMapped:false});
   if(type==='miamia'){
-    [-0.49,0.49].forEach(function(cx){
-      var m=new THREE.Mesh(new THREE.CircleGeometry(0.335,40),mat);
-      m.position.set(cx,1.06,0.345);group.add(m);
+    /* 實測圓屏：圓心 (±0.502,1.218)、半徑 0.235，面板斜面 dz/dy=-0.357（rx=-0.343）；
+       圓面貼在面板孔內（z=0.17），不溢出按鍵環、不懸空 */
+    [-0.502,0.502].forEach(function(cx){
+      var m=new THREE.Mesh(new THREE.CircleGeometry(0.232,48),mat);
+      m.position.set(cx,1.218,0.172);m.rotation.x=-0.343;group.add(m);
     });
   }else if(type==='chunisum'){
-    var m2=new THREE.Mesh(new THREE.PlaneGeometry(0.6,0.82),mat);
-    m2.position.set(0,1.47,0.31);m2.rotation.x=-0.1;group.add(m2);
+    /* 實測螢幕 = 滑條上方 45° 斜面 moniterside：寬 0.706、斜長 0.405（≈16:9），
+       中心 (0,1.087,-0.057)、rx=-0.79；畫面 0.69x0.388 貼合內框 */
+    var m2=new THREE.Mesh(new THREE.PlaneGeometry(0.69,0.388),mat);
+    m2.position.set(0,1.091,-0.050);m2.rotation.x=-0.79;group.add(m2);
   }else if(type==='sond'){
-    var m3=new THREE.Mesh(new THREE.PlaneGeometry(0.74,0.98),mat);
-    m3.position.set(0,1.52,0.33);m3.rotation.x=-0.08;group.add(m3);
+    /* 實測主螢幕內框：寬 0.57、高 0.80，中心 y=1.43，斜面 dz/dy=-0.24（rx=-0.236），
+       面 z=-0.103 貼齊灰色螢幕面 */
+    var m3=new THREE.Mesh(new THREE.PlaneGeometry(0.57,0.80),mat);
+    m3.position.set(0,1.43,-0.103);m3.rotation.x=-0.236;group.add(m3);
   }else if(type==='taiko'){
     /* 螢幕（模型 local z=-0.29）+ 頂部招牌 + 下方正面/側面原創祭典圖遮官方字樣 */
     var mt1=new THREE.Mesh(new THREE.PlaneGeometry(0.76,0.58),mat);
@@ -1481,7 +1491,7 @@ function screenOccupied(type){
   return cabSlots.some(function(s){return s.type===cabType&&s.occupant;});
 }
 function drawMiamiaScreen(t,playing){
-  var s=cabScreens.miamia,g=s.g,W=320,H=320,cx=160,cy=168;
+  var s=cabScreens.miamia,g=s.g,W=320,H=320,cx=160,cy=160;
   var bg=g.createRadialGradient(cx,cy,20,cx,cy,190);
   bg.addColorStop(0,'#2a1a4e');bg.addColorStop(0.6,'#1a2a6e');bg.addColorStop(1,'#0c1230');
   g.fillStyle=bg;g.fillRect(0,0,W,H);
@@ -1548,80 +1558,66 @@ function drawMiamiaScreen(t,playing){
   s.tex.needsUpdate=true;
 }
 function drawChunisumScreen(t,playing){
-  var s=cabScreens.chunisum,g=s.g,W=256,H=352;
+  /* 16:9 橫向遊戲畫面：16 軌橫向鋪滿，音符由上落向底部滑條判定線 */
+  var s=cabScreens.chunisum,g=s.g,W=512,H=288;
   var bg=g.createLinearGradient(0,0,0,H);
   bg.addColorStop(0,'#160a33');bg.addColorStop(0.7,'#241055');bg.addColorStop(1,'#3a1470');
   g.fillStyle=bg;g.fillRect(0,0,W,H);
-  /* 軌道（透視收窄） */
-  var topY=44,botY=302;
-  for(var lane=0;lane<=8;lane++){
-    var tx=58+lane*17.5,bx=8+lane*30;
-    g.beginPath();g.moveTo(tx,topY);g.lineTo(bx,botY);
-    g.strokeStyle='rgba(180,140,255,.4)';g.lineWidth=1.5;g.stroke();
+  var topY=36,botY=248,laneW=W/16;
+  g.fillStyle='rgba(90,40,180,.30)';g.fillRect(0,topY,W,botY-topY);
+  for(var lane=0;lane<=16;lane++){
+    g.beginPath();g.moveTo(lane*laneW,topY);g.lineTo(lane*laneW,botY);
+    g.strokeStyle='rgba(180,140,255,.35)';g.lineWidth=1.2;g.stroke();
   }
-  g.fillStyle='rgba(90,40,180,.35)';
-  g.beginPath();g.moveTo(58,topY);g.lineTo(198,topY);g.lineTo(248,botY);g.lineTo(8,botY);
-  g.closePath();g.fill();
-  /* 滑條判定區光效 */
   var glow=0.55+0.35*Math.sin(t*6);
-  var sg=g.createLinearGradient(0,botY-16,0,botY+22);
+  var sg=g.createLinearGradient(0,botY-14,0,botY+20);
   sg.addColorStop(0,'rgba(190,90,255,0)');
   sg.addColorStop(0.5,'rgba(220,140,255,'+glow+')');
   sg.addColorStop(1,'rgba(120,60,255,0)');
-  g.fillStyle=sg;g.fillRect(4,botY-16,W-8,40);
-  g.fillStyle='#e9d5ff';g.fillRect(4,botY-2,W-8,4);
+  g.fillStyle=sg;g.fillRect(0,botY-14,W,36);
+  g.fillStyle='#e9d5ff';g.fillRect(0,botY-2,W,4);
   if(playing){
-    /* 下落音符 */
-    for(var n=0;n<16;n++){
-      var ph=((t*0.62+n/16)%1);
-      var nl=(n*5)%8;
-      var y=topY+ph*(botY-topY);
-      var lx=(58+nl*17.5)+(8+nl*30-(58+nl*17.5))*ph;
-      var wdt=14+ph*15;
+    for(var n=0;n<22;n++){
+      var ph=((t*0.62+n/22)%1),nl=(n*5)%14;
+      var y=topY+ph*(botY-topY),lx=nl*laneW;
       g.fillStyle=n%4===0?'#ffd23c':(n%4===1?'#ff5fc8':(n%4===2?'#5fd2ff':'#b78cff'));
       g.shadowColor=g.fillStyle;g.shadowBlur=10;
       g.beginPath();
-      if(g.roundRect)g.roundRect(lx+2,y-4,wdt,8,4);else g.rect(lx+2,y-4,wdt,8);
+      if(g.roundRect)g.roundRect(lx+3,y-5,laneW*2-6,10,5);else g.rect(lx+3,y-5,laneW*2-6,10);
       g.fill();g.shadowBlur=0;
     }
-    /* HOLD 長條 */
     var hph=((t*0.3)%1);
     g.fillStyle='rgba(95,210,255,.75)';g.shadowColor='#5fd2ff';g.shadowBlur=12;
-    g.fillRect(112,topY+hph*120,26,86);g.shadowBlur=0;
-    /* AIR 上飄音符 */
+    g.fillRect(W*0.58,topY+hph*90,laneW*2,72);g.shadowBlur=0;
     for(var a2=0;a2<3;a2++){
-      var aph=((t*0.5+a2/3)%1);
-      var ax=60+a2*64,ay=botY-aph*150;
+      var aph=((t*0.5+a2/3)%1),ax=90+a2*160,ay=botY-aph*130;
       g.fillStyle='#7dffb0';g.shadowColor='#7dffb0';g.shadowBlur=12;
-      g.beginPath();g.moveTo(ax,ay-13);g.lineTo(ax+13,ay+8);g.lineTo(ax-13,ay+8);
+      g.beginPath();g.moveTo(ax,ay-14);g.lineTo(ax+15,ay+9);g.lineTo(ax-15,ay+9);
       g.closePath();g.fill();g.shadowBlur=0;
     }
-    g.textAlign='center';
-    g.fillStyle='#fff';g.font='900 27px sans-serif';
+    g.textAlign='center';g.fillStyle='#fff';g.font='900 34px sans-serif';
     g.shadowColor='#b78cff';g.shadowBlur=12;
-    g.fillText(Math.floor(t*2)%3===0?'CRITICAL':'JUSTICE',W/2,150);
-    g.shadowBlur=0;
-    g.font='800 21px sans-serif';g.fillText((240+((t*9)|0)%420)+' COMBO',W/2,180);
-    g.fillStyle='rgba(255,255,255,.92)';g.font='700 15px monospace';
+    g.fillText(Math.floor(t*2)%3===0?'CRITICAL':'JUSTICE',W/2,128);g.shadowBlur=0;
+    g.font='800 24px sans-serif';g.fillText((240+((t*9)|0)%420)+' COMBO',W/2,162);
+    g.fillStyle='rgba(255,255,255,.92)';g.font='700 17px monospace';
     g.fillText('SCORE '+(1002450+((t*2311)|0)%80000),W/2,26);
   }else{
-    g.textAlign='center';
-    g.fillStyle='#c9a6ff';g.font='900 30px sans-serif';
-    g.shadowColor='#8a4dff';g.shadowBlur=16;
-    g.fillText('CHUNISUM',W/2,150);g.shadowBlur=0;
-    g.fillStyle='#e9d5ff';g.font='700 16px sans-serif';
-    if(Math.floor(t*1.4)%2)g.fillText('TOUCH TO START',W/2,186);
+    g.textAlign='center';g.fillStyle='#c9a6ff';g.font='900 52px sans-serif';
+    g.shadowColor='#8a4dff';g.shadowBlur=18;
+    g.fillText('CHUNISUM',W/2,140);g.shadowBlur=0;
+    g.fillStyle='#e9d5ff';g.font='700 20px sans-serif';
+    if(Math.floor(t*1.4)%2)g.fillText('TOUCH TO START',W/2,182);
   }
   g.textAlign='center';g.fillStyle='rgba(220,190,255,.95)';
-  g.font='800 16px sans-serif';g.fillText('CHUNISUM',W/2,H-14);
+  g.font='800 17px sans-serif';g.fillText('CHUNISUM',W/2,H-12);
   s.tex.needsUpdate=true;
 }
 function drawSondScreen(t,playing){
-  var s=cabScreens.sond,g=s.g,W=256,H=340;
+  var s=cabScreens.sond,g=s.g,W=256,H=360;
   var bg=g.createLinearGradient(0,0,0,H);
   bg.addColorStop(0,'#04140c');bg.addColorStop(0.7,'#07231a');bg.addColorStop(1,'#0a3320');
   g.fillStyle=bg;g.fillRect(0,0,W,H);
-  var topY=42,botY=292;
+  var topY=42,botY=312;
   /* 六軌道 */
   for(var lane=0;lane<=6;lane++){
     var tx=64+lane*21.3,bx=28+lane*33.3;
@@ -3330,6 +3326,30 @@ interactables.push({name:'展示櫃',desc:'櫃檯南端玻璃展示櫃裡放著�
 interactables.push({name:'休息區',desc:'長椅休息區，排隊等機台或吃東西都坐這邊。',gx:7.1,gz:30.9});
 interactables.push({name:'置物櫃',desc:'置物櫃可以放包包和外套，打機前先寄放。',gx:1.6,gz:15.9});
 interactables.push({name:'出入口',desc:'感應自動門，靠近就會開。半夜要用儲值卡進門。',gx:12.6,gz:34.6});
+/* ===== 探索高雄傳送點：店外街道南側（文武一街），走出店門過街即達 =====
+   檔案分開、世界連通：E 互動或走到街道邊界自動淡出載入高雄全市開放世界
+   （相對連結 ../gao-xiong-quan-shi-kai-fang-shi-jie/，artifact 與 GitHub Pages
+   同層相對路徑皆通），保留暱稱/房號，出生點參數 spawn=wenwu（文武一街店面外）。 */
+interactables.push({name:'探索高雄',desc:'',gx:13.3,gz:39.6,portal:true});
+(function kaohsiungPortal(){
+  var g=new THREE.Group();scene.add(g);
+  var px=X(13.3),pz=Z(39.9);
+  [-1.7,1.7].forEach(function(dx){
+    cyl(g,0.055,0.07,3.1,0x2c3e5e,px+dx,1.55,pz,{metal:0.6,rough:0.35});
+    sph(g,0.11,0x7fd4ff,px+dx,3.16,pz,{emissive:0x2a9dff,ei:1.4});
+  });
+  box(g,3.9,0.78,0.12,0x10264e,px,2.78,pz,0,{rough:0.4,emissive:0x123a7a,ei:0.55});
+  plane(g,3.7,0.66,texMat(textTex(['探索高雄','文武一街 → 高雄市區'],'#10264e','#eaf6ff','#2a9dff'),0.85),
+    px,2.78,pz-0.075,{ry:Math.PI});
+  plane(g,3.7,0.66,texMat(textTex(['探索高雄','文武一街 → 高雄市區'],'#10264e','#eaf6ff','#2a9dff'),0.85),
+    px,2.78,pz+0.075,{});
+  var ring=new THREE.Mesh(new THREE.RingGeometry(1.15,1.42,48),
+    new THREE.MeshBasicMaterial({color:0x5fd2ff,transparent:true,opacity:0.75,side:THREE.DoubleSide,toneMapped:false}));
+  ring.rotation.x=-Math.PI/2;ring.position.set(px,0.03,pz);g.add(ring);
+  var beam=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.25,3.0,32,1,true),
+    new THREE.MeshBasicMaterial({color:0x7fd4ff,transparent:true,opacity:0.10,side:THREE.DoubleSide,depthWrite:false}));
+  beam.position.set(px,1.5,pz);g.add(beam);
+})();
 yuCloth=(function(){
   var CL=new Part();
   CL.ell(0xf2f2f4,0,-0.03,0,0.055,0.02,0.07);
@@ -3717,9 +3737,28 @@ function nearestInteract(){
   });
   return best;
 }
+var portalGoing=false;
+function kaohsiungURL(){
+  var q='?from=jingyintang&spawn=wenwu&room='+encodeURIComponent(
+    (typeof mpRoom!=='undefined'&&mpRoom)||'public')+
+    '&nick='+encodeURIComponent((typeof mpNick!=='undefined'&&mpNick)||'');
+  return '../gao-xiong-quan-shi-kai-fang-shi-jie/'+q;
+}
+function goKaohsiung(){
+  if(portalGoing)return;portalGoing=true;
+  var fade=document.getElementById('portalFade');
+  if(fade){fade.style.display='flex';
+    requestAnimationFrame(function(){fade.style.opacity='1';});}
+  setLoadStatus('前往高雄市區，載入高雄全市開放世界…',true);
+  var dry=false;
+  try{dry=new URLSearchParams(location.search).get('portal')==='dry';}catch(e){}
+  if(dry){portalGoing=false;return;} /* 驗證用：只顯示淡出提示不跳轉 */
+  setTimeout(function(){location.assign(kaohsiungURL());},950);
+}
 function tryInteract(){
   if(document.body.classList.contains('dialogOpen')){closeDialog();return;}
   if(!nearTarget)return;
+  if(nearTarget.portal){goKaohsiung();return;}
   if(nearTarget.door){
     nearTarget.door.target=nearTarget.door.target?0:1;
     openDialog(nearTarget.name,nearTarget.door.target?'門開了，裡面有馬桶和洗手台。':'門關上了。');
@@ -3842,8 +3881,9 @@ function drawMinimap(){
   mini.clearRect(0,0,S,S);
   mini.fillStyle='#0d1526';mini.fillRect(0,0,S,S);
   drawPlanShape(mini,scale,S/2-pg[0]*scale,S/2-pg[1]*scale,false);
-  /* 玩家箭頭（置中，朝向鏡頭方向） */
-  var ang=Math.atan2(Math.sin(player.yaw),-Math.cos(player.yaw));
+  /* 玩家光標（置中）：跟隨主角正面朝向 player.face（角色面向），不是鏡頭 yaw；
+     face 前向量 (sin,cos) 對應地圖 (東,南)，箭頭原朝上，旋轉角 = atan2(sin,-cos) */
+  var ang=Math.atan2(Math.sin(player.face),-Math.cos(player.face));
   mini.save();mini.translate(S/2,S/2);mini.rotate(ang);
   mini.fillStyle='#fff';mini.strokeStyle='#1250c8';mini.lineWidth=2.5;
   mini.beginPath();mini.moveTo(0,-21);mini.lineTo(13,16);mini.lineTo(0,7);mini.lineTo(-13,16);
@@ -3854,8 +3894,12 @@ function drawFullMap(){
   full.clearRect(0,0,S,S);full.fillStyle='#101a33';full.fillRect(0,0,S,S);
   drawPlanShape(full,scale,scale*1.5,scale*1.0,true);
   var pg=playerGrid();
+  /* 全圖玩家標記同理：箭頭跟隨主角正面朝向 player.face */
+  var ang=Math.atan2(Math.sin(player.face),-Math.cos(player.face));
+  full.save();full.translate(scale*1.5+pg[0]*scale,scale*1.0+pg[1]*scale);full.rotate(ang);
   full.fillStyle='#fff';full.strokeStyle='#1250c8';full.lineWidth=3;
-  full.beginPath();full.arc(scale*1.5+pg[0]*scale,scale*1.0+pg[1]*scale,11,0,7);full.fill();full.stroke();
+  full.beginPath();full.moveTo(0,-19);full.lineTo(12,15);full.lineTo(0,6);full.lineTo(-12,15);
+  full.closePath();full.fill();full.stroke();full.restore();
 }
 function toggleMap(){
   document.body.classList.toggle('mapOpen');
@@ -4332,6 +4376,9 @@ function animate(){
   charMixers.forEach(function(mx){mx.update(dt);}); /* 人物 GLB 動畫（換入後才有） */
   /* 自動滑門感應 */
   var pg=playerGrid();
+  /* 走到街道邊界（南側過街底 / 街道東西兩端）自動前往高雄市區 */
+  if(!portalGoing&&(pg[1]>40.5||(pg[1]>33&&pg[1]<40.5&&(pg[0]<-5.8||pg[0]>35.8))))
+    goKaohsiung();
   var nearDoor=(Math.abs(pg[0]-13.3)<3.4/SCALE&&Math.abs(pg[1]-32)<3.2/SCALE)||npcNearDoor;
   doorOpen+=((nearDoor?1:0)-doorOpen)*Math.min(1,dt*5);
   slideDoors.forEach(function(d){d.g.position.x=d.base+d.sd*doorOpen*1.32*SCALE;});
@@ -4344,7 +4391,7 @@ function animate(){
   if(!document.body.classList.contains('dialogOpen')){
     nearTarget=nearestInteract();
     if(nearTarget){
-      promptEl.innerHTML='<b>E</b>'+(nearTarget.door?'開關 ':(nearTarget.npc?'對話 ':'查看 '))+nearTarget.name;
+      promptEl.innerHTML='<b>E</b>'+(nearTarget.portal?'前往 ':(nearTarget.door?'開關 ':(nearTarget.npc?'對話 ':'查看 ')))+nearTarget.name;
       promptEl.style.display='block';
     }else promptEl.style.display='none';
   }
@@ -4371,7 +4418,8 @@ function animate(){
   var camY=player.y+1.35+(camH-1.35)*Math.max(frac,0.35);
   camera.position.set(camX,Math.max(camY,0.55),camZ);
   camera.lookAt(player.x,player.y+1.12,player.z);
-  if((frameNo++%3)===0)drawMinimap();
+  if((frameNo++%3)===0){drawMinimap();
+    if(document.body.classList.contains('mapOpen'))drawFullMap();}
   renderer.render(scene,camera);
   if(dt>0)fpsEMA+=(1/Math.max(dt,0.001)-fpsEMA)*0.05;
   /* miamia LOD 距離切換（每 0.3 秒檢查一次） */
@@ -4415,6 +4463,8 @@ window.__game={player:player,keys:keys,colliders:colliders,PLAN:PLAN,CABINETS:CA
       log:mpEl.mpLog.textContent,status:mpEl.mpStatus.textContent};},
     sendChat:function(text){mpEl.mpChat.value=text;mpLastChatSend=0;mpSendChat();}},
   playEmote:startEmote,emoteState:function(){return playerEmote.id;},
+  goKaohsiung:goKaohsiung,kaohsiungURL:kaohsiungURL,
+  portalGoing:function(){return portalGoing;},
   npcPending:function(){return npcQueue.length;},npcAI:npcAI,cabScreens:cabScreens,
   renderInfo:function(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     fps:Math.round(fpsEMA),dpr:DPR,entered:entered,
