@@ -73,7 +73,7 @@ window.__bootTimer=setTimeout(function(){
 },15000);
 </script>
 <div class="hud" id="minimapWrap" title="全圖"><canvas id="minimap" width="296" height="296"></canvas></div>
-<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v11 全模型換裝版</div></div>
+<div class="hud" id="zoneBox"><div class="shop">靜音堂 一號店</div><div id="zoneName">店外</div><div id="ver">v12 使用者模型換裝版</div></div>
 <button type="button" class="hud" id="prompt" aria-label="互動"></button>
 <div class="hud" id="dialog"><button id="dialogClose" aria-label="關閉">✕</button><h2 id="dialogTitle"></h2><p id="dialogBody"></p><div class="closeHint">點一下關閉</div></div>
 <div class="touchUI" id="joyBase"><div id="joyKnob"></div></div>
@@ -763,13 +763,14 @@ addCollider(28.25,24.6,2,0.9);
    雙版皆失敗才用簡易代替。距離 LOD：近處 hi（全場最多 4 台、每種最多 2 台），
    遠處 lod；共用 geometry/material（clone 只複製節點）。 */
 var MODEL_TYPES={
-  'chunisum':      {label:'CHUNISUM',    w:1.12, d:1.01,  off:0.025, hiTris:279312, loTris:56559},
-  'sond-volteks':  {label:'SOND VOLTEKS',w:1.149,d:1.045, off:0.043, hiTris:48076,  loTris:19671},
+  'chunisum':      {label:'CHUNISUM',    w:0.836,d:1.001, off:0,     hiTris:4601,   loTris:1645, plain:'assets/chunisum-plain.glb'}, /* 使用者 edgythm 模型（貼圖缺失已修復平色） */
+  'sond-volteks':  {label:'SOND VOLTEKS',w:1.373,d:0.991, off:0,     hiTris:7721,   loTris:3859}, /* 使用者模型 raw 版（web 版含 KTX2 貼圖、載入器不支援，LOD 由 raw 減面重產無 KTX2） */
   'beatmenia-iidy':{label:'beatmenia IIDY',w:1.556,d:1.054,off:0.047, hiTris:55712,  loTris:25929},
   'jubeet':        {label:'jubeet',      w:0.899,d:0.949, off:-0.05, hiTris:26044,  loTris:13226},
   'popm':          {label:"pop'm",       w:1.08, d:1.034, off:0.057, hiTris:71912,  loTris:24036},
   'nostalgea':     {label:'Nostalgea',   w:1.14, d:1.084, off:0.062, hiTris:48572,  loTris:23589},
-  'gitadota':      {label:'GITADOTA',    w:2.372,d:1.41,  off:0.165, hiTris:43708,  loTris:25377},
+  'gitadota':      {label:'GITADOTA GuitarFreeks',w:1.124,d:1.044,off:-0.018,hiTris:11050,loTris:6048}, /* 既有合併模型切出吉他半邊（幾何不動） */
+  'gitadota-drum': {label:'GITADOTA DrumMenya',w:1.263,d:1.43,off:0,hiTris:33310,loTris:7270,plain:'assets/gitadota-drum-plain.glb'}, /* 使用者鼓組模型 */
   'taiko':         {label:'太鼓之達仁',  w:1.602,d:1.276, off:0.158, xoff:0.081, hiTris:118920, loTris:31200},
   'ddp':           {label:'DDP',         w:1.72, d:1.975, off:0.018, hiTris:44188,  loTris:24675},
   'danserush':     {label:'Danserush Stardam',w:1.88,d:2.035,off:0.088,hiTris:63900, loTris:26596},
@@ -777,7 +778,7 @@ var MODEL_TYPES={
   'counter':       {label:'櫃檯',        w:5.961,d:1.27,  off:0.175, hiTris:135024, loTris:52185}
 };
 var modelSlots=[];
-var modelState={total:24,settled:0,loaded:0,failed:[],byType:{},done:false};
+var modelState={total:Object.keys(MODEL_TYPES).length*2,settled:0,loaded:0,failed:[],byType:{},done:false};
 Object.keys(MODEL_TYPES).forEach(function(t){
   modelState.byType[t]={hi:'pending',lo:'pending',error:null};
 });
@@ -871,7 +872,7 @@ function modelProgressText(){
   if(modelState.failed.length){
     var names=modelState.failed.map(function(f){
       return MODEL_TYPES[f.type].label+(f.kind==='hi'?'(高面數)':'(LOD)');}).join('、');
-    statusParts.errorModel='模型載入失敗 '+modelState.failed.length+'/24：'+names+
+    statusParts.errorModel='模型載入失敗 '+modelState.failed.length+'/'+modelState.total+'：'+names+
       '（已用另一版本或簡易機台代替）';
   }else statusParts.errorModel='';
   refreshLoadStatus();
@@ -882,10 +883,10 @@ function loadModelGLBs(){
       modelLoadFailed(t,'lo',new Error('GLTFLoader 未載入'));
       modelLoadFailed(t,'hi',new Error('GLTFLoader 未載入'));
     });
-    modelState.settled=24;modelState.done=true;modelProgressText();return;
+    modelState.settled=modelState.total;modelState.done=true;modelProgressText();return;
   }
   var order=['sign','counter','chunisum','sond-volteks','taiko','ddp','danserush',
-             'gitadota','beatmenia-iidy','popm','nostalgea','jubeet'];
+             'gitadota','gitadota-drum','beatmenia-iidy','popm','nostalgea','jubeet'];
   /* 招牌在出生視角內，LOD 後立刻補高面數；其餘先全部 LOD 再補高面數 */
   var jobs=[['sign','lo'],['sign','hi']];
   order.slice(1).forEach(function(t){jobs.push([t,'lo']);});
@@ -895,19 +896,19 @@ function loadModelGLBs(){
     if(i>=jobs.length){
       modelState.done=true;statusParts.model='';
       if(!modelState.failed.length){
-        statusParts.model='全部機台、招牌、櫃檯已換裝（24/24）';
+        statusParts.model='全部機台、招牌、櫃檯已換裝（'+modelState.total+'/'+modelState.total+'）';
         setTimeout(function(){
-          if(statusParts.model.indexOf('24/24')>=0){statusParts.model='';refreshLoadStatus();}
+          if(statusParts.model.indexOf(modelState.total+'/'+modelState.total)>=0){statusParts.model='';refreshLoadStatus();}
         },6000);
       }
       modelProgressText();return;
     }
     var type=jobs[i][0],kind=jobs[i][1],mt=MODEL_TYPES[type];
     var url='assets/'+type+(kind==='lo'?'-lod':'')+'.glb';
-    statusParts.model='機台模型載入中 '+modelState.settled+'/24（'+mt.label+
+    statusParts.model='機台模型載入中 '+modelState.settled+'/'+modelState.total+'（'+mt.label+
       (kind==='hi'?' 高面數':' LOD')+'）';
     refreshLoadStatus();
-    var settled=false;
+    var settled=false,triedPlain=false;
     var timer=setTimeout(function(){
       if(settled)return;settled=true;modelState.settled++;
       modelLoadFailed(type,kind,new Error(url+' 載入逾時 25 秒'));
@@ -923,13 +924,31 @@ function loadModelGLBs(){
       },
       function(ev){
         if(ev&&ev.total&&!settled){
-          statusParts.model='機台模型載入中 '+modelState.settled+'/24（'+mt.label+
+          statusParts.model='機台模型載入中 '+modelState.settled+'/'+modelState.total+'（'+mt.label+
             (kind==='hi'?' 高面數':' LOD')+' '+Math.round(ev.loaded/ev.total*100)+'%）';
           refreshLoadStatus();
         }
       },
       function(err){
-        if(settled)return;settled=true;clearTimeout(timer);
+        if(settled)return;
+        if(mt.plain&&!triedPlain){ /* meshopt 解碼不可用等錯誤：改抓無壓縮版，不計失敗 */
+          triedPlain=true;clearTimeout(timer);
+          if(window.console)console.warn('模型改抓無壓縮版',mt.label,kind,String((err&&err.message)||err));
+          loadGLBAbsolute(mt.plain,false,
+            function(gltf){
+              installModel(type,kind,gltf.scene);
+              if(settled){modelProgressText();return;}
+              settled=true;modelState.settled++;modelState.loaded++;
+              modelProgressText();next(i+1);
+            },null,
+            function(err2){
+              if(settled)return;settled=true;modelState.settled++;
+              modelLoadFailed(type,kind,err2);
+              modelProgressText();next(i+1);
+            });
+          return;
+        }
+        settled=true;clearTimeout(timer);
         modelState.settled++;
         modelLoadFailed(type,kind,err);
         modelProgressText();next(i+1);
@@ -1102,29 +1121,32 @@ var slideDoors=[];
 /* ===== 機台 builders（local: 正面朝 +z，玩家站在 +z） ===== */
 var interactables=[]; /* {name,desc,gx,gz} */
 var CAB={};
-/* ===== miamia：Blender 網頁版 GLB（miamia-web 274,272 面 / miamia-lod 102,886 面） =====
-   寬 1.74m 高 2.205m、正面朝 +Z、原點地面機身中心、地墊前緣 z=1.38（可踩）、
-   碰撞盒只包機身 1.74x0.95m（z -0.45..0.50）。四台共用同一份 geometry（clone 只複製節點）。
+/* ===== miamia：使用者 STEP 模型 GLB（miamia-user-web 105,020 面 / miamia-user-lod 36,936 面） =====
+   保持原比例不壓寬：寬 1.973m 高 2.205m、正面朝 +Z、原點地面中心、
+   機身 z -0.357..0.353、地墊前緣 z=1.145（可踩）、碰撞盒只包機身 1.973x0.71m。
+   四台中心照平面圖不移，間距已驗證容納寬度（中央島兩台間隙 0.91m、北區與隔音板
+   間隙 ≥0.14m）。四台共用同一份 geometry（clone 只複製節點）。
    LOD：最近 2 台且距離 <7.5m 用 web 版，其餘用 lod 版；載入失敗才用簡易 fallback 並提示。 */
 var miamiaSlots=[],currentCabName='';
-var miamiaState={hi:'loading',lo:'loading',error:null,errors:[],source:{hi:null,lo:null},hiTris:274272,loTris:102886,fallback:false};
+var miamiaState={hi:'loading',lo:'loading',error:null,errors:[],source:{hi:null,lo:null},hiTris:105020,loTris:36936,fallback:false};
 function miamiaFallback(g){
   /* 僅 GLB 雙雙載入失敗時使用：簡易機身，避免店內留空位 */
-  box(g,1.72,1.55,0.72,0xf4f2f6,0,0.85,-0.08,0,{rough:0.4});
-  box(g,1.78,0.16,0.8,0x2a2c34,0,0.08,-0.06,0,{rough:0.6});
-  box(g,1.84,0.34,0.6,0xff5fc8,0,1.98,-0.05,0,{emissive:0xff2fb3,ei:0.9,rough:0.35,rx:0.14});
-  [-0.4,0.4].forEach(function(cx){
-    cyl(g,0.37,0.37,0.06,0x14161e,cx,1.03,0.3,{rx:Math.PI/2,rough:0.3});
+  box(g,1.95,1.55,0.66,0xf4f2f6,0,0.85,-0.02,0,{rough:0.4});
+  box(g,1.97,0.16,0.72,0x2a2c34,0,0.08,0,0,{rough:0.6});
+  box(g,1.97,0.3,0.55,0xff5fc8,0,1.98,0,0,{emissive:0xff2fb3,ei:0.9,rough:0.35,rx:0.14});
+  [-0.49,0.49].forEach(function(cx){
+    cyl(g,0.4,0.4,0.06,0x14161e,cx,1.03,0.3,{rx:Math.PI/2,rough:0.3});
     plane(g,0.56,0.28,texMat(screenTex('#274b9e','#7a2ea0','miamia'),1.1),cx,1.66,0.3,{rx:-0.1});
   });
-  box(g,1.66,0.025,0.92,0xc22a3a,0,0.015,0.92,0,{rough:0.85});
+  box(g,1.9,0.025,0.8,0xc22a3a,0,0.015,0.75,0,{rough:0.85});
 }
 function tuneMiamiaMaterials(root){
   /* KHR_materials_emissive_strength 由 GLTFLoader 套用（green_glow=1.44）；
      canopy 等材質在檔案裡只有 emissiveFactor、強度 1，夜景下偏暗，這裡補強但不過曝 */
   var boost={canopy_glow:1.65,pink_light:1.3,pink_paint:1.15,sub_screen:1.45,screen_dark_game:1.7,
     button_yellow:1.2,button_white:1.15,lower_bluewhite_glow:1.25,dx_glow:1.25,
-    yellow_glow:1.15,cyan_glow:1.15,logo_white:1.05,sub_ui_light:1.2};
+    yellow_glow:1.15,cyan_glow:1.15,logo_white:1.05,sub_ui_light:1.2,
+    miamia_pink:1.5,miamia_magenta:1.35,miamia_screen:1.6,miamia_blue:1.3};
   root.traverse(function(o){
     if(!o.isMesh)return;
     o.castShadow=false; /* 27 萬面不進 shadow map，省手機效能；機身靠粉光與自發光立體感 */
@@ -1197,8 +1219,8 @@ function loadMiamiaGLB(){
   var hasDecoder=typeof MeshoptDecoder!=='undefined';
   if(!hasDecoder&&window.console)console.warn('MeshoptDecoder 未載入，直接用無壓縮版 GLB');
   miamiaStatus('miamia 模型載入中…');
-  [['lo','LOD','assets/miamia-lod.glb','assets/miamia-lod-plain.glb'],
-   ['hi','高面數','assets/miamia-web.glb','assets/miamia-web-plain.glb']].forEach(function(job){
+  [['lo','LOD','assets/miamia-user-lod.glb','assets/miamia-user-raw.glb'],
+   ['hi','高面數','assets/miamia-user-web.glb','assets/miamia-user-raw.glb']].forEach(function(job){
     var kind=job[0],label=job[1];
     var attempts=hasDecoder?[job[2],job[3]]:[job[3]];
     (function tryAttempt(i){
@@ -1218,7 +1240,7 @@ function loadMiamiaGLB(){
         miamiaStatus('miamia '+label+'版逾時，改抓備援版…');
         tryAttempt(i+1);
       },20000);
-      loadGLBAbsolute(url,hasDecoder&&url.indexOf('-plain')<0,
+      loadGLBAbsolute(url,hasDecoder&&url.indexOf('-raw')<0,
         function(gltf,resolvedUrl){
           clearTimeout(timer);
           installMiamia(kind,gltf.scene,resolvedUrl||url); /* 就算已逾時換招，遲到成功照樣安裝 */
@@ -1240,23 +1262,23 @@ function loadMiamiaGLB(){
 }
 CAB.miamia=function(g){
   miamiaSlots.push({name:currentCabName,group:g,hi:null,lo:null,fallback:null,mode:'none',dist:999});
-  return {w:1.74,d:0.95}; /* 機身碰撞盒；地墊不擋人 */
+  return {w:1.973,d:0.71}; /* 機身碰撞盒（原比例寬 1.973m）；地墊不擋人 */
 };
 /* 機台配置：[型別,名稱,gx,gz,朝向,說明] 朝向 S/N/E/W = 正面（玩家側）方向 */
 var CABINETS=[
-  ['miamia','miamia 2',1.45,2.6,'E','miamia：粉紅發光 canopy、雙圓螢幕、每側 8 顆按鈕，兩個人一起拍。'],
-  ['miamia','miamia 1',6.1,1.65,'S','miamia：粉紅發光 canopy、雙圓螢幕、每側 8 顆按鈕，兩個人一起拍。'],
+  ['miamia','miamia 2',1.45,2.6,'E','miamia：粉紅頂棚、雙圓螢幕、按鍵環，兩個人一起拍。'],
+  ['miamia','miamia 1',6.1,1.65,'S','miamia：粉紅頂棚、雙圓螢幕、按鍵環，兩個人一起拍。'],
   ['miamia','miamia 3',5.5,9.6,'W','miamia 3：中央島西側，和 CHUNISUM 背對背。'],
   ['miamia','miamia 4',5.5,14.4,'W','miamia 4：中央島西側，和 CHUNISUM 背對背。'],
-  ['chunisum','CHUNISUM 4',8.7,9.7,'E','CHUNISUM：滑條加 AIR 手勢，黃毛巾是玩家擦手用的。'],
-  ['chunisum','CHUNISUM 3',8.7,11.7,'E','CHUNISUM：滑條加 AIR 手勢，黃毛巾是玩家擦手用的。'],
-  ['chunisum','CHUNISUM 2',8.7,13.7,'E','CHUNISUM：滑條加 AIR 手勢，黃毛巾是玩家擦手用的。'],
-  ['chunisum','CHUNISUM 1',8.7,15.6,'E','CHUNISUM：滑條加 AIR 手勢，黃毛巾是玩家擦手用的。'],
-  ['gitadota','GITADOTA DrumMenya',3.05,19.4,'N','GITADOTA 鼓機：五個鼓墊加踏板，拿鼓棒敲。','drum'],
+  ['chunisum','CHUNISUM 4',8.7,9.7,'E','CHUNISUM：滑條加 AIR 手勢，紫色點陣背光。'],
+  ['chunisum','CHUNISUM 3',8.7,11.7,'E','CHUNISUM：滑條加 AIR 手勢，紫色點陣背光。'],
+  ['chunisum','CHUNISUM 2',8.7,13.7,'E','CHUNISUM：滑條加 AIR 手勢，紫色點陣背光。'],
+  ['chunisum','CHUNISUM 1',8.7,15.6,'E','CHUNISUM：滑條加 AIR 手勢，紫色點陣背光。'],
+  ['gitadota-drum','GITADOTA DrumMenya',3.05,19.4,'N','GITADOTA 鼓機：四個彩色鼓墊、雙鈸加踏板，拿鼓棒敲。','drum'],
   ['gitadota','GITADOTA GuitarFreeks',5.45,19.4,'N','GITADOTA 吉他機：按弦加撥片，旁邊掛著吉他控制器。','guitar'],
-  ['sond-volteks','SOND VOLTEKS 1',1.9,22.2,'S','SOND VOLTEKS：黑綠稜角機身、四顆喇叭、雙旋鈕加六鍵。'],
-  ['sond-volteks','SOND VOLTEKS 2',4.1,22.2,'S','SOND VOLTEKS：黑綠稜角機身、四顆喇叭、雙旋鈕加六鍵。'],
-  ['sond-volteks','SOND VOLTEKS 3',6.3,22.2,'S','SOND VOLTEKS：黑綠稜角機身、四顆喇叭、雙旋鈕加六鍵。'],
+  ['sond-volteks','SOND VOLTEKS 1',1.5,22.2,'S','SOND VOLTEKS：四顆喇叭、雙旋鈕加六鍵，淺藍光條。'], /* 使用者模型寬 1.373m，三台間距拉開至 1.44m 防重疊 */
+  ['sond-volteks','SOND VOLTEKS 2',3.9,22.2,'S','SOND VOLTEKS：四顆喇叭、雙旋鈕加六鍵，淺藍光條。'],
+  ['sond-volteks','SOND VOLTEKS 3',6.3,22.2,'S','SOND VOLTEKS：四顆喇叭、雙旋鈕加六鍵，淺藍光條。'],
   ['nostalgea','Nostalgea',2.9,26.6,'E','Nostalgea：黑金琴鍵機，照著琴鍵彈。'],
   ['jubeet','jubeet 2',5.0,25.9,'W','jubeet：傾斜立方體，4×4 面板拍拍拍。'],
   ['jubeet','jubeet 1',5.0,27.7,'W','jubeet：傾斜立方體，4×4 面板拍拍拍。'],
@@ -1276,8 +1298,8 @@ CABINETS.forEach(function(c){
     currentCabName=c[1];
     var size=CAB.miamia(g);
     var horizM=(face==='E'||face==='W');
-    /* miamia 碰撞盒中心沿正面偏移 0.025m（機身 z -0.45..0.50），地墊可踩不擋 */
-    var offM=0.025/TILE;
+    /* miamia 碰撞盒中心 = 機身中心（機身 z -0.357..0.353），地墊可踩不擋 */
+    var offM=0;
     addCollider(c[2]+fv[0]*offM,c[3]+fv[1]*offM,
       horizM?size.d/TILE:size.w/TILE,horizM?size.w/TILE:size.d/TILE);
     interactables.push({name:c[1],desc:c[5],gx:c[2]+fv[0]*1.6,gz:c[3]+fv[1]*1.6});
@@ -1288,9 +1310,10 @@ CABINETS.forEach(function(c){
   var io2=(mt.d/2+0.55)/TILE;
   interactables.push({name:c[1],desc:c[5],gx:c[2]+fv[0]*io2,gz:c[3]+fv[1]*io2});
   if(c[0]==='gitadota'){
-    /* 鼓+吉他合併檔整組放平面圖位置（中心 gx4.25 朝北，鼓西吉他東），碰撞分開包兩台 */
-    if(c[6]==='drum')addModelSlot('gitadota','GITADOTA',4.25,c[3],FACE_RY[face],0);
-    addCollider(c[2]+fv[0]*mt.off/TILE,c[3]+fv[1]*mt.off/TILE,1.19/TILE,mt.d/TILE);
+    /* GuitarFreeks 維持既有模型：合併檔切出的吉他半邊，原點仍在合併中心 gx4.25，
+       半邊實際佔 gx4.25..6.12，碰撞包半邊；西側 DrumMenya 為使用者鼓組模型 */
+    addModelSlot('gitadota',c[1],4.25,c[3],FACE_RY[face],0);
+    addCollider(5.185+fv[0]*mt.off/TILE,c[3]+fv[1]*mt.off/TILE,mt.w/TILE,mt.d/TILE);
     return;
   }
   addModelSlot(c[0],c[1],c[2],c[3],FACE_RY[face],0);
@@ -1362,7 +1385,7 @@ function locker(gx,gz,ry){
   var horiz=Math.abs(Math.sin(ry))>0.5;
   addCollider(gx,gz,horiz?0.9:2.6,horiz?2.6:0.9);
 }
-locker(2.2,15.7,0);locker(7.6,20.6,Math.PI/2);locker(27.6,10.6,-Math.PI/2);
+locker(2.2,15.7,0);locker(7.6,20.1,Math.PI/2); /* 北移半格避開加寬的 SOND VOLTEKS 3 東北角 */locker(27.6,10.6,-Math.PI/2);
 locker(3.6,28.6,0);locker(6.9,6.9,0);
 function standingFan(gx,gz,ry){
   addProp('standing-fan',gx,gz,ry,{});
@@ -1853,12 +1876,12 @@ function animateHuman(h,t){
   setLeg(h.legR,-Math.sin(beat)*0.045,-0.03,0.07,-0.03);
   var L=h.armL,R=h.armR,ty=h.type;
   if(ty==='miamia'){
-    /* 對齊 GLB 按鍵環：玩家站在環心正前方 0.62m，環心高 1.03m（胸部局部 y=-0.12）、
-       半徑 0.31..0.37m、鈕面在前方約 0.27m；左右手各沿自己那半圈八鈕弧線拍打 */
+    /* 對齊使用者模型按鍵環（原比例寬 1.973m）：玩家站在環心正前方約 0.62m、
+       環心高約 1.03m（胸部局部 y=-0.12）、鈕面在前方約 0.27m；左右手各沿半圈弧線拍打 */
     var a1=t*3.4*s+p,a2=t*3.4*s+p+2.6;
     var raise=pulse(t*0.22*s+p)>0.92?1:0;
-    ikArm(L,-1,-0.26+Math.sin(a1)*0.08,-0.12+Math.cos(a1)*0.2,0.32,-0.35);
-    ikArm(R,1,0.26-Math.sin(a2)*0.08,-0.12+Math.cos(a2)*0.2,0.32,-0.35);
+    ikArm(L,-1,-0.3+Math.sin(a1)*0.09,-0.12+Math.cos(a1)*0.23,0.32,-0.35);
+    ikArm(R,1,0.3-Math.sin(a2)*0.09,-0.12+Math.cos(a2)*0.23,0.32,-0.35);
     if(raise)ikArm(R,1,0.46,0.62,0.3,-0.15);
     h.hips.rotation.y=Math.sin(a1)*0.09;h.chest.rotation.y=Math.sin(a1+0.5)*0.12;
     h.hips.position.y=h.baseY+Math.abs(Math.sin(a1))*0.025;
@@ -2040,18 +2063,18 @@ function placeNPC(gx,gz,face,type,o){
   h.faceYaw=h.g.rotation.y;
   scene.add(h.g);npcs.push(h);return h;
 }
-npcQueue.push(function(){placeNPC(5.43,2.68,'S','miamia',{stool:0.16,shirt:0xf2f2f4,accent:0x2c3550,pants:0x22242c,gloves:true,height:1.02,watch:true});});
-npcQueue.push(function(){placeNPC(6.77,2.68,'S','miamia',{stool:0.16,shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,gloves:true,hairStyle:'cap',capColor:0x2c2f38,height:0.97,graphic:'disc'});});
-npcQueue.push(function(){placeNPC(2.48,1.93,'E','miamia',{stool:0.16,shirt:0x3a6ea8,accent:0xffd23c,pants:0x1c1e24,gloves:true,hairStyle:'pony',hair:0x3d2a1a,bottom:'shorts',height:0.95});});
-npcQueue.push(function(){placeNPC(4.47,10.27,'W','miamia',{stool:0.16,shirt:0xf6d8e8,accent:0xd84a8e,pants:0x2c3550,hairStyle:'bun',hair:0x4a2e1e,gloves:true,height:0.96,bag:0x8a5a7a});});
-npcQueue.push(function(){placeNPC(4.47,13.73,'W','miamia',{stool:0.16,shirt:0x22242c,accent:0x3fd2ff,pants:0x3a3e4a,gloves:true,height:1.04,graphic:'zip',sleeve:'long'});});
+npcQueue.push(function(){placeNPC(5.3,2.68,'S','miamia',{stool:0.16,shirt:0xf2f2f4,accent:0x2c3550,pants:0x22242c,gloves:true,height:1.02,watch:true});});
+npcQueue.push(function(){placeNPC(6.9,2.68,'S','miamia',{stool:0.16,shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,gloves:true,hairStyle:'cap',capColor:0x2c2f38,height:0.97,graphic:'disc'});});
+npcQueue.push(function(){placeNPC(2.48,1.8,'E','miamia',{stool:0.16,shirt:0x3a6ea8,accent:0xffd23c,pants:0x1c1e24,gloves:true,hairStyle:'pony',hair:0x3d2a1a,bottom:'shorts',height:0.95});});
+npcQueue.push(function(){placeNPC(4.47,10.4,'W','miamia',{stool:0.16,shirt:0xf6d8e8,accent:0xd84a8e,pants:0x2c3550,hairStyle:'bun',hair:0x4a2e1e,gloves:true,height:0.96,bag:0x8a5a7a});});
+npcQueue.push(function(){placeNPC(4.47,13.6,'W','miamia',{stool:0.16,shirt:0x22242c,accent:0x3fd2ff,pants:0x3a3e4a,gloves:true,height:1.04,graphic:'zip',sleeve:'long'});});
 npcQueue.push(function(){placeNPC(10.1,9.7,'E','slide',{stool:0.22,shirt:0xf2f2f4,accent:0x7a3cff,pants:0x22242c,bottom:'shorts',height:1.0,graphic:'stripe'});});
 npcQueue.push(function(){placeNPC(10.1,11.7,'E','slide',{stool:0.22,shirt:0x2e4a3a,accent:0xffd23c,pants:0x1c1e24,headphones:true,height:1.03});});
 npcQueue.push(function(){placeNPC(10.1,13.7,'E','slide',{stool:0.22,shirt:0x4a4a3a,accent:0xe8e2d4,pants:0x2c2f38,hairStyle:'long',hair:0x2a2018,height:0.98,bottom:'skirt'});});
 npcQueue.push(function(){placeNPC(10.1,15.6,'E','slide',{stool:0.22,shirt:0x9aa0aa,accent:0x22242c,pants:0x22242c,height:1.05,mask:true});});
-npcQueue.push(function(){placeNPC(1.9,23.6,'S','sond',{shirt:0x1e3a2a,accent:0x1fd66a,pants:0x22242c,height:1.01,graphic:'zip',sleeve:'long'});});
+npcQueue.push(function(){placeNPC(1.5,23.6,'S','sond',{shirt:0x1e3a2a,accent:0x1fd66a,pants:0x22242c,height:1.01,graphic:'zip',sleeve:'long'});});
 npcQueue.push(function(){placeNPC(6.3,23.6,'S','sond',{shirt:0x2c3550,accent:0x8fd4ff,pants:0x1c1e24,height:0.98,watch:true});});
-npcQueue.push(function(){placeNPC(3.05,17.55,'N','drum',{shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,sticks:true,hairStyle:'cap',capColor:0x6e4a2a,height:1.0});});
+npcQueue.push(function(){placeNPC(3.05,18.05,'N','drum',{shirt:0xe8e2d4,accent:0xc0392b,pants:0x3a3e4a,sticks:true,hairStyle:'cap',capColor:0x6e4a2a,height:1.0});});
 npcQueue.push(function(){placeNPC(5.45,18.0,'N','guitar',{shirt:0xf2f2f4,accent:0x22242c,pants:0x22242c,height:1.03,graphic:'disc'});});
 npcQueue.push(function(){placeNPC(17.85,3.0,'W','taiko',{shirt:0xc0392b,accent:0xffffff,pants:0x2c2f38,sticks:true,hairStyle:'cap',capColor:0x22242c,height:0.99});});
 npcQueue.push(function(){placeNPC(17.85,7.0,'W','taiko',{shirt:0x2a3a5e,accent:0xffd23c,pants:0x1c1e24,sticks:true,height:1.04});});
@@ -2431,15 +2454,16 @@ function drawPlanShape(g,scale,ox,oy,labels){
     var horiz=(c[4]==='E'||c[4]==='W'),fv=FACE_VEC[c[4]],sv=[fv[1],-fv[0]];
     var w,d,ox,oz;
     if(c[0]==='miamia'){
-      /* miamia 地圖 footprint = GLB 實際佔地 1.74m 寬 x (機身+地墊)1.83m 深，中心沿正面偏 0.465m */
-      w=horiz?3.05:2.9;d=horiz?2.9:3.05;ox=fv[0]*0.775;oz=fv[1]*0.775;
+      /* miamia 地圖 footprint = 使用者模型實際佔地 1.973m 寬 x (機身+地墊)1.502m 深，中心沿正面偏 0.394m */
+      w=horiz?2.503:3.288;d=horiz?3.288:2.503;ox=fv[0]*0.657;oz=fv[1]*0.657;
     }else{
       /* 其餘機台 footprint = Blender GLB 實際佔地（GITADOTA 分兩半） */
       var mt=MODEL_TYPES[c[0]];
-      var mw=c[0]==='gitadota'?1.19:mt.w;
+      var mw=c[0]==='gitadota'?1.124:mt.w; /* 吉他半邊寬；鼓組用 mt.w */
       w=(horiz?mt.d:mw)/TILE;d=(horiz?mw:mt.d)/TILE;
       ox=(fv[0]*mt.off+sv[0]*(mt.xoff||0))/TILE;
       oz=(fv[1]*mt.off+sv[1]*(mt.xoff||0))/TILE;
+      if(c[0]==='gitadota')ox-=0.442; /* 吉他半邊中心 gx5.185（條目 gx5.45） */
     }
     g.fillRect(px(c[2]+ox-w/2),pz(c[3]+oz-d/2),w*scale,d*scale);
     if(labels){g.fillStyle='#dff2ff';g.font='700 '+Math.max(11,scale*0.52)+'px sans-serif';
@@ -2539,7 +2563,7 @@ var VIEWS={
   danceentrance:{gx:23.2,gz:14.9,yaw:Math.PI,pitch:0.32,dist:4.6},
   wc:{gx:28.25,gz:18.6,yaw:0,pitch:0.3,dist:4.6},
   konomi:{gx:8.8,gz:28,yaw:Math.PI/2,pitch:0.32,dist:5.6},
-  sond:{gx:4.1,gz:25.8,yaw:Math.PI,pitch:0.3,dist:4.6},
+  sond:{gx:3.9,gz:25.8,yaw:Math.PI,pitch:0.3,dist:4.6},
   gitadota:{gx:4.25,gz:15.9,yaw:0,pitch:0.3,dist:4.8},
   iidy:{gx:2.7,gz:26.6,yaw:0,pitch:0.3,dist:4.2},
   popm:{gx:6.0,gz:26.6,yaw:0,pitch:0.3,dist:4.2},
