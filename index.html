@@ -530,9 +530,9 @@ DOORS.forEach(function(d){
 });
 
 
-/* ============ FIXED CABINETS (v10 layout, uncompressed GLB) ============
-   The user's 15-object layout from test v10, baked in verbatim
-   (x/y/rot/scale). Only the models actually placed ship in assets/.
+/* ============ FIXED CABINETS (v12 layout, uncompressed GLB) ============
+   The user's 34-object layout from test v12 (pasted 2026-12-22 00:25),
+   baked in verbatim (x/y/rot/scale). Only models actually placed ship.
    Loading is sequential so the page stays responsive; a failed model
    shows a clear error and is never replaced by a fake. */
 var MODELS={
@@ -544,8 +544,51 @@ var MODELS={
   'taiko-glb':{name:'太鼓',w:5.9,d:3.6,h:2.31,css:'#e23b2e',
     file:'assets/taiko.glb',targetH:1.95,yawFix:-90,template:null},
   'acrylic-partition-glb':{name:'透明隔音板',w:4.0,d:2.1,h:1.90,css:'#bfe0ea',
-    file:'assets/acrylic-partition.glb',targetH:1.90,template:null}
+    file:'assets/acrylic-partition.glb',targetH:1.90,template:null},
+  'ddr-glb':{name:'DDR',w:6,d:6,h:2.05,css:'#ffd23e',
+    file:'assets/ddr.glb',targetH:2.2,template:null},
+  'dancewalk-stepdoom-glb':{name:'dancewalk stepdoom',w:4.19,d:6.69,h:2.05,
+    css:'#ff4fd8',file:'assets/dancewalk-stepdoom.glb',targetH:2.05,template:null},
+  'motadora-guitar-glb':{name:'MOTADORA 吉他版',w:6.8,d:3.8,h:2.26,
+    css:'#ff7a3c',file:'assets/motadora-guitar.glb',targetH:2.26,template:null},
+  'motadora-drum-glb':{name:'MOTADORA 鼓機版',w:6.85,d:4.81,h:2.26,
+    css:'#2e9be6',file:'assets/motadora-drum.glb',targetH:2.26,template:null},
+  'sdvx-glb':{name:'SDVX',w:4,d:3,h:1.95,css:'#e23b4e',
+    file:'assets/sdvx.glb',targetH:1.95,template:null},
+  'chubeat-glb':{name:'chubeat',w:3.42,d:3.44,h:2.15,css:'#7fd4ff',
+    file:'assets/chubeat.glb',targetH:2.15,template:null},
+  'dodu-music-glb':{name:"dod'u music",w:3.82,d:3.40,h:2.05,css:'#ff5f7a',
+    file:'assets/dodu-music.glb',targetH:2.05,template:null},
+  /* bench / pcdesk: procedural furniture, same builders as test v12 */
+  'bench':{name:'長椅',w:8,d:2.2,h:1.15,css:'#5f9e6e',template:null,
+    build:function(g){
+      mBox(g,1.95,0.09,0.48,0,0.46,0,mMat(0x7a9e6e,0.6));
+      mBox(g,1.95,0.42,0.07,0,0.78,-0.24,mMat(0x6b8f60,0.6),0,-0.12);
+      [[-0.88],[0.88]].forEach(function(q){
+        mBox(g,0.07,0.46,0.44,q[0],0.23,0,mMat(0x3f4249,0.5));});
+    }},
+  'pcdesk':{name:'PC桌',w:4.2,d:2.6,h:1.6,css:'#37c8e8',template:null,
+    build:function(g){
+      mBox(g,1.0,0.05,0.6,0,0.74,0,mMat(0x4a4d54,0.5));
+      [[-0.46,-0.25],[0.46,-0.25],[-0.46,0.25],[0.46,0.25]].forEach(function(q){
+        mBox(g,0.05,0.72,0.05,q[0],0.36,q[1],mMat(0x2c2e34,0.5));});
+      mBox(g,0.58,0.36,0.03,0,1.08,-0.14,mMat(0x10131f,0.35,0x37c8e8,0.55),0,-0.06);
+      mBox(g,0.07,0.32,0.07,0,0.86,-0.18,mMat(0x22242a,0.5));
+      mBox(g,0.44,0.03,0.16,0,0.78,0.16,mMat(0x22242a,0.45));
+      mBox(g,0.2,0.45,0.42,0.62,0.23,0,mMat(0x1b1d22,0.45));
+      mBox(g,0.03,0.36,0.05,0.62,0.25,0.22,mMat(0x37c8e8,0.3,0x37c8e8,0.8));
+    }}
 };
+function mMat(c,rough,emis,emisI){
+  return new THREE.MeshStandardMaterial({color:c,
+    roughness:rough===undefined?0.62:rough,
+    emissive:emis||0x000000,emissiveIntensity:emisI||0});
+}
+function mBox(g,w,h,d,x,y,z,mat,ry,rx){
+  var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z); if(ry)m.rotation.y=ry; if(rx)m.rotation.x=rx;
+  g.add(m); return m;
+}
 var DEFAULT_OBJECTS=[
   {model:'maimai-glb',x:3.5,y:9,rot:270,scale:1.75},
   {model:'maimai-glb',x:8,y:47.5,rot:180,scale:1.75},
@@ -553,15 +596,34 @@ var DEFAULT_OBJECTS=[
   {model:'acrylic-partition-glb',x:15,y:45,rot:270,scale:1.6},
   {model:'acrylic-partition-glb',x:8,y:20,rot:180,scale:1.6},
   {model:'acrylic-partition-glb',x:14.5,y:20,rot:180,scale:1.6},
-  {model:'acrylic-partition-glb',x:37,y:25.5,rot:180,scale:1.6},
-  {model:'chunithm-glb',x:33,y:46.5,rot:270,scale:1.7},
-  {model:'chunithm-glb',x:33,y:40.5,rot:270,scale:1.7},
-  {model:'chunithm-glb',x:33,y:34.5,rot:270,scale:1.7},
-  {model:'chunithm-glb',x:33,y:28.5,rot:270,scale:1.7},
+  {model:'acrylic-partition-glb',x:35.5,y:25,rot:180,scale:1.6},
+  {model:'chunithm-glb',x:33,y:46.5,rot:270,scale:1.6},
+  {model:'chunithm-glb',x:33,y:40.5,rot:270,scale:1.6},
+  {model:'chunithm-glb',x:33,y:34.5,rot:270,scale:1.6},
+  {model:'chunithm-glb',x:33,y:28.5,rot:270,scale:1.6},
   {model:'taiko-glb',x:56,y:18,rot:270,scale:1.7},
-  {model:'acrylic-partition-glb',x:57.5,y:24,rot:180,scale:1.6},
+  {model:'acrylic-partition-glb',x:57.5,y:23.5,rot:180,scale:1.6},
   {model:'taiko-glb',x:56.5,y:6.5,rot:270,scale:1.7},
-  {model:'acrylic-partition-glb',x:58,y:12.5,rot:180,scale:1.6}];
+  {model:'acrylic-partition-glb',x:58,y:12.5,rot:180,scale:1.6},
+  {model:'ddr-glb',x:81,y:22,rot:90,scale:1.6},
+  {model:'dancewalk-stepdoom-glb',x:81,y:8,rot:90,scale:1.8},
+  {model:'acrylic-partition-glb',x:81.5,y:30,rot:180,scale:1.6},
+  {model:'acrylic-partition-glb',x:77,y:14,rot:180,scale:1.6},
+  {model:'acrylic-partition-glb',x:83.5,y:14,rot:180,scale:1.6},
+  {model:'bench',x:3.5,y:31,rot:270,scale:1},
+  {model:'pcdesk',x:3.5,y:16.5,rot:270,scale:1},
+  {model:'acrylic-partition-glb',x:28.5,y:63.5,rot:180,scale:1.7},
+  {model:'motadora-guitar-glb',x:25,y:57,rot:270,scale:1.55},
+  {model:'acrylic-partition-glb',x:21.5,y:63.5,rot:180,scale:1.7},
+  {model:'acrylic-partition-glb',x:14.5,y:63.5,rot:180,scale:1.7},
+  {model:'motadora-drum-glb',x:17.5,y:57,rot:90,scale:1.6},
+  {model:'sdvx-glb',x:11.5,y:74,rot:180,scale:1.85},
+  {model:'sdvx-glb',x:28.5,y:74,rot:180,scale:1.75},
+  {model:'sdvx-glb',x:20,y:74,rot:180,scale:1.75},
+  {model:'chubeat-glb',x:6,y:79.5,rot:0,scale:1.5},
+  {model:'chubeat-glb',x:12.5,y:79.5,rot:0,scale:1.5},
+  {model:'chubeat-glb',x:19,y:79.5,rot:0,scale:1.5},
+  {model:'dodu-music-glb',x:27,y:88,rot:0,scale:1.75}];
 var OBJECTS=[];
 var objectsGroup=new THREE.Group(); scene.add(objectsGroup);
 var objectsLoaded=0,objectsFailed=[];
@@ -574,6 +636,13 @@ DEFAULT_OBJECTS.forEach(function(it){
   var o={model:it.model,px:it.x,py:it.y,rot:it.rot,scale:it.scale,
     group:new THREE.Group()};
   OBJECTS.push(o); objectsGroup.add(o.group); applyObjTransform(o);
+  var def=MODELS[it.model];
+  if(def&&def.build){ /* procedural furniture: build now, no GLB load */
+    var inner=new THREE.Group(); def.build(inner);
+    var wrap=new THREE.Group();
+    wrap.scale.set(1/(SX/0.24),1,1/(SZ/0.24)); wrap.add(inner);
+    o.group.add(wrap); objectsLoaded++;
+  }
 });
 function prepareGlbTemplate(inner,targetH,def){
   if(def&&def.fixMatrix)
@@ -609,7 +678,7 @@ function prepareGlbTemplate(inner,targetH,def){
 }
 var loadNote=document.getElementById('mapLoad'); /* 載入文字只顯示在全螢幕地圖內 */
 function loadFixedObjects(){
-  var queue=Object.keys(MODELS),total=queue.length,done=0;
+  var queue=Object.keys(MODELS).filter(function(id){return MODELS[id].file;}),total=queue.length,done=0;
   loadNote.style.display='block';
   loadNote.textContent='模型載入中 0/'+total+'…';
   function next(){
@@ -1894,10 +1963,10 @@ rideBtn.addEventListener('click',function(){interactE();});
 
 /* ---- cabinet play interaction (v0.6) ---- */
 var PLAY_TYPES={'maimai-glb':'maimai','chunithm-glb':'chunithm',
-  'taiko-glb':'taiko','sdvx-glb':'sdvx','dancewalk-glb':'ddr',
-  'ddr-glb':'ddr','motadora-glb':'motadora-drum',
+  'taiko-glb':'taiko','sdvx-glb':'sdvx','dancewalk-stepdoom-glb':'ddr',
+  'ddr-glb':'ddr','motadora-drum-glb':'motadora-drum',
   'motadora-guitar-glb':'motadora-guitar','chubeat-glb':'chubeat',
-  'dodu-glb':'dodu',"dod'u-glb":'dodu'};
+  'dodu-music-glb':'dodu'};
 var playing=null; /* {o:object,type} */
 function nearCabinet(){
   var best=null,bd=1e9;
@@ -2093,7 +2162,7 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.6',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.7',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -2106,7 +2175,7 @@ window.__store1={version:'v0.6',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.6 正式版] 機台遊玩動作・真全螢幕地圖・載具可開進店裡・騎乘動作・主角 2.0 公尺・動作與67');
+console.log('[靜音堂一號店 v0.7 正式版] v12 佈局 34 件・機台遊玩動作・真全螢幕地圖・載具可開進店裡・騎乘動作・主角 2.0 公尺・動作與67');
 })();
 </script>
 </body>
