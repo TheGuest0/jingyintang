@@ -129,8 +129,6 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.08;
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFShadowMap; /* r186 removed PCFSoft */
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x2a2c30);
 var camera=new THREE.PerspectiveCamera(72,1,0.05,80);
@@ -141,11 +139,11 @@ var camera=new THREE.PerspectiveCamera(72,1,0.05,80);
    (physical falloff, decay ~2), so floor, walls and the player
    get pools of light with distance falloff instead of flat fill.
    A low hemisphere term only keeps corners from going dead black.
-   One shadow-casting SpotLight rides above the player (like the
-   nearest panel) for a real contact shadow at low cost.
+   The player carries no light of their own: they are lit only by
+   these room lights, with a soft blob shadow for grounding.
    (vendor Three.js r186: physical light units, RectAreaLight
    would need RectAreaLightUniformsLib, which the bundle lacks,
-   so PointLight/SpotLight are used.) */
+   so PointLights are used.) */
 scene.add(new THREE.HemisphereLight(0xfff6ea,0x8a7a68,0.30));
 [20,49,78].forEach(function(px){
   [20,49,78].forEach(function(py){
@@ -154,14 +152,6 @@ scene.add(new THREE.HemisphereLight(0xfff6ea,0x8a7a68,0.30));
     scene.add(l);
   });
 });
-var playerSpot=new THREE.SpotLight(0xfff3e2,26,9,0.75,0.65,1.6);
-playerSpot.castShadow=true;
-playerSpot.shadow.mapSize.set(1024,1024);
-playerSpot.shadow.bias=-0.0004;
-playerSpot.shadow.normalBias=0.02;
-playerSpot.shadow.camera.near=0.4;
-playerSpot.shadow.camera.far=8;
-scene.add(playerSpot); scene.add(playerSpot.target);
 
 /* ============ CANVAS TEXTURES ============ */
 function makeTex(w,h,draw,rx,ry){
@@ -385,7 +375,7 @@ body.traverse(function(o){if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}}
 /* ============ PLAYER STATE / COLLISION / INPUT ============
    heading/camYaw share one convention: 0 = facing north (-py),
    forward in plan coords = (sin(yaw), -cos(yaw)). */
-var player={px:42,py:88.5,heading:0}; /* spawn just inside the entrance */
+var player={px:42,py:88.5,heading:0,y:0,vy:0,grounded:true}; /* spawn just inside the entrance */
 var camYaw=0,camPitch=0.30,camDist=3.8;
 function collides(px,py,rad){
   var rr=(rad==null?RADIUS_M:rad);
@@ -404,6 +394,9 @@ function tryMove(dx,dy){
 var keys={};
 window.addEventListener('keydown',function(e){
   keys[e.code]=true;
+  if(e.code==='Space'&&!e.repeat&&player.grounded){
+    player.vy=5.0; player.grounded=false; /* Space: jump */
+  }
   if(e.code==='KeyM')toggleMap();
   if(e.code==='Escape')closeMap();
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code)>=0)e.preventDefault();
@@ -584,15 +577,23 @@ function frame(now){
     walkPhase+=dt*speedM*2.1;
   }
   moveBlend+= ((moving?1:0)-moveBlend)*Math.min(1,dt*8);
+  /* jump physics: gravity, land back on the floor */
+  if(!player.grounded){
+    player.vy-=22*dt; player.y+=player.vy*dt;
+    if(player.y<=0){player.y=0;player.vy=0;player.grounded=true;}
+  }
   /* avatar transform + walk/idle animation */
-  avatar.position.set(X(player.px),0,Z(player.py));
-  playerSpot.position.set(X(player.px)+0.55,WALL_H-0.18,Z(player.py)+0.4);
-  playerSpot.target.position.set(X(player.px),0,Z(player.py));
-  playerSpot.target.updateMatrixWorld();
+  avatar.position.set(X(player.px),player.y,Z(player.py));
+  blob.position.y=0.012-player.y; /* blob shadow stays on the floor */
+  var airK=player.grounded?0:1;
+  blob.scale.setScalar(1-Math.min(0.45,player.y*0.55));
+  blob.material.opacity=0.18*(1-Math.min(0.55,player.y*0.7));
   avatar.rotation.y=Math.PI-player.heading;
   var swing=Math.sin(walkPhase)*0.55*moveBlend;
-  legL.rotation.x=swing; legR.rotation.x=-swing;
-  armL.rotation.x=-swing*0.8; armR.rotation.x=swing*0.8;
+  legL.rotation.x=swing*(1-airK)+0.45*airK;
+  legR.rotation.x=-swing*(1-airK)-0.30*airK;
+  armL.rotation.x=-swing*0.8*(1-airK)-0.55*airK;
+  armR.rotation.x=swing*0.8*(1-airK)-0.55*airK;
   var idle=Math.sin(now*0.0018)*0.012*(1-moveBlend);
   body.position.y=Math.abs(Math.sin(walkPhase))*0.045*moveBlend+idle;
   body.rotation.z=Math.sin(walkPhase)*0.03*moveBlend;
@@ -609,11 +610,11 @@ function frame(now){
     frac=t;
   }
   var want=new THREE.Vector3(tx-fx*horiz*frac,
-    Math.max(0.35,Math.min(WALL_H-0.12,1.5+vert*frac)),tz-fz*horiz*frac);
+    Math.max(0.35,Math.min(WALL_H-0.12,1.5+player.y*0.5+vert*frac)),tz-fz*horiz*frac);
   if(!camPos)camPos=want.clone();
   camPos.lerp(want,Math.min(1,dt*9));
   camera.position.copy(camPos);
-  camera.lookAt(tx+fx*0.9,1.42,tz+fz*0.9);
+  camera.lookAt(tx+fx*0.9,1.42+player.y*0.65,tz+fz*0.9);
   var z=zoneName(player.px,player.py);
   if(z!==lastZone){zoneEl.textContent=z;lastZone=z;}
   if(now-lastMapDraw>50){lastMapDraw=now;drawMinimap();
