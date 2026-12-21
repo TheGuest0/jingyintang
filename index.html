@@ -10,15 +10,12 @@
   .hud{position:fixed;z-index:10;pointer-events:none}
   #minimapWrap{left:12px;bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));pointer-events:auto;cursor:pointer}
   #minimap{display:block;width:140px;height:140px;border-radius:50%;background:rgba(16,17,21,.82);box-shadow:0 4px 18px rgba(0,0,0,.55)}
-  #fullmap{position:fixed;z-index:30;display:none;box-sizing:border-box;touch-action:none}
+  #fullmap{position:fixed;inset:0;width:100vw;height:100dvh;z-index:30;display:none;box-sizing:border-box;touch-action:none;background:#141519}
   #fullmap.open{display:block}
-  #fullmapCanvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;border:2px solid rgba(201,162,77,.9);background:#141519;box-shadow:0 8px 30px rgba(0,0,0,.6)}
-  #fullmap.big #fullmapCanvas{border-radius:14px;border-color:rgba(255,255,255,.35)}
-  #mapLoad{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:2;background:rgba(8,10,16,.82);border:1px solid rgba(140,200,255,.5);color:#eaf4ff;border-radius:999px;padding:5px 14px;font-size:12.5px;white-space:nowrap;display:none;pointer-events:none}
+  #fullmapCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:#141519}
+  #mapLoad{position:absolute;left:50%;top:calc(8px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2;background:rgba(8,10,16,.82);border:1px solid rgba(140,200,255,.5);color:#eaf4ff;border-radius:999px;padding:5px 14px;font-size:12.5px;white-space:nowrap;display:none;pointer-events:none}
   #mapLoad.err{background:rgba(91,20,20,.92);border-color:rgba(255,140,140,.6);white-space:normal;max-width:88%;text-align:center}
-  #mapTools{position:absolute;left:0;right:0;bottom:-46px;display:none;gap:10px;align-items:center;justify-content:center;flex-direction:column}
-  #fullmap.big #mapTools{display:flex;bottom:12px}
-  #fullmap.big{background:rgba(5,6,10,.72);box-shadow:0 0 0 100vmax rgba(5,6,10,.72)}
+  #mapTools{position:absolute;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;justify-content:center;flex-direction:column;pointer-events:none}
   #fullmap button{pointer-events:auto;min-height:40px;padding:8px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:#26282f;color:#fff;font-size:15px;cursor:pointer}
   #fullmap .legend{font-size:12px;color:#cfd3da;text-align:center;line-height:1.7;text-shadow:0 1px 4px #000}
   .sw{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin:0 3px 0 9px}
@@ -334,6 +331,13 @@ function buildCar(){
     box(sp[0],0.95,sp[1]-0.32,0.62,0.62,0.14,seatM,g);
   });
   box(0,0.95,0.95,1.55,0.28,0.4,dark,g);               /* dashboard */
+  var steerWheel=new THREE.Group();                    /* steering wheel */
+  steerWheel.position.set(-0.42,0.98,0.72);steerWheel.rotation.x=-0.42;g.add(steerWheel);
+  var rim=new THREE.Mesh(new THREE.TorusGeometry(0.21,0.028,10,28),dark);
+  steerWheel.add(rim);
+  box(0,0,0,0.4,0.045,0.04,dark,steerWheel);
+  box(0,-0.1,0,0.045,0.2,0.04,dark,steerWheel);
+  box(0,0,0.01,0.11,0.11,0.05,chrome,steerWheel);
   var wheelGeo=new THREE.CylinderGeometry(0.34,0.34,0.24,20);
   var wheels=[];
   [[-0.82,1.42],[0.82,1.42],[-0.82,-1.42],[0.82,-1.42]].forEach(function(wp){
@@ -345,7 +349,7 @@ function buildCar(){
   scene.add(g);
   return {id:'car',label:'汽車',group:g,wheels:wheels,px:66,py:112,heading:Math.PI/2,
     speed:0,steer:0,maxSpeed:9.5,radius:1.05,sampleOff:1.45,
-    seats:{driver:{lat:-0.42,fwd:0.25,y:0.42},passenger:{lat:0.42,fwd:0.25,y:0.42}},
+    steerWheel:steerWheel,seats:{driver:{lat:-0.30,fwd:0.25,y:0.42},passenger:{lat:0.30,fwd:0.25,y:0.42}},
     driverId:null,passengerId:null,lastSync:0};
 }
 function buildBike(){
@@ -365,19 +369,21 @@ function buildBike(){
   var tank=box(0,0.82,0.28,0.42,0.3,0.72,body,g);tank.rotation.x=0.1;
   box(0,0.78,-0.42,0.4,0.14,0.85,seatM,g);             /* long seat (rider+passenger) */
   box(0,0.62,-0.95,0.36,0.1,0.3,body,g);               /* tail */
-  var fork=box(0,0.72,0.72,0.09,0.95,0.09,chrome,g);fork.rotation.x=0.42;
-  box(0,1.08,0.52,0.62,0.06,0.06,dark,g);              /* handlebar */
-  box(-0.34,1.2,0.5,0.16,0.1,0.04,dark,g);             /* mirrors */
-  box(0.34,1.2,0.5,0.16,0.1,0.04,dark,g);
-  box(0,0.92,0.78,0.3,0.24,0.1,MAT.led,g);             /* headlight */
+  var frontG=new THREE.Group();                        /* steering assembly */
+  frontG.position.set(0,0.33,0.78);g.add(frontG);
+  var fork=box(0,0.39,-0.06,0.09,0.95,0.09,chrome,frontG);fork.rotation.x=0.42;
+  box(0,0.75,-0.26,0.62,0.06,0.06,dark,frontG);        /* handlebar */
+  box(-0.34,0.87,-0.28,0.16,0.1,0.04,dark,frontG);     /* mirrors */
+  box(0.34,0.87,-0.28,0.16,0.1,0.04,dark,frontG);
+  box(0,0.59,0,0.3,0.24,0.1,MAT.led,frontG);           /* headlight */
   var shield=new THREE.Mesh(new THREE.BoxGeometry(0.44,0.5,0.03),
     new THREE.MeshPhysicalMaterial({color:0xbfe0ea,transparent:true,opacity:.35,roughness:.1,depthWrite:false}));
-  shield.position.set(0,1.12,0.66);shield.rotation.x=0.35;g.add(shield);
+  shield.position.set(0,0.79,-0.12);shield.rotation.x=0.35;frontG.add(shield);
   box(0.24,0.34,-0.35,0.1,0.12,0.8,chrome,g);          /* exhaust */
   scene.add(g);
   return {id:'bike',label:'機車',group:g,wheels:wheels,px:30,py:110,heading:Math.PI/2,
     speed:0,steer:0,maxSpeed:11.5,radius:0.5,sampleOff:0.75,
-    seats:{driver:{lat:0,fwd:-0.18,y:0.62},passenger:{lat:0,fwd:-0.72,y:0.66}},
+    frontG:frontG,seats:{driver:{lat:0,fwd:-0.18,y:0.62},passenger:{lat:0,fwd:-0.72,y:0.66}},
     driverId:null,passengerId:null,lastSync:0};
 }
 VEHICLES.push(buildCar(),buildBike());
@@ -386,6 +392,8 @@ function syncVehicleMesh(v){
   v.group.position.set(X(v.px),0,Z(v.py));
   v.group.rotation.y=Math.PI-v.heading;
   v.group.rotation.z=(v.id==='bike')?-(v.steer||0)*Math.min(1,Math.abs(v.speed)/6)*0.35:0;
+  if(v.frontG)v.frontG.rotation.y=-(v.steer||0)*0.45;
+  if(v.steerWheel)v.steerWheel.rotation.z=-(v.steer||0)*1.9;
 }
 VEHICLES.forEach(syncVehicleMesh);
 
@@ -442,6 +450,10 @@ function applyAutoDoor(){
 function updateAutoDoor(dt){
   var cx=(ENTRANCE[0]+ENTRANCE[2])/2,cy=(ENTRANCE[1]+ENTRANCE[3])/2;
   var near=Math.hypot((player.px-cx)*SX,(player.py-cy)*SZ)<2.5;
+  if(!near){for(var vi=0;vi<VEHICLES.length;vi++){var vv=VEHICLES[vi];
+    /* vehicle approaching in the entrance corridor: open early and
+       hold open while any part is in the doorway, never clamp it */
+    if(Math.abs(vv.px-cx)<11&&Math.abs(vv.py-cy)<24){near=true;break;}}}
   if(!near&&typeof mpRemotes!=='undefined'){
     for(var id in mpRemotes){var r=mpRemotes[id];
       if(Math.hypot((r.tx-cx)*SX,(r.tz-cy)*SZ)<2.5){near=true;break;}}
@@ -822,21 +834,69 @@ function animateAvatar(av,phase,blend,airK,now,y){
       if(hips)hips.position.y=av.rest.__hipsY+bob*env;
     }
   }
-  /* sitting pose (car seat / bike) */
-  if(av.sit){
-    bonePose(av,'thigh.L',-1.30,av.sit==='bike'?0.35:0.08);
-    bonePose(av,'thigh.R',-1.30,av.sit==='bike'?-0.35:-0.08);
-    bonePose(av,'shin.L',1.20,0);bonePose(av,'shin.R',1.20,0);
-    if(av.sit==='bike'){ /* arms forward to handlebar */
-      bonePose(av,'upper_arm.L',-0.30,0.55);bonePose(av,'upper_arm.R',-0.30,0.55);
-      bonePose(av,'forearm.L',0,-0.35);bonePose(av,'forearm.R',0,-0.35);
-      bonePose(av,'spine',0.22,0);
-    }else{ /* car: hands toward wheel / lap */
-      bonePose(av,'upper_arm.L',-0.55,0.45);bonePose(av,'upper_arm.R',-0.55,0.45);
-      bonePose(av,'forearm.L',0,-0.55);bonePose(av,'forearm.R',0,-0.55);
-      bonePose(av,'spine',0.06,0);
+  /* ---- riding/driving poses (v0.5 設計騎乘動作) ----
+     av.sit = 'car'|'bike', av.sitSeat, av.rideDyn {steer,speed,accel}.
+     sitBlend eases in/out so mounting/dismounting interpolates
+     instead of snapping. Dynamics: bike lean with steering/speed,
+     accel lean-back / brake pitch-forward, idle vibration,
+     car hands follow the steering wheel angle. */
+  var sitTarget=av.sit?1:0;
+  av.sitBlend=(av.sitBlend||0)+
+    Math.max(-1,Math.min(1,sitTarget-(av.sitBlend||0)))*Math.min(1,dtn/260);
+  if(av.sitBlend>0.001){
+    var dyn=av.rideDyn||{steer:0,speed:0,accel:0};
+    var d=av._dyn||(av._dyn={steer:0,speed:0,accel:0});
+    var dk=Math.min(1,dtn/90);
+    d.steer+=(dyn.steer-d.steer)*dk;
+    d.speed+=(dyn.speed-d.speed)*dk;
+    d.accel+=(dyn.accel-d.accel)*Math.min(1,dtn/160);
+    var spd=Math.min(1,Math.abs(d.speed)/6);
+    var lean=d.steer*spd*0.38;                       /* bike body lean */
+    var pitch=Math.max(-0.16,Math.min(0.20,-d.accel*0.028));
+    var vib=(av.sit==='bike'&&Math.abs(d.speed)<0.6)?
+      Math.sin(t*29)*0.006:0;                       /* idle vibration */
+    var P; /* target pose angles */
+    if(av.sit==='bike'&&av.sitSeat!=='passenger'){
+      /* 跨坐扶把：雙手朝把手、雙腳踩踏板、微前傾 */
+      P={uaL:[-1.18,1.48+d.steer*0.20],uaR:[-1.18,1.48-d.steer*0.20],
+         faL:0.05,faR:0.05,
+         thL:[-1.12,0.44],thR:[-1.12,-0.44],shL:1.02,shR:1.02,
+         sp:[0.30+pitch,lean],hd:[-0.14-pitch*0.6,-lean*0.55],
+         hip:[0,lean*0.8],hipY:-0.15+vib};
+    }else if(av.sit==='bike'){
+      /* 後座：扶駕駛腰側、跟著側傾 */
+      P={uaL:[-1.18,0.95],uaR:[-1.18,0.95],faL:-0.30,faR:-0.30,
+         thL:[-1.08,0.46],thR:[-1.08,-0.46],shL:1.08,shR:1.08,
+         sp:[0.20+pitch,lean],hd:[-0.08-pitch*0.6,-lean*0.55],
+         hip:[0,lean*0.8],hipY:-0.15+vib};
+    }else if(av.sitSeat!=='passenger'){
+      /* 汽車駕駛：雙手握方向盤，轉向時手臂跟著轉 */
+      P={uaL:[-1.18,1.34+d.steer*0.34],uaR:[-1.18,1.34-d.steer*0.34],
+         faL:-0.08+d.steer*0.22,faR:-0.08-d.steer*0.22,
+         thL:[-1.28,0.10],thR:[-1.28,-0.10],shL:1.22,shR:1.22,
+         sp:[0.07+pitch*0.8,d.steer*spd*0.06],hd:[-0.03,d.steer*0.22],
+         hip:[0,0],hipY:-0.17};
+    }else{
+      /* 汽車乘客：手放腿上 */
+      P={uaL:[-1.18,0.55],uaR:[-1.18,0.55],faL:-0.50,faR:-0.50,
+         thL:[-1.28,0.10],thR:[-1.28,-0.10],shL:1.22,shR:1.22,
+         sp:[0.09+pitch*0.8,d.steer*spd*0.06],hd:[-0.03,Math.sin(t*0.6)*0.10],
+         hip:[0,0],hipY:-0.17};
     }
-    if(hips)hips.position.y=av.rest.__hipsY-0.16;
+    var k=av.sitBlend;
+    var M=function(base,target){return base+(target-base)*k;};
+    bonePose(av,'upper_arm.L',M(lower,P.uaL[0]),M(swing*0.55,P.uaL[1]));
+    bonePose(av,'upper_arm.R',M(lower,P.uaR[0]),M(-swing*0.55,P.uaR[1]));
+    bonePose(av,'forearm.L',0,M(-0.25,P.faL));
+    bonePose(av,'forearm.R',0,M(-0.25,P.faR));
+    bonePose(av,'thigh.L',M(-swing*0.62,P.thL[0]),M(0,P.thL[1]));
+    bonePose(av,'thigh.R',M(swing*0.62,P.thR[0]),M(0,P.thR[1]));
+    bonePose(av,'shin.L',M(0,P.shL),0);
+    bonePose(av,'shin.R',M(0,P.shR),0);
+    bonePose(av,'spine',M(0,P.sp[0]),M(0,P.sp[1]));
+    bonePose(av,'head',M(0,P.hd[0]),M(0,P.hd[1]));
+    bonePose(av,'hips',0,M(0,P.hip[1]));
+    if(hips)hips.position.y=av.rest.__hipsY+M(0,P.hipY);
   }
 }
 var localAvatar=makeAvatar();
@@ -998,8 +1058,6 @@ function drawPlan(g,mx,my,scaleX,scale,labels){
     g.fillText('756 平方公尺・約 228.7 坪',(mx(0)+mx(98.1))/2,my(98)+30);
     g.save();g.translate(mx(0)-18,(my(0)+my(98))/2);g.rotate(-Math.PI/2);
     g.fillText('← 28 公尺 →',0,0);g.restore();
-    g.fillStyle='#fff';g.font='bold 23px sans-serif';g.textAlign='left';
-    g.fillText('↑ 北（店後）',14,30);
   }
 }
 function drawPlayerArrow(g,x,y,rot,k){
@@ -1045,38 +1103,68 @@ function drawMinimap(){
   g.textBaseline='alphabetic';
 }
 var full=document.getElementById('fullmap'),fullC=document.getElementById('fullmapCanvas'),fullG=fullC.getContext('2d');
-/* Map opens fullscreen (whole store); wheel/pinch zooms (out to
-   minimap size, in to a close-up), drag rotates the map方位,
-   two-finger twist rotates too. No zone labels. */
-var mapZoom=1,mapRot=0; /* zoom 0=minimap size, 1=fullscreen whole store, 2=close-up */
-function mapPanelRect(){
-  var miniR=document.getElementById('minimapWrap').getBoundingClientRect();
-  var t=Math.max(0,Math.min(1,mapZoom));
-  var big=Math.min(window.innerWidth*0.98,window.innerHeight*0.96);
-  var size=miniR.width+(big-miniR.width)*t;
-  var cx=miniR.left+miniR.width/2+(window.innerWidth/2-(miniR.left+miniR.width/2))*t;
-  var cy=miniR.top+miniR.height/2+(window.innerHeight*0.5-(miniR.top+miniR.height/2))*t;
-  return {left:cx-size/2,top:cy-size/2,size:size};
+/* True fullscreen map (v0.5): the panel is the whole viewport
+   (100vw x 100dvh, no square frame); the plan is centred and
+   fitted to the window aspect. View state = centre in plan
+   coords + scale (px per plan unit, y) + rotation. Wheel/pinch
+   zoom about the pointer (no jump), one-finger/left drag pans,
+   two-finger twist (or right/Alt drag) rotates. Opens fitted to
+   the whole store. No zone labels, no entrance sign. */
+var mapView={cx:49.05,cy:49,scale:6,rot:0};
+function mapFitScale(){
+  var w=window.innerWidth,h=window.innerHeight;
+  /* plan extent 98.1 x 98 units; x compressed by SX/SZ on screen */
+  return Math.min(w/(98.1*SX/SZ),(h-70)/98)*0.92;
 }
-function layoutMapPanel(){
-  var r=mapPanelRect();
-  full.style.left=r.left+'px';full.style.top=r.top+'px';
-  full.style.width=r.size+'px';full.style.height=r.size+'px';
-  full.classList.toggle('big',mapZoom>0.55);
+function mapClampScale(sc){
+  var fit=mapFitScale();
+  return Math.max(fit*0.45,Math.min(fit*9,sc));
+}
+function mapResize(){
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  var w=window.innerWidth,h=window.innerHeight;
+  if(fullC.width!==Math.round(w*dpr)||fullC.height!==Math.round(h*dpr)){
+    fullC.width=Math.round(w*dpr);fullC.height=Math.round(h*dpr);
+  }
+  return {w:w,h:h,dpr:dpr};
+}
+/* screen (css px) -> plan coords under current view */
+function mapScreenToPlan(sx,sy){
+  var w=window.innerWidth,h=window.innerHeight;
+  var ox=sx-w/2,oy=sy-h/2;
+  var c=Math.cos(-mapView.rot),sn=Math.sin(-mapView.rot);
+  var ux=ox*c-oy*sn,uy=ox*sn+oy*c;
+  return {px:mapView.cx+ux/(mapView.scale*SX/SZ),py:mapView.cy+uy/mapView.scale};
+}
+/* move centre so plan point (px,py) sits under screen (sx,sy) */
+function mapAnchor(px,py,sx,sy){
+  var w=window.innerWidth,h=window.innerHeight;
+  var ox=sx-w/2,oy=sy-h/2;
+  var c=Math.cos(-mapView.rot),sn=Math.sin(-mapView.rot);
+  var ux=ox*c-oy*sn,uy=ox*sn+oy*c;
+  mapView.cx=px-ux/(mapView.scale*SX/SZ);
+  mapView.cy=py-uy/mapView.scale;
 }
 function drawFull(){
-  layoutMapPanel();
-  var g=fullG,size=760;
-  var t=Math.max(0,Math.min(1,mapZoom));
-  var scale,ccx,ccy;
-  if(mapZoom<=1){scale=4.2+(6.35-4.2)*t;
-    ccx=player.px+(49.05-player.px)*t;ccy=player.py+(49-player.py)*t;}
-  else{scale=6.35*Math.pow(2.1,mapZoom-1);ccx=player.px;ccy=player.py;}
-  var scaleX=scale*SX/SZ;
-  g.fillStyle='#141519';g.fillRect(0,0,size,size);
-  g.save();g.translate(size/2,size/2);g.rotate(mapRot);
+  mapView.cx=Math.max(-35,Math.min(133,mapView.cx));
+  mapView.cy=Math.max(-35,Math.min(140,mapView.cy));
+  var vp=mapResize(),g=fullG,w=vp.w,h=vp.h;
+  g.setTransform(vp.dpr,0,0,vp.dpr,0,0);
+  g.fillStyle='#141519';g.fillRect(0,0,w,h);
+  var scale=mapView.scale,scaleX=scale*SX/SZ;
+  var ccx=mapView.cx,ccy=mapView.cy;
+  g.save();g.translate(w/2,h/2);g.rotate(mapView.rot);
   drawPlan(g,function(px){return (px-ccx)*scaleX;},
-    function(py){return (py-ccy)*scale;},scaleX,scale,mapZoom>0.55);
+    function(py){return (py-ccy)*scale;},scaleX,scale,true);
+  /* vehicles (so a car parked/driven inside shows on the map) */
+  VEHICLES.forEach(function(v){
+    g.save();g.translate((v.px-ccx)*scaleX,(v.py-ccy)*scale);g.rotate(v.heading);
+    g.fillStyle=v.id==='car'?'#d63a4e':'#2456c8';g.strokeStyle='#fff';g.lineWidth=1.5;
+    var vw=(v.id==='car'?1.9:0.7),vl=(v.id==='car'?4.5:2.1);
+    g.beginPath();g.rect(-vw/2*scale/SZ,-vl/2*scale/SZ,
+      vw*scale/SZ,vl*scale/SZ);
+    g.fill();g.stroke();g.restore();
+  });
   /* remote players */
   if(typeof mpRemotes!=='undefined'){
     Object.keys(mpRemotes).forEach(function(id){
@@ -1086,11 +1174,15 @@ function drawFull(){
     });
   }
   g.restore();
-  drawPlayerArrow(g,size/2+(player.px-ccx)*scaleX*Math.cos(mapRot)-(player.py-ccy)*scale*Math.sin(mapRot),
-    size/2+(player.px-ccx)*scaleX*Math.sin(mapRot)+(player.py-ccy)*scale*Math.cos(mapRot),
-    camYaw+mapRot,1.15);
-  /* north indicator */
-  var nx=size/2-Math.sin(mapRot)*(size/2-34),ny=size/2-Math.cos(mapRot)*(size/2-34);
+  var pdx=(player.px-ccx)*scaleX,pdy=(player.py-ccy)*scale;
+  drawPlayerArrow(g,w/2+pdx*Math.cos(mapView.rot)-pdy*Math.sin(mapView.rot),
+    h/2+pdx*Math.sin(mapView.rot)+pdy*Math.cos(mapView.rot),
+    camYaw+mapView.rot,1.15);
+  /* north indicator, top-right corner */
+  var nx=w-40,ny=44;
+  g.save();g.translate(nx,ny);g.rotate(mapView.rot);
+  g.beginPath();g.moveTo(0,-24);g.lineTo(6,-12);g.lineTo(-6,-12);g.closePath();
+  g.fillStyle='#ff4d6d';g.fill();g.restore();
   g.beginPath();g.arc(nx,ny,17,0,Math.PI*2);
   g.fillStyle='rgba(12,12,16,.88)';g.fill();
   g.strokeStyle='rgba(255,255,255,.65)';g.lineWidth=2;g.stroke();
@@ -1099,28 +1191,41 @@ function drawFull(){
 }
 function toggleMap(){
   if(full.classList.contains('open')){closeMap();return;}
-  mapZoom=1;mapRot=0; /* open fullscreen */
+  mapView.cx=49.05;mapView.cy=49;mapView.rot=0;
+  mapView.scale=mapFitScale(); /* open fitted, whole store visible */
   full.classList.add('open');drawFull();
 }
-function closeMap(){full.classList.remove('open');}
+function closeMap(){full.classList.remove('open');mapPts={};mapDrag=null;mapPinch0=null;}
 document.getElementById('minimapWrap').addEventListener('click',toggleMap);
 document.getElementById('closeMap').addEventListener('click',closeMap);
-/* map zoom (wheel) + rotate (drag) + pinch/twist */
+window.addEventListener('resize',function(){
+  if(full.classList.contains('open'))drawFull();
+});
+/* wheel zoom about the pointer */
 full.addEventListener('wheel',function(e){
   e.preventDefault();
-  mapZoom=Math.max(0,Math.min(2,mapZoom-e.deltaY*0.0016));
+  var anchor=mapScreenToPlan(e.clientX,e.clientY);
+  var f=Math.exp(-e.deltaY*(e.deltaMode===1?0.05:0.0016));
+  mapView.scale=mapClampScale(mapView.scale*f);
+  mapAnchor(anchor.px,anchor.py,e.clientX,e.clientY);
   drawFull();
 },{passive:false});
+full.addEventListener('contextmenu',function(e){e.preventDefault();});
 var mapPts={},mapDrag=null,mapPinch0=null;
 full.addEventListener('pointerdown',function(e){
+  if(e.target&&e.target.id==='closeMap')return;
   try{full.setPointerCapture(e.pointerId);}catch(err){}
   mapPts[e.pointerId]={x:e.clientX,y:e.clientY};
   var ids=Object.keys(mapPts);
-  if(ids.length===1)mapDrag={x:e.clientX,y:e.clientY,moved:0};
+  if(ids.length===1)
+    mapDrag={x:e.clientX,y:e.clientY,rotate:(e.button===2||e.altKey)};
   if(ids.length===2){
     var a=mapPts[ids[0]],b=mapPts[ids[1]];
+    var mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
     mapPinch0={d:Math.hypot(a.x-b.x,a.y-b.y),
-      ang:Math.atan2(b.y-a.y,b.x-a.x),zoom:mapZoom,rot:mapRot};
+      ang:Math.atan2(b.y-a.y,b.x-a.x),
+      scale:mapView.scale,rot:mapView.rot,
+      anchor:mapScreenToPlan(mx,my)};
     mapDrag=null;
   }
   e.preventDefault();
@@ -1133,22 +1238,36 @@ full.addEventListener('pointermove',function(e){
     var a=mapPts[ids[0]],b=mapPts[ids[1]];
     var d=Math.hypot(a.x-b.x,a.y-b.y);
     var ang=Math.atan2(b.y-a.y,b.x-a.x);
+    var mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
     if(mapPinch0.d>10)
-      mapZoom=Math.max(0,Math.min(2,mapPinch0.zoom+Math.log2(d/mapPinch0.d)));
-    mapRot=mapPinch0.rot+(ang-mapPinch0.ang);
+      mapView.scale=mapClampScale(mapPinch0.scale*d/mapPinch0.d);
+    mapView.rot=mapPinch0.rot+(ang-mapPinch0.ang);
+    mapAnchor(mapPinch0.anchor.px,mapPinch0.anchor.py,mx,my);
     drawFull();
   }else if(mapDrag){
-    var dx=e.clientX-mapDrag.x;
-    mapDrag.moved+=Math.abs(dx)+Math.abs(e.clientY-mapDrag.y);
-    mapRot+=dx*0.008; /* drag rotates方位 */
+    var dx=e.clientX-mapDrag.x,dy=e.clientY-mapDrag.y;
+    if(mapDrag.rotate){
+      mapView.rot+=dx*0.008;
+    }else{
+      /* pan: content follows the pointer */
+      var c=Math.cos(-mapView.rot),sn=Math.sin(-mapView.rot);
+      var ux=dx*c-dy*sn,uy=dx*sn+dy*c;
+      mapView.cx-=ux/(mapView.scale*SX/SZ);
+      mapView.cy-=uy/mapView.scale;
+    }
     mapDrag.x=e.clientX;mapDrag.y=e.clientY;
     drawFull();
   }
 });
 function mapPtrEnd(e){
   delete mapPts[e.pointerId];
-  if(Object.keys(mapPts).length<2)mapPinch0=null;
-  if(Object.keys(mapPts).length===0)mapDrag=null;
+  var ids=Object.keys(mapPts);
+  if(ids.length<2)mapPinch0=null;
+  if(ids.length===1){
+    var p=mapPts[ids[0]];
+    mapDrag={x:p.x,y:p.y,rotate:false}; /* resume pan without jump */
+  }
+  if(ids.length===0)mapDrag=null;
 }
 full.addEventListener('pointerup',mapPtrEnd);
 full.addEventListener('pointercancel',mapPtrEnd);
@@ -1284,7 +1403,8 @@ function mpStatePayload(){
     e:(performance.now()<localEmoteUntil)?localEmoteId:0,
     veh:riding?{id:riding.v.id,seat:riding.seat,
       x:+riding.v.px.toFixed(2),z:+riding.v.py.toFixed(2),
-      f:+riding.v.heading.toFixed(3),sp:+riding.v.speed.toFixed(2)}:null};
+      f:+riding.v.heading.toFixed(3),sp:+riding.v.speed.toFixed(2),
+      st:+(riding.v.steer||0).toFixed(2)}:null};
 }
 function mpConnect(){
   if(mpClosed)return;
@@ -1399,7 +1519,10 @@ function mpOnMessage(msg){
           syncVehicleMesh(vv);
         }
       }else if(vh.seat==='passenger')vv.passengerId=msg.id;
-      r.av.sit=vv.id;r.av.group.scale.setScalar(vv.id==='car'?0.58:0.85);
+      r.av.sit=vv.id;r.av.sitSeat=vh.seat;
+      vv.steer=(vh.st||0);syncVehicleMesh(vv);
+      r.av.rideDyn={steer:vh.st||0,speed:vh.sp||0,accel:0};
+      r.av.group.scale.setScalar(vv.id==='car'?0.50:0.85);
     }else{r.av.sit=null;r.av.group.scale.setScalar(1);}
     var em=msg.e|0;
     if(em>=1&&em<=5&&r.av.emoteId!==em)playEmote(r.av,em,performance.now());
@@ -1613,8 +1736,8 @@ function freeSeat(v){
 function enterVehicle(v,seat){
   riding={v:v,seat:seat};
   if(seat==='driver')v.driverId='me';else v.passengerId='me';
-  localAvatar.sit=v.id;localAvatar.emoteId=0;
-  localAvatar.group.scale.setScalar(v.id==='car'?0.58:0.85);
+  localAvatar.sit=v.id;localAvatar.sitSeat=seat;localAvatar.emoteId=0;
+  localAvatar.group.scale.setScalar(v.id==='car'?0.50:0.85);
   player.grounded=true;player.y=v.seats[seat].y;
   camYaw=v.heading;camDistTarget=(v.id==='car'?8.5:6.5);camPos=null;
   if(typeof mpPublish==='function')mpPublish(mpStatePayload());
@@ -1650,7 +1773,6 @@ function vehicleCollides(v,px,py,heading){
   for(var i=0;i<offs.length;i++){
     var sx=px+fx*offs[i]/SX, sy=py+fy*offs[i]/SZ;
     if(collides(sx,sy,v.radius))return true;
-    if(sx>32&&sx<52&&sy>94&&sy<100.5)return true; /* never into the shop */
   }
   return false;
 }
@@ -1678,6 +1800,11 @@ function updateDriving(dt,f,r){
     if(Math.abs(v.speed)>1.2&&!dragging)
       camYaw=angleLerp(camYaw,v.heading,Math.min(1,dt*1.6));
   }
+  /* feed rider pose dynamics (accel from speed delta) */
+  var acc=(v.speed-(v._prevSpeed||0))/Math.max(dt,0.001);
+  v._prevSpeed=v.speed;
+  localAvatar.rideDyn={steer:v.steer||0,speed:v.speed,
+    accel:Math.max(-8,Math.min(8,acc))};
   var sp=seatPlanPos(v,riding.seat);
   player.px=sp.px;player.py=sp.py;player.y=sp.y;
   player.heading=v.heading;
@@ -1773,16 +1900,19 @@ function frame(now){
   updateAutoDoor(dt);
   updateRidePrompt();
   if(typeof mpTick==='function')mpTick(now/1000,dt);
-  if(now-lastMapDraw>50){lastMapDraw=now;drawMinimap();
-    if(full.classList.contains('open'))drawFull();}
-  renderer.render(scene,camera);
+  var mapOpen=full.classList.contains('open');
+  if(now-lastMapDraw>50){lastMapDraw=now;
+    if(mapOpen)drawFull();else drawMinimap();}
+  /* fullscreen map covers the scene: skip the 3D render so map
+     zoom/pan stays smooth (game logic above still runs) */
+  if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.4',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.5',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
-  get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapZoom,rot:mapRot};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapZoom=z;if(r!=null)mapRot=r;drawFull();},
+  get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
   setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist){camDist=dist;camDistTarget=dist;}camPos=null;},
   teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;camPos=null;},
   collides:collides,vehicles:VEHICLES,get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,mpReady:function(){return mpReady;},emote:function(id){triggerEmote(id);},get emoteId(){return localAvatar.emoteId||0;},
@@ -1791,7 +1921,7 @@ window.__store1={version:'v0.4',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.4 正式版] 店外汽車與機車・可雙載・主角 2.0 公尺・全螢幕地圖・動作與67');
+console.log('[靜音堂一號店 v0.5 正式版] 真全螢幕地圖・載具可開進店裡・可雙載・主角 2.0 公尺・動作與67');
 })();
 </script>
 </body>
