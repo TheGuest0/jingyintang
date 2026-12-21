@@ -17,13 +17,19 @@
   #mapLoad{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:2;background:rgba(8,10,16,.82);border:1px solid rgba(140,200,255,.5);color:#eaf4ff;border-radius:999px;padding:5px 14px;font-size:12.5px;white-space:nowrap;display:none;pointer-events:none}
   #mapLoad.err{background:rgba(91,20,20,.92);border-color:rgba(255,140,140,.6);white-space:normal;max-width:88%;text-align:center}
   #mapTools{position:absolute;left:0;right:0;bottom:-46px;display:none;gap:10px;align-items:center;justify-content:center;flex-direction:column}
-  #fullmap.big #mapTools{display:flex}
+  #fullmap.big #mapTools{display:flex;bottom:12px}
+  #fullmap.big{background:rgba(5,6,10,.72);box-shadow:0 0 0 100vmax rgba(5,6,10,.72)}
   #fullmap button{pointer-events:auto;min-height:40px;padding:8px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:#26282f;color:#fff;font-size:15px;cursor:pointer}
   #fullmap .legend{font-size:12px;color:#cfd3da;text-align:center;line-height:1.7;text-shadow:0 1px 4px #000}
   .sw{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin:0 3px 0 9px}
   #joy{position:fixed;z-index:20;left:22px;bottom:calc(34px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.35);display:none;touch-action:none}
   #joyKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(255,255,255,.38);border:1px solid rgba(255,255,255,.55)}
   body.touch #joy{display:block}
+  #emoteBtn{position:fixed;z-index:22;right:14px;bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));min-height:42px;padding:9px 18px;border-radius:999px;border:1.5px solid rgba(255,143,216,.65);background:rgba(20,14,30,.88);color:#ffd7ec;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+  #emoteMenu{position:fixed;z-index:22;right:14px;bottom:calc(66px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:none;flex-direction:column;gap:7px}
+  #emoteMenu.open{display:flex}
+  .emoteItem{min-width:118px;min-height:42px;border-radius:999px;border:1.5px solid rgba(255,255,255,.5);background:rgba(10,14,28,.92);color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;padding:8px 16px;text-align:left}
+  .emoteItem b{color:#ff9fd8;margin-right:7px}
   #err{position:fixed;inset:auto 12px 70px 12px;z-index:50;background:#5b1414;color:#fff;border-radius:8px;padding:10px 12px;font-size:13px;display:none;white-space:pre-wrap}
   /* 多人面板（照靜音堂 v15 起的多人功能）：電腦版在左下小地圖上方 */
   #mpPanel{position:fixed;z-index:14;box-sizing:border-box;left:12px;bottom:calc(166px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(276px,calc(100vw - 24px));background:rgba(8,12,26,.88);border:1.5px solid rgba(140,200,255,.45);border-radius:14px;padding:10px 12px;backdrop-filter:blur(6px);box-shadow:0 8px 26px rgba(0,0,0,.5)}
@@ -75,6 +81,14 @@
     <div class="mpRow"><input id="mpChat" maxlength="80" aria-label="聊天訊息" placeholder="說點什麼…（Enter 送出）"><button type="button" class="mpBtn" id="mpSend">送出</button></div>
   </div>
 </div>
+<button id="emoteBtn" type="button">動作</button>
+<div id="emoteMenu">
+  <button class="emoteItem" type="button" data-emote="1"><b>1</b>揮手</button>
+  <button class="emoteItem" type="button" data-emote="2"><b>2</b>比心</button>
+  <button class="emoteItem" type="button" data-emote="3"><b>3</b>轉圈</button>
+  <button class="emoteItem" type="button" data-emote="4"><b>4</b>67</button>
+  <button class="emoteItem" type="button" data-emote="5"><b>5</b>跳舞</button>
+</div>
 <div id="err"></div>
 
 <script src="assets/vendor.js"></script>
@@ -91,7 +105,7 @@ window.addEventListener('error',function(e){errBox.style.display='block';errBox.
    approx 228.7坪. Floor rect is 98.1 x 98 plan units. */
 var SX=27/98.1, SZ=28/98;
 var WALL_H=4.0;               /* ceiling height, metres (v10: 天花板 4m) */
-var RADIUS_M=0.55;            /* player collision radius, metres (big hero) */
+var RADIUS_M=0.34;            /* player collision radius, metres (2.0m hero) */
 var WALK_MS=3.36, FAST_MS=6.24;
 function X(px){return (px-50)*SX;}
 function Z(py){return (py-50)*SZ;}
@@ -527,14 +541,14 @@ function drawObjectsMap(g,mx,my,scaleX,scale){
 }
 
 /* ============ PLAYER MODEL: 毛絨主角 (muse-character.glb) ============
-   User 2026-12-21: 主角放大1倍 -> scale 2.0 (1.60m -> ~3.2m tall).
+   User 2026-12-21: 主角改 2.0 公尺 -> scale 1.25 (1.60m -> ~2.0m tall); v0.2 scale 2.0 was too big.
    Skinned GLB with 11 bones (hips/spine/head/arms/legs), rigid
    binding, T-pose rest. Walk/idle/jump are procedural bone poses.
    Lit only by the room lights (no attached light), blob shadow.
    Remote players use the same hero, tinted per player. If the GLB
    fails to load, the error shows inside the fullscreen map and no
    fake model is substituted (blob shadow only). */
-var HERO_SCALE=2.0, heroTemplate=null, heroLoadFailed=false;
+var HERO_SCALE=1.25, heroTemplate=null, heroLoadFailed=false;
 var heroAvatars=[];
 function heroClone(tint){
   var root=THREE.SkeletonUtils.clone(heroTemplate);
@@ -568,7 +582,7 @@ function collectBones(root){
 function makeAvatar(pal){
   pal=pal||{};
   var group=new THREE.Group();
-  var blob=new THREE.Mesh(new THREE.CircleGeometry(0.68,28),
+  var blob=new THREE.Mesh(new THREE.CircleGeometry(0.43,28),
     new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.18,depthWrite:false}));
   blob.rotation.x=-Math.PI/2; blob.position.y=0.012; group.add(blob);
   var av={group:group,blob:blob,tint:pal.tint||null,model:null,bones:null,rest:null};
@@ -612,6 +626,12 @@ function bonePose(av,name,rx,rz){
   if(rx){_q1.setFromAxisAngle(_ax,rx);b.quaternion.multiply(_q1);}
   if(rz){_q2.setFromAxisAngle(_az,rz);b.quaternion.multiply(_q2);}
 }
+/* ---- emotes （動作）: 1揮手 2比心 3轉圈 4=67 5跳舞 ---- */
+var EMOTE_DUR={1:2400,2:2600,3:1700,4:3000,5:3000};
+function playEmote(av,id,now){
+  if(!EMOTE_DUR[id])return;
+  av.emoteId=id;av.emoteStart=now||performance.now();av.emoteT=0;
+}
 function animateAvatar(av,phase,blend,airK,now,y){
   av.blob.position.y=0.012-(y||0);
   av.blob.scale.setScalar(1-Math.min(0.45,(y||0)*0.4));
@@ -639,6 +659,49 @@ function animateAvatar(av,phase,blend,airK,now,y){
   var hips=av.bones['hips'];
   if(hips)hips.position.y=av.rest.__hipsY+
     (Math.abs(Math.sin(phase))*0.035*blend+Math.sin(t*1.8)*0.008*(1-blend));
+  /* emote override (cancelled by moving or jumping) */
+  av.emoteRot=0;
+  var dtn=av._lastNow?Math.min(50,Math.max(0,now-av._lastNow)):16;
+  av._lastNow=now;
+  if(av.emoteId){
+    av.emoteT=(av.emoteT||0)+dtn; /* game-time, not wall clock */
+    var el=av.emoteT,dur=EMOTE_DUR[av.emoteId]||0;
+    if(el>dur||blend>0.25||airK>0){av.emoteId=0;}
+    else{
+      var pr=el/dur,env=Math.min(1,el/220,(dur-el)/220);
+      var L=-1.18,R=-1.18,fL=-0.25,fR=-0.25,spRz=0,hdRz=0,bob=0;
+      if(av.emoteId===1){ /* 揮手 */
+        R=1.35;fR=-0.55+Math.sin(t*11)*0.55;hdRz=0.14;
+      }else if(av.emoteId===2){ /* 比心：雙手舉到頭上彎成心 */
+        L=1.55;R=1.55;fL=1.15;fR=-1.15;hdRz=Math.sin(t*3)*0.08;
+        bob=Math.abs(Math.sin(t*4))*0.02;
+      }else if(av.emoteId===3){ /* 轉圈 */
+        L=0.05;R=0.05;fL=-0.2;fR=-0.2;
+        av.emoteRot=pr*Math.PI*2*(0.5-0.5*Math.cos(pr*Math.PI*2))/ (pr>0?1:1);
+        av.emoteRot=(pr-Math.sin(pr*Math.PI*2)/(Math.PI*2))*Math.PI*2;
+        bob=Math.abs(Math.sin(pr*Math.PI*4))*0.03;
+      }else if(av.emoteId===4){ /* 67: 雙手高舉上下交替 + 身體跟節奏晃 */
+        var s67=Math.sin(t*7.6);
+        L=1.25+s67*0.45;R=1.25-s67*0.45;
+        fL=-0.35-s67*0.25;fR=-0.35+s67*0.25;
+        spRz=s67*0.13;hdRz=s67*0.16;bob=Math.abs(Math.cos(t*7.6))*0.045;
+      }else if(av.emoteId===5){ /* 跳舞：左右搖擺 + 擺臂 */
+        var sd=Math.sin(t*4.4);
+        L=0.10+sd*0.65;R=0.10-sd*0.65;
+        fL=-0.7+sd*0.4;fR=-0.7-sd*0.4;
+        spRz=sd*0.16;hdRz=-sd*0.14;bob=Math.abs(Math.sin(t*4.4))*0.04;
+      }
+      var mix=function(base,target){return base+(target-base)*env;};
+      bonePose(av,'upper_arm.L',mix(lower,L),0);
+      bonePose(av,'upper_arm.R',mix(lower,R),0);
+      bonePose(av,'forearm.L',0,mix(-0.25,fL));
+      bonePose(av,'forearm.R',0,mix(-0.25,fR));
+      bonePose(av,'spine',0,spRz*env);
+      bonePose(av,'head',0,hdRz*env);
+      bonePose(av,'hips',0,spRz*0.7*env);
+      if(hips)hips.position.y=av.rest.__hipsY+bob*env;
+    }
+  }
 }
 var localAvatar=makeAvatar();
 var avatar=localAvatar.group; scene.add(avatar);
@@ -648,7 +711,7 @@ var avatar=localAvatar.group; scene.add(avatar);
    heading/camYaw share one convention: 0 = facing north (-py),
    forward in plan coords = (sin(yaw), -cos(yaw)). */
 var player={px:42,py:88.5,heading:0,y:0,vy:0,grounded:true,speedSm:0}; /* spawn just inside the entrance */
-var camYaw=0,camPitch=0.34,camDist=7.5,camDistTarget=7.5,camDistAllowed=7.5;
+var camYaw=0,camPitch=0.34,camDist=5.2,camDistTarget=5.2,camDistAllowed=5.2;
 function collides(px,py,rad){
   var rr=(rad==null?RADIUS_M:rad);
   for(var i=0;i<COLLIDERS.length;i++){
@@ -697,6 +760,8 @@ window.addEventListener('keydown',function(e){
     player.vy=5.0; player.grounded=false; /* Space: jump */
   }
   if(e.code==='KeyM')toggleMap();
+  if(/^Digit[1-5]$/.test(e.code)&&typeof triggerEmote==='function')
+    triggerEmote(parseInt(e.code.slice(5),10));
   if(e.code==='Escape')closeMap();
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code)>=0)e.preventDefault();
 });
@@ -842,17 +907,17 @@ function drawMinimap(){
   g.textBaseline='alphabetic';
 }
 var full=document.getElementById('fullmap'),fullC=document.getElementById('fullmapCanvas'),fullG=fullC.getContext('2d');
-/* Map opens at minimap size/position, then wheel/pinch zooms it up
-   to fullscreen (and further into a close-up); drag rotates the
-   map方位, two-finger twist rotates too. No zone labels. */
-var mapZoom=0,mapRot=0; /* zoom 0=minimap size, 1=fullscreen whole store, 2=close-up */
+/* Map opens fullscreen (whole store); wheel/pinch zooms (out to
+   minimap size, in to a close-up), drag rotates the map方位,
+   two-finger twist rotates too. No zone labels. */
+var mapZoom=1,mapRot=0; /* zoom 0=minimap size, 1=fullscreen whole store, 2=close-up */
 function mapPanelRect(){
   var miniR=document.getElementById('minimapWrap').getBoundingClientRect();
   var t=Math.max(0,Math.min(1,mapZoom));
-  var big=Math.min(window.innerWidth*0.94,window.innerHeight*0.82,680);
+  var big=Math.min(window.innerWidth*0.98,window.innerHeight*0.96);
   var size=miniR.width+(big-miniR.width)*t;
   var cx=miniR.left+miniR.width/2+(window.innerWidth/2-(miniR.left+miniR.width/2))*t;
-  var cy=miniR.top+miniR.height/2+(window.innerHeight*0.44-(miniR.top+miniR.height/2))*t;
+  var cy=miniR.top+miniR.height/2+(window.innerHeight*0.5-(miniR.top+miniR.height/2))*t;
   return {left:cx-size/2,top:cy-size/2,size:size};
 }
 function layoutMapPanel(){
@@ -866,9 +931,9 @@ function drawFull(){
   var g=fullG,size=760;
   var t=Math.max(0,Math.min(1,mapZoom));
   var scale,ccx,ccy;
-  if(mapZoom<=1){scale=4.2+(6.9-4.2)*t;
+  if(mapZoom<=1){scale=4.2+(6.35-4.2)*t;
     ccx=player.px+(49.05-player.px)*t;ccy=player.py+(49-player.py)*t;}
-  else{scale=6.9*Math.pow(2.1,mapZoom-1);ccx=player.px;ccy=player.py;}
+  else{scale=6.35*Math.pow(2.1,mapZoom-1);ccx=player.px;ccy=player.py;}
   var scaleX=scale*SX/SZ;
   g.fillStyle='#141519';g.fillRect(0,0,size,size);
   g.save();g.translate(size/2,size/2);g.rotate(mapRot);
@@ -896,7 +961,7 @@ function drawFull(){
 }
 function toggleMap(){
   if(full.classList.contains('open')){closeMap();return;}
-  mapZoom=0;mapRot=0;
+  mapZoom=1;mapRot=0; /* open fullscreen */
   full.classList.add('open');drawFull();
 }
 function closeMap(){full.classList.remove('open');}
@@ -1052,10 +1117,10 @@ function mpDrawBubble(sp,msg){
   sp.userData.tex.needsUpdate=true;
 }
 var mpSelfName=mpTextSprite(320,80,1.7,0.43);
-mpSelfName.position.y=3.5;scene.add(mpSelfName);
+mpSelfName.position.y=2.3;scene.add(mpSelfName);
 mpDrawName(mpSelfName,mpNick,'#ff8fd8');
 var mpSelfBubble=mpTextSprite(384,160,2.0,0.83);
-mpSelfBubble.position.y=3.95;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
+mpSelfBubble.position.y=2.72;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
 var mpSelfBubbleUntil=0;
 function mpShowBubble(remote,msg){
   var sp=remote?remote.bubble:mpSelfBubble;
@@ -1077,7 +1142,8 @@ function mpStatePayload(){
   return {t:'s',id:mpId,n:mpNick,c:mpColor,
     x:+player.px.toFixed(2),z:+player.py.toFixed(2),y:+player.y.toFixed(2),
     f:+player.heading.toFixed(2),sp:+player.speedSm.toFixed(2),
-    g:player.grounded?1:0};
+    g:player.grounded?1:0,
+    e:(performance.now()<localEmoteUntil)?localEmoteId:0};
 }
 function mpConnect(){
   if(mpClosed)return;
@@ -1140,9 +1206,9 @@ function mpSpawnRemote(msg){
   av.group.position.set(X(msg.x||42),msg.y||0,Z(msg.z||88.5));
   av.group.rotation.y=Math.PI-(msg.f||0);
   scene.add(av.group);
-  var name=mpTextSprite(320,80,1.7,0.43);name.position.y=3.5;av.group.add(name);
+  var name=mpTextSprite(320,80,1.7,0.43);name.position.y=2.3;av.group.add(name);
   mpDrawName(name,msg.n||'小人','#8fd4ff');
-  var bubble=mpTextSprite(384,160,2.0,0.83);bubble.position.y=3.95;
+  var bubble=mpTextSprite(384,160,2.0,0.83);bubble.position.y=2.72;
   bubble.visible=false;av.group.add(bubble);
   var r={id:msg.id,nick:msg.n||'小人',av:av,name:name,bubble:bubble,bubbleUntil:0,
     px:msg.x||42,py:msg.z||88.5,y:msg.y||0,heading:msg.f||0,
@@ -1173,6 +1239,9 @@ function mpOnMessage(msg){
     r.tx=Math.max(0,Math.min(100,msg.x));r.tz=Math.max(0,Math.min(100,msg.z));
     r.ty=Math.max(0,Math.min(4,msg.y||0));r.tface=msg.f||0;
     r.sp=Math.max(0,Math.min(7,msg.sp||0));r.ground=msg.g!==0;
+    var em=msg.e|0;
+    if(em>=1&&em<=5&&r.av.emoteId!==em)playEmote(r.av,em,performance.now());
+    if(!em&&r.av.emoteId&&(r.av.emoteT||0)>(EMOTE_DUR[r.av.emoteId]||0))r.av.emoteId=0;
     r.lastSeen=performance.now();
     var nick=String(msg.n||'小人').slice(0,12);
     if(nick!==r.nick){r.nick=nick;mpDrawName(r.name,nick,'#8fd4ff');}
@@ -1199,16 +1268,16 @@ function mpAnimateRemote(r,t,dt){
   while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
   r.heading+=dh*k;
   r.av.group.position.set(X(r.px),r.y,Z(r.py));
-  r.av.group.rotation.y=Math.PI-r.heading;
   var moving=r.sp>0.25;
   r.blend+=((moving?1:0)-r.blend)*Math.min(1,dt*8);
   if(moving)r.phase+=dt*Math.max(1,r.sp)*2.1;
   animateAvatar(r.av,r.phase,r.blend,r.ground?0:1,t*1000,r.y);
+  r.av.group.rotation.y=Math.PI-r.heading+(r.av.emoteRot||0);
   if(r.bubble.visible&&performance.now()>r.bubbleUntil)r.bubble.visible=false;
 }
 function mpTick(t,dt){
-  mpSelfName.position.set(X(player.px),player.y+3.5,Z(player.py));
-  mpSelfBubble.position.set(X(player.px),player.y+3.95,Z(player.py));
+  mpSelfName.position.set(X(player.px),player.y+2.3,Z(player.py));
+  mpSelfBubble.position.set(X(player.px),player.y+2.72,Z(player.py));
   if(mpSelfBubble.visible&&performance.now()>mpSelfBubbleUntil)mpSelfBubble.visible=false;
   if(mpReady){
     mpPubTimer+=dt;mpPingTimer+=dt;
@@ -1336,6 +1405,24 @@ function cameraAllowedDist(tx,ty,tz,dx,dy,dz,maxDist){
   return Math.max(0.55,best);
 }
 
+/* ---- emote trigger / menu / keys ---- */
+var localEmoteId=0,localEmoteUntil=0;
+function triggerEmote(id){
+  if(!player.grounded)return;
+  playEmote(localAvatar,id,performance.now());
+  localEmoteId=id;localEmoteUntil=performance.now()+(EMOTE_DUR[id]||0);
+  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+}
+var emoteMenuEl=document.getElementById('emoteMenu');
+document.getElementById('emoteBtn').addEventListener('click',function(){
+  emoteMenuEl.classList.toggle('open');
+});
+Array.prototype.forEach.call(document.querySelectorAll('.emoteItem'),function(btn){
+  btn.addEventListener('click',function(){
+    triggerEmote(parseInt(btn.getAttribute('data-emote'),10));
+    emoteMenuEl.classList.remove('open');
+  });
+});
 /* ============ MAIN LOOP ============ */
 function resize(){
   renderer.setSize(window.innerWidth,window.innerHeight);
@@ -1383,8 +1470,8 @@ function frame(now){
   /* avatar transform + walk/idle animation */
   avatar.position.set(X(player.px),player.y,Z(player.py));
   var airK=player.grounded?0:1;
-  avatar.rotation.y=Math.PI-player.heading;
   animateAvatar(localAvatar,walkPhase,moveBlend,airK,now,player.y);
+  avatar.rotation.y=Math.PI-player.heading+(localAvatar.emoteRot||0);
   /* follow camera: free zoom (wheel/pinch, smoothed) + anti-clip.
      Desired distance eases toward camDistTarget; the actual
      distance is capped by a raycast so the camera never passes
@@ -1393,7 +1480,7 @@ function frame(now){
   var fx=sy,fz=-cy;
   camDist+=(camDistTarget-camDist)*Math.min(1,dt*7);
   var horiz=Math.cos(camPitch),vert=Math.sin(camPitch);
-  var tx=X(player.px),tz=Z(player.py),ty=2.15+player.y*0.65;
+  var tx=X(player.px),tz=Z(player.py),ty=1.45+player.y*0.65;
   var dirx=-fx*horiz,diry=vert,dirz=-fz*horiz;
   var allowed=cameraAllowedDist(tx,ty,tz,dirx,diry,dirz,camDist);
   if(allowed<camDistAllowed)camDistAllowed=allowed; /* pull in fast */
@@ -1412,15 +1499,20 @@ function frame(now){
   renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.2',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.3',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
   get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapZoom,rot:mapRot};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapZoom=z;if(r!=null)mapRot=r;drawFull();},
   setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist){camDist=dist;camDistTarget=dist;}camPos=null;},
   teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;camPos=null;},
-  collides:collides,mpReady:function(){return mpReady;}};
-console.log('[靜音堂一號店 v0.2 正式版] 主角放大1倍・自由縮放視角・防穿牆・地圖縮放旋轉');
+  collides:collides,mpReady:function(){return mpReady;},emote:function(id){triggerEmote(id);},get emoteId(){return localAvatar.emoteId||0;},
+  armPos:function(){if(!localAvatar.bones)return null;var o={};
+    ['upper_armL','forearmL','upper_armR','forearmR','head'].forEach(function(k){
+      var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
+        o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
+    return o;}};
+console.log('[靜音堂一號店 v0.3 正式版] 主角 2.0 公尺・全螢幕地圖・動作與67・自由縮放視角・防穿牆');
 })();
 </script>
 </body>
