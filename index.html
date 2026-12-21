@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- 靜音堂一號店 "v64 道路重造版（120m）" 藍色路名牌全刪、道路回爐重造、12支號誌桿相對位置校正、開發者模式 -->
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
@@ -92,6 +93,25 @@
   body.noTouchUI #emoteHint{display:block}
   @media (hover:hover) and (pointer:fine){body:not(.forceTouchUI) #emoteHint{display:block}}
   body.chatOpen #mpPanel{top:calc(10px + env(safe-area-inset-top,0px))}
+
+  /* v64 開發者模式 */
+  #devBtn{position:fixed;right:12px;bottom:calc(204px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:15;width:44px;height:44px;border-radius:12px;border:1.5px solid rgba(255,204,51,.55);background:rgba(8,12,26,.82);color:#ffcc33;font-size:19px;cursor:pointer;backdrop-filter:blur(6px)}
+  #devBtn.on{background:rgba(255,204,51,.92);color:#141414}
+  #devPanel{position:fixed;z-index:16;right:12px;top:calc(64px + env(safe-area-inset-top,0px));width:min(330px,calc(100vw - 24px));max-height:calc(100vh - 190px);overflow-y:auto;background:rgba(8,12,26,.94);border:1.5px solid rgba(255,204,51,.5);border-radius:14px;padding:12px 14px;color:#f2f4f8;font-size:13px;backdrop-filter:blur(8px);box-shadow:0 10px 34px rgba(0,0,0,.55);display:none}
+  #devPanel h3{margin:0 0 4px;font-size:15px;color:#ffcc33}
+  #devPanel .hint{font-size:11.5px;line-height:1.55;color:rgba(255,255,255,.75);margin-bottom:8px}
+  #devList{width:100%;padding:7px;border-radius:8px;background:#141b30;color:#fff;border:1px solid rgba(255,255,255,.3);margin-bottom:6px}
+  #devInfo{font-size:12px;color:#ffe9a8;min-height:16px;margin-bottom:6px;word-break:break-all}
+  .devRow{display:grid;grid-template-columns:52px 1fr 76px;gap:8px;align-items:center;margin:5px 0}
+  .devRow label{color:rgba(255,255,255,.85)}
+  .devRow input[type=number]{width:76px;padding:5px 6px;border-radius:7px;background:#141b30;color:#fff;border:1px solid rgba(255,255,255,.3)}
+  .devRow input[type=range]{width:100%;accent-color:#ffcc33}
+  .devBtns{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .devBtns button,.devBtns label{padding:7px 11px;border-radius:9px;border:1px solid rgba(255,204,51,.55);background:rgba(255,204,51,.14);color:#ffe9a8;font-size:12.5px;cursor:pointer}
+  .devBtns button:active{background:rgba(255,204,51,.4)}
+  #devJson{width:100%;height:74px;margin-top:9px;border-radius:9px;background:#0d1322;color:#cfe3ff;border:1px solid rgba(255,255,255,.25);font-size:11px;padding:7px;box-sizing:border-box}
+  #devStatus{font-size:12px;color:#9fe8b0;margin-top:7px;min-height:15px}
+  body.devMode #prompt{display:none!important}
 </style>
 </head>
 <body>
@@ -127,7 +147,7 @@ window.__bootTimer=setTimeout(function(){
 <div id="mpPanel" class="closed"> <!-- v63 預設收合，不遮畫面/E提示 -->
   <div id="mpHead"><span id="mpDot"></span><span id="mpRoom">房間</span><span id="mpCount">線上 1 人</span><button type="button" id="mpToggle" aria-label="展開多人面板">+</button></div>
   <div id="mpBody">
-    <div id="mpStatus">多人連線中…</div>
+    <div id="mpStatus">展開面板後連線多人（公開房）</div>
     <div class="mpRow"><input id="mpNick" maxlength="12" aria-label="暱稱" placeholder="暱稱"><button type="button" class="mpBtn" id="mpInvite">複製邀請</button></div>
     <div id="mpLog" aria-live="polite"></div>
     <div class="mpRow"><input id="mpChat" maxlength="80" aria-label="聊天訊息" placeholder="說點什麼…（Enter 送出）"><button type="button" class="mpBtn" id="mpSend">送出</button></div>
@@ -147,7 +167,32 @@ window.__bootTimer=setTimeout(function(){
   <button type="button" class="emoteItem" data-emote="six7">67</button>
 </div>
 <div id="emoteHint">動作：1 揮手　2 跳舞　3 鞠躬　4 拍手　5 67</div>
-<div id="fullMap"><div id="mapClock"><div class="t">--:--</div><div class="p"></div><div class="p">v63 全修版（120m）</div></div><button type="button" id="fullMapClose" aria-label="關閉地圖">✕</button><button type="button" id="mapCompass" aria-label="回正北方" title="回正北方"><span id="compassNeedle">▲<i>N</i></span></button><canvas id="fullMapCanvas" width="900" height="900"></canvas><div id="navInfo"></div><button type="button" id="navCancel">取消導航</button><div class="cap">右鍵／長按道路設導航點　✕／Esc／M 關閉　© OpenStreetMap contributors (ODbL)</div></div>
+
+<button type="button" id="devBtn" aria-label="開發者模式" title="開發者模式（` 或 F9）">🛠</button>
+<div id="devPanel" role="dialog" aria-label="開發者模式">
+  <h3>🛠 開發者模式</h3>
+  <div class="hint">點選場景模型（手機點選後拖曳、桌面 Shift+拖曳或選中後拖曳）或從清單選物件。方向鍵微調（Shift=1m）、PgUp/PgDn 高度、[ ] 旋轉、- = 縮放。更動自動保存，下次開啟套用；NPC 互動暫停中。</div>
+  <select id="devList" aria-label="可編輯物件清單"></select>
+  <div id="devInfo">點選場景模型或從清單選物件</div>
+  <div class="devRow"><label>位置 X</label><input type="range" id="devX" min="-160" max="160" step="0.05"><input type="number" id="devXN" step="0.05"></div>
+  <div class="devRow"><label>位置 Y</label><input type="range" id="devY" min="-2" max="20" step="0.05"><input type="number" id="devYN" step="0.05"></div>
+  <div class="devRow"><label>位置 Z</label><input type="range" id="devZ" min="-160" max="160" step="0.05"><input type="number" id="devZN" step="0.05"></div>
+  <div class="devRow"><label>旋轉 Y°</label><input type="range" id="devRot" min="-180" max="180" step="1"><input type="number" id="devRotN" step="1"></div>
+  <div class="devRow"><label>縮放</label><input type="range" id="devScale" min="0.1" max="3" step="0.01"><input type="number" id="devScaleN" step="0.01" min="0.05"></div>
+  <div class="devBtns">
+    <button type="button" id="devSaveBtn">保存</button>
+    <button type="button" id="devResetOne">還原此物件</button>
+    <button type="button" id="devResetAll">還原全部預設</button>
+    <button type="button" id="devExport">匯出 JSON</button>
+    <button type="button" id="devImport">匯入 JSON</button>
+    <label>讀檔<input type="file" id="devFile" accept=".json,application/json" style="display:none"></label>
+    <button type="button" id="devTop">正中心俯視</button>
+    <button type="button" id="devClose">關閉</button>
+  </div>
+  <textarea id="devJson" placeholder="匯出的 JSON 會出現在這裡；也可貼上 JSON 後按「匯入 JSON」" aria-label="開發者模式 JSON"></textarea>
+  <div id="devStatus"></div>
+</div>
+<div id="fullMap"><div id="mapClock"><div class="t">--:--</div><div class="p"></div><div class="p">v64 道路重造版（120m）</div></div><button type="button" id="fullMapClose" aria-label="關閉地圖">✕</button><button type="button" id="mapCompass" aria-label="回正北方" title="回正北方"><span id="compassNeedle">▲<i>N</i></span></button><canvas id="fullMapCanvas" width="900" height="900"></canvas><div id="navInfo"></div><button type="button" id="navCancel">取消導航</button><div class="cap">右鍵／長按道路設導航點　✕／Esc／M 關閉　© OpenStreetMap contributors (ODbL)</div></div>
 <script src="assets/three.min.js"></script>
 <script src="assets/gltf-loader.js"></script>
 <script>
@@ -1423,91 +1468,15 @@ var OUTER_STATS={radiusM:120,builtRing:1,roads:43,
   pois:12,collisionPolys:99,lamps:21,trees:12,
   blender:'4.0.2 via MCP execute_code',
   source:'OSM fresh query 2026-12-21 (ODbL) + Panoramax CC-BY-SA-4.0 (AllenWang6212, south Zhongzheng 4th Rd only) + public photos/info + user storefront photo',
-  files:['ring1-v63-roads.glb','ring1-v63-buildings.glb','ring1-v63-props.glb','signal-pole-v63.glb','signal-pole-corner-v63.glb']  /* v63 全修：新檔名防快取，無 query */};
+  files:['ring1-v64-roads.glb','ring1-v63-buildings.glb','ring1-v63-props.glb','signal-pole-v63.glb','signal-pole-corner-v63.glb']  /* v64 道路回爐重造：新檔名防快取，無 query；舊道路 GLB 不複用 */};
 var OUTER_POLYS=[[[97.37,34.13],[68.19,33.73],[68.08,-9.72],[78.68,-19.24],[85.94,-13.52],[92.25,-8.85],[96.02,-6.11],[97.8,-2.56]],[[97.9,-114.27],[61.77,-115.63],[52.59,-100.83],[22.99,-100.47],[22.48,-77.07],[59.51,-76.82],[63.36,-79.12],[66.0,-83.78],[71.28,-92.62],[80.54,-101.45],[93.36,-109.17],[96.85,-111.76]],[[-84.38,-17.6],[-83.99,-33.35],[-88.81,-38.03],[-119.52,-37.06],[-118.92,-23.55],[-104.1,-24.23],[-103.78,-17.54]],[[-64.49,13.24],[-41.32,14.51],[-42.68,37.71],[-65.86,36.43]],[[-111.8,80.62],[-111.89,74.95],[-112.11,68.23],[-85.1,68.67],[-85.53,79.85]],[[-4.42,174.98],[7.96,175.07],[8.07,158.56],[-4.31,158.48]],[[24.12,82.64],[24.44,95.01],[40.94,94.58],[40.61,82.21]],[[11.2,93.71],[11.53,106.08],[-4.96,106.51],[-5.29,94.14]],[[38.03,-41.8],[50.4,-41.61],[50.15,-25.12],[37.78,-25.3]],[[-84.15,14.35],[-84.24,26.72],[-100.74,26.59],[-100.65,14.22]],[[-66.47,85.55],[-66.44,97.92],[-49.94,97.87],[-49.98,85.5]],[[23.91,175.18],[36.29,175.28],[36.42,158.78],[24.04,158.68]],[[-66.3,141.91],[-66.26,154.28],[-49.77,154.23],[-49.8,141.86]],[[21.82,-71.83],[12.99,-72.07],[13.38,-86.2],[22.22,-85.96]],[[-47.49,-42.82],[-40.18,-42.78],[-40.24,-29.82],[-47.55,-29.85]],[[54.05,-41.55],[61.35,-41.44],[61.16,-28.49],[53.85,-28.6]],[[29.68,175.74],[36.99,175.79],[42.04,163.85],[34.74,163.79]],[[101.95,46.48],[101.97,53.78],[89.01,53.82],[88.99,46.51]],[[101.98,60.59],[102.0,67.89],[89.04,67.93],[89.02,60.62]],[[102.01,70.62],[102.03,77.93],[89.07,77.96],[89.05,70.66]],[[101.96,54.26],[101.98,61.57],[89.03,61.61],[89.0,54.3]],[[102.05,89.3],[102.07,96.61],[89.11,96.64],[89.09,89.34]],[[102.13,120.53],[102.15,127.83],[89.19,127.87],[89.17,120.56]],[[102.14,126.14],[102.16,133.45],[89.2,133.49],[89.18,126.18]],[[102.15,132.69],[102.17,139.99],[89.21,140.03],[89.19,132.73]],[[102.17,138.64],[102.19,145.94],[89.23,145.98],[89.21,138.67]],[[64.58,-41.4],[71.89,-41.29],[71.69,-28.33],[64.39,-28.44]],[[12.86,-72.08],[5.56,-72.28],[5.92,-85.23],[13.22,-85.03]],[[7.44,-72.22],[0.13,-72.43],[0.49,-85.38],[7.8,-85.18]],[[28.14,-41.94],[35.45,-41.83],[35.25,-28.88],[27.95,-28.99]],[[0.39,-72.42],[-6.91,-72.62],[-6.55,-85.57],[0.75,-85.37]],[[-5.99,-72.6],[-13.29,-72.8],[-12.93,-85.75],[-5.63,-85.55]],[[16.71,-42.11],[24.02,-42.0],[23.82,-29.04],[16.52,-29.15]],[[-20.36,-73.0],[-27.66,-73.2],[-27.3,-86.15],[-20.0,-85.95]],[[11.19,-42.19],[18.49,-42.08],[18.3,-29.12],[10.99,-29.23]],[[-0.62,-42.37],[6.69,-42.26],[6.49,-29.3],[-0.81,-29.41]],[[-6.94,-42.46],[0.37,-42.35],[0.17,-29.39],[-7.13,-29.5]],[[-15.7,-42.59],[-8.4,-42.48],[-8.59,-29.52],[-15.9,-29.63]],[[-25.67,-0.17],[-18.37,0.12],[-18.88,13.08],[-26.18,12.79]],[[-19.47,0.09],[-12.17,0.37],[-12.68,13.33],[-19.98,13.04]],[[22.3,-7.51],[29.6,-7.28],[30.02,-20.24],[22.72,-20.47]],[[-3.54,-8.36],[3.76,-8.12],[4.18,-21.08],[-3.12,-21.32]],[[28.58,-7.32],[35.89,-7.08],[36.31,-20.05],[29.0,-20.28]],[[-83.97,-16.41],[-83.97,-9.1],[-96.94,-9.11],[-96.94,-16.42]],[[-84.01,-2.59],[-84.06,4.72],[-97.03,4.62],[-96.97,-2.69]],[[-84.06,3.47],[-84.11,10.78],[-97.08,10.68],[-97.02,3.37]],[[-66.06,-11.22],[-66.06,-3.91],[-53.09,-3.9],[-53.09,-11.21]],[[-66.09,-3.66],[-66.15,3.65],[-53.18,3.75],[-53.12,-3.55]],[[-84.34,46.6],[-84.35,53.91],[-97.32,53.89],[-97.31,46.58]],[[-84.37,57.57],[-84.43,64.87],[-97.39,64.77],[-97.34,57.46]],[[-66.5,62.85],[-66.56,70.16],[-53.59,70.26],[-53.53,62.95]],[[-66.51,73.78],[-66.49,81.09],[-53.53,81.05],[-53.55,73.75]],[[-66.48,79.57],[-66.46,86.87],[-53.5,86.84],[-53.53,79.53]],[[-84.4,80.66],[-84.38,87.97],[-97.34,88.0],[-97.36,80.7]],[[-84.34,100.63],[-84.31,107.93],[-97.27,107.97],[-97.3,100.67]],[[-66.43,96.85],[-66.41,104.15],[-53.45,104.11],[-53.47,96.81]],[[-66.42,102.52],[-66.4,109.82],[-53.44,109.78],[-53.46,102.48]],[[-66.39,113.61],[-66.36,120.91],[-53.41,120.88],[-53.43,113.57]],[[-66.3,139.37],[-66.28,146.68],[-53.32,146.64],[-53.34,139.33]],[[-66.33,128.76],[-66.31,136.06],[-53.35,136.02],[-53.37,128.72]],[[-119.36,-1.18],[-112.06,-1.3],[-111.85,11.67],[-119.16,11.78]],[[-117.69,-10.29],[-110.38,-10.4],[-110.59,-23.36],[-117.89,-23.25]],[[52.84,32.85],[45.53,32.84],[45.55,19.87],[52.86,19.88]],[[9.41,45.38],[2.11,45.37],[2.09,58.33],[9.39,58.34]],[[3.32,45.38],[-3.99,45.37],[-4.01,58.33],[3.3,58.34]],[[-6.65,45.35],[-13.95,45.34],[-13.97,58.31],[-6.67,58.32]],[[-15.72,45.34],[-23.02,45.33],[-23.04,58.3],[-15.74,58.31]],[[-1.86,32.76],[-9.17,32.75],[-9.15,19.78],[-1.84,19.8]],[[-109.44,45.36],[-116.75,45.39],[-116.7,58.35],[-109.39,58.33]],[[-14.08,32.74],[-21.38,32.73],[-21.36,19.76],[-14.06,19.77]],[[-20.83,32.73],[-28.14,32.72],[-28.12,19.75],[-20.81,19.76]],[[-27.38,32.71],[-34.68,32.7],[-34.66,19.74],[-27.36,19.75]],[[38.4,45.43],[31.09,45.42],[31.07,58.38],[38.38,58.4]],[[11.0,85.72],[11.19,93.03],[-1.77,93.37],[-1.96,86.06]],[[24.75,106.49],[24.94,113.79],[37.9,113.45],[37.71,106.15]],[[12.34,137.13],[12.53,144.44],[-0.43,144.78],[-0.62,137.47]],[[24.99,115.89],[25.19,123.19],[38.14,122.85],[37.95,115.55]],[[25.25,125.95],[25.44,133.25],[38.4,132.91],[38.21,125.6]],[[25.53,136.55],[25.73,143.86],[38.69,143.51],[38.49,136.21]],[[10.35,61.33],[10.55,68.63],[-2.41,68.97],[-2.61,61.67]],[[10.62,71.4],[10.81,78.7],[-2.15,79.04],[-2.34,71.74]],[[-11.07,175.01],[-3.76,175.06],[-5.78,162.26],[-13.09,162.21]],[[-33.71,94.57],[-33.6,101.87],[-46.56,102.06],[-46.67,94.76]],[[-33.83,86.01],[-33.73,93.32],[-46.68,93.51],[-46.79,86.2]],[[-24.55,100.0],[-24.45,107.31],[-11.49,107.12],[-11.59,99.82]],[[-33.93,79.02],[-33.83,86.32],[-46.79,86.51],[-46.89,79.21]],[[-24.77,85.64],[-24.66,92.94],[-11.7,92.75],[-11.81,85.45]],[[-34.01,73.56],[-33.91,80.87],[-46.87,81.06],[-46.97,73.75]],[[-33.1,137.2],[-32.99,144.51],[-45.95,144.7],[-46.06,137.39]],[[-34.1,67.77],[-33.99,75.07],[-46.95,75.26],[-47.06,67.96]],[[-24.9,76.01],[-24.8,83.32],[-11.84,83.13],[-11.95,75.82]],[[-25.03,66.82],[-24.93,74.12],[-11.97,73.93],[-12.08,66.63]],[[-24.05,135.72],[-23.94,143.03],[-10.98,142.84],[-11.09,135.53]],[[-33.24,127.11],[-33.14,134.41],[-46.1,134.6],[-46.2,127.3]],[[-24.14,128.79],[-24.04,136.1],[-11.08,135.91],[-11.19,128.6]],[[-33.45,112.42],[-33.35,119.72],[-46.3,119.91],[-46.41,112.61]],[[63.22,132.63],[62.98,139.94],[50.02,139.51],[50.26,132.2]],[[63.75,116.35],[63.51,123.65],[50.55,123.22],[50.79,115.92]],[[63.98,109.42],[63.73,116.72],[50.78,116.29],[51.02,108.99]]];
 var OUTER_NAMED_ROADS=[["文武一街",[[114.42,39.23],[110.15,39.24],[102.95,39.21],[70.83,39.17],[63.31,39.16],[16.37,39.09],[-3.61,39.06],[-29.97,39.01],[-75.38,38.94],[-120.46,39.09],[-137.39,38.99]]],["中華三路",[[115.49,-49.96],[132.68,-51.31],[139.01,-51.37]]],["中華三路",[[126.46,-67.75],[115.39,-61.56]]],["中華三路",[[115.39,-61.56],[102.96,-61.7],[70.09,-62.1],[-55.69,-65.62],[-59.53,-65.71],[-75.44,-66.16],[-89.33,-66.36],[-100.93,-66.53]]],["中華三路",[[115.49,-49.96],[132.41,-40.09],[145.84,-40.01]]],["中華三路",[[-111.95,-52.06],[-93.39,-51.68],[-89.29,-51.6],[-74.99,-51.31],[-60.38,-51.25],[-23.02,-51.07],[70.75,-49.67],[98.62,-49.85],[102.79,-49.88],[115.49,-49.96]]],["中華三路",[[131.52,-61.7],[115.39,-61.56]]],["小圓環",[[89.59,-98.14],[84.33,-94.11],[74.49,-78.89],[73.31,-74.43],[70.09,-62.1]]],["小圓環",[[132.38,-5.21],[137.8,-7.18],[145.35,-9.92],[154.89,-15.7],[156.0,-16.91]]],["小圓環",[[70.75,-49.67],[71.99,-44.47],[72.65,-41.7],[80.81,-25.84],[93.83,-13.6],[109.6,-6.56],[111.55,-6.2],[115.08,-5.55]]],["六合二路",[[-75.25,-90.13],[-75.28,-85.77],[-75.35,-76.93],[-75.44,-66.16],[-74.99,-51.31],[-74.98,-41.93],[-74.99,-37.57],[-75.02,-6.41],[-75.38,38.94],[-75.4,55.61],[-75.49,67.77],[-75.21,154.16]]],["自強一路32巷",[[-29.97,39.01],[-27.98,177.1]]],["自強一路8巷",[[70.83,39.17],[66.42,173.18]]],["自強一路52巷",[[-120.46,39.09],[-122.44,97.8]]],["中華三路147巷",[[-23.02,-51.07],[-23.08,-43.12],[-23.35,-4.62],[-2.58,-3.79],[65.57,-1.58],[63.31,39.16]]],["永恆街",[[16.37,39.09],[20.12,181.75]]],["自強一路",[[-6.37,181.56],[20.12,181.75],[30.77,181.83]]],["中正四路",[[115.39,-61.56],[115.49,-49.96]]],["中正四路",[[115.49,-49.96],[115.35,-37.1],[115.08,-5.55],[114.61,27.01],[114.56,29.75],[114.42,39.23],[114.46,51.29],[114.64,127.07],[114.68,143.71]]],["中正四路",[[115.56,-78.9],[115.39,-61.56]]],["中正四路",[[131.57,125.65],[132.01,56.05],[132.04,52.69],[132.12,39.3],[132.18,30.07],[132.38,-5.21],[132.4,-32.65],[132.38,-36.49],[132.41,-40.09],[132.68,-51.31],[132.25,-60.76]]],["六合二路152巷",[[-132.81,-5.51],[-75.02,-6.41]]],["文武二街",[[163.97,39.41],[157.2,39.37],[139.21,39.32],[132.12,39.3],[114.42,39.23]]]];
-/* ===== 街道 3D 路名牌（v29）：外圍第一圈每條有名字的真實道路都立牌
-   （文武一街沿人行道多支），藍底白字雙面牌+桿，位置在路邊不擋車道、
-   不進建築多邊形；無名路不立牌、不編造。牌面朝靜音堂方向，走出店探索時讀得到。 */
+/* ===== v64 藍色路名牌全部清除（使用者修正） =====
+   藍底白字街道名牌（文武一街沿街多支及其餘道路名牌）連同桿、碰撞、
+   載入程式一併刪除，不再生成。綠底幹道路名牌（中央桿/轉角桿，雙面
+   正讀）保留；藍色交通標誌保留：中央桿靠右遵行牌、轉角桿機慢車
+   兩段左轉牌。ROAD_SIGNS 保留空陣列供除錯介面相容。 */
 var ROAD_SIGNS=[];
-(function buildRoadSigns(){
-  var texCache={};
-  function signTex(name){
-    if(texCache[name])return texCache[name];
-    var t=canvasTex(512,128,function(g,w,h){
-      g.fillStyle='#1450a0';g.fillRect(0,0,w,h);
-      g.strokeStyle='#fff';g.lineWidth=6;g.strokeRect(7,7,w-14,h-14);
-      g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
-      g.font='800 '+(name.length>4?56:72)+'px "PingFang TC","Microsoft JhengHei",sans-serif';
-      g.fillText(name,w/2,h/2+3);
-    });
-    texCache[name]=t;return t;
-  }
-  function addSign(name,gx,gz){
-    var grp=new THREE.Group();grp.position.set(X(gx),0,Z(gz));
-    grp.rotation.y=Math.atan2(13.3-gx,32-gz); /* 牌面朝店門口方向 */
-    cyl(grp,0.05,0.06,2.9,0x8a929c,0,1.45,0,{metal:0.6,rough:0.4});
-    box(grp,2.66,0.7,0.06,0x0e3a74,0,2.62,0,0,{rough:0.5});
-    var mat=texMat(signTex(name),0.55);
-    plane(grp,2.6,0.65,mat,0,2.62,0.04,{});
-    plane(grp,2.6,0.65,mat,0,2.62,-0.04,{ry:Math.PI});
-    scene.add(grp);
-    addCollider(gx,gz,0.3,0.3);
-    ROAD_SIGNS.push({name:name,gx:+gx.toFixed(1),gz:+gz.toFixed(1)});
-  }
-  function inPoly(gx,gz){
-    for(var i=0;i<OUTER_POLYS.length;i++){
-      var poly=OUTER_POLYS[i],inside=false;
-      for(var a=0,b=poly.length-1;a<poly.length;b=a++){
-        var xa=poly[a][0],za=poly[a][1],xb=poly[b][0],zb=poly[b][1];
-        if(((za>gz)!==(zb>gz))&&(gx<(xb-xa)*(gz-za)/(zb-za)+xa))inside=!inside;
-      }
-      if(inside)return true;
-    }
-    return false;
-  }
-  function distToNamedRoads(gx,gz){
-    var bd=1e9;
-    for(var i=0;i<OUTER_NAMED_ROADS.length;i++){
-      var pts=OUTER_NAMED_ROADS[i][1];
-      for(var j=0;j<pts.length-1;j++){
-        var ax=pts[j][0],az=pts[j][1],vx=pts[j+1][0]-ax,vz=pts[j+1][1]-az;
-        var L2=vx*vx+vz*vz||1e-9;
-        var t=Math.max(0,Math.min(1,((gx-ax)*vx+(gz-az)*vz)/L2));
-        var d=Math.hypot(gx-(ax+vx*t),gz-(az+vz*t))*TILE;
-        if(d<bd)bd=d;
-      }
-    }
-    return bd;
-  }
-  /* 文武一街：店前人行道邊（gz34.55）沿街多支 */
-  [-46,-14,20.5,52,84].forEach(function(gx){addSign('文武一街',gx,34.55);});
-  /* 其餘有名字道路：取距店門口最近點，往路邊搜尋不擋路/不進建築的位置立牌 */
-  var seen={'文武一街':1};
-  OUTER_NAMED_ROADS.forEach(function(rd){
-    var name=rd[0];if(seen[name])return;seen[name]=1;
-    var best=null,bd=1e18;
-    for(var j=0;j<rd[1].length-1;j++){
-      var a=rd[1][j],b=rd[1][j+1],vx=b[0]-a[0],vz=b[1]-a[1],L2=vx*vx+vz*vz||1e-9;
-      var t=Math.max(0,Math.min(1,((13.3-a[0])*vx+(32-a[1])*vz)/L2));
-      var px=a[0]+vx*t,pz=a[1]+vz*t,d=Math.hypot(px-13.3,pz-32);
-      if(d<bd){bd=d;best={x:px,z:pz,dx:vx/Math.sqrt(L2),dz:vz/Math.sqrt(L2)};}
-    }
-    if(!best)return;
-    var placed=null;
-    var offs=[6,-6,8,-8,10,-10,12,-12],shifts=[0,10,-10,20,-20,32,-32];
-    outer:
-    for(var si=0;si<shifts.length;si++)for(var oi=0;oi<offs.length;oi++){
-      var gx=best.x+best.dx*shifts[si]/TILE-best.dz*offs[oi]/TILE;
-      var gz=best.z+best.dz*shifts[si]/TILE+best.dx*offs[oi]/TILE;
-      if(gx>-1&&gx<37&&gz>-1&&gz<33)continue; /* 不進店體 */
-      if(inPoly(gx,gz))continue;
-      if(distToNamedRoads(gx,gz)<4.5)continue; /* 不立在車道上 */
-      placed=[gx,gz];break outer;
-    }
-    if(placed)addSign(name,placed[0],placed[1]);
-  });
-})();
 /* ===== v61 幹道中央分隔島號誌桿（依使用者照片建模） =====
    使用者照片 1000169084_0_mtwo.jpg 為權威參考（只參考不貼圖）；先查
    台灣《道路交通標誌標線號誌設置規則》：路名標誌綠底白字白色邊線、
@@ -1522,15 +1491,20 @@ var ROAD_SIGNS=[];
    Jhongjheng/Jhonghua/Liouhe。取代 v60 簡陋號誌（props 已移除 tl
    燈面與其桿，改 ring1-v61-props.glb）。燈號依軸向循環（中華向與
    橫向輪流綠/黃/全紅），夜間牌面與路燈自發光隨日夜系統。 */
+/* v64 相對位置校正（先查台灣號誌設置規則+使用者照片，來源筆記
+   ring1-v64-roads/SOURCES-v64-roads-poles.md）：中央桿立分隔島鼻端，
+   正面（島鼻）朝路口中心/斑馬線，島身向外沿分隔島，背面朝該腿來車；
+   舊版正面朝外、島尾伸入路口已翻正。en=東/北公尺（相對文武一街18號
+   門牌點），front=正面朝向，approach=背面對向來車。 */
 var SIGNAL_POLES=[
-  {id:'A-south',gx:134.91,gz:-55.31,yaw:1.5484,axis:'ns',h:'中正四路',v:'中華三路'},
-  {id:'A-north',gx:96.02,gz:-56.18,yaw:-1.5932,axis:'ns',h:'中正四路',v:'中華三路'},
-  {id:'A-west',gx:115.26,gz:-35.12,yaw:-0.0097,axis:'ew',h:'中華三路',v:'中正四路'},
-  {id:'A-east',gx:115.66,gz:-76.37,yaw:3.1319,axis:'ew',h:'中華三路',v:'中正四路'},
-  {id:'B-south',gx:-56.96,gz:-58.31,yaw:1.5484,axis:'ns',h:'六合二路',v:'中華三路'},
-  {id:'B-north',gx:-93.48,gz:-59.13,yaw:-1.5932,axis:'ns',h:'六合二路',v:'中華三路'},
-  {id:'B-west',gx:-74.86,gz:-39.28,yaw:0.0184,axis:'ew',h:'中華三路',v:'六合二路'},
-  {id:'B-east',gx:-75.58,gz:-78.17,yaw:-3.1232,axis:'ew',h:'中華三路',v:'六合二路'}];
+  {id:'A-north',gx:100.59,gz:-55.87,yaw:1.5705,axis:'ns',h:'中正四路',v:'中華三路',en:[87.5,-47.1],front:'南南東（路口）',approach:'中華三路南下'},
+  {id:'A-south',gx:143.73,gz:-55.92,yaw:-1.5711,axis:'ns',h:'中正四路',v:'中華三路',en:[100.0,-81.5],front:'北北西（路口）',approach:'中華三路北上'},
+  {id:'A-west',gx:123.06,gz:-33.45,yaw:3.1413,axis:'ew',h:'中華三路',v:'中正四路',en:[76.1,-71.5],front:'東北東（路口）',approach:'中正四路東行'},
+  {id:'A-east',gx:123.06,gz:-77.06,yaw:-0.0003,axis:'ew',h:'中華三路',v:'中正四路',en:[110.9,-58.9],front:'西南西（路口）',approach:'中正四路西行'},
+  {id:'B-north',gx:-91.77,gz:-58.70,yaw:1.5705,axis:'ns',h:'六合二路',v:'中華三路',en:[34.2,107.2],front:'南南東（路口）',approach:'中華三路南下'},
+  {id:'B-south',gx:-58.67,gz:-58.75,yaw:-1.5711,axis:'ns',h:'六合二路',v:'中華三路',en:[43.8,80.8],front:'北北西（路口）',approach:'中華三路北上'},
+  {id:'B-west',gx:-75.23,gz:-33.41,yaw:3.1413,axis:'ew',h:'中華三路',v:'六合二路',en:[18.8,86.7],front:'東北東（路口）',approach:'六合二路東行'},
+  {id:'B-east',gx:-75.21,gz:-84.04,yaw:-0.0003,axis:'ew',h:'中華三路',v:'六合二路',en:[59.2,101.3],front:'西南西（路口）',approach:'六合二路西行'}];
 var SIGNAL_EN={'中正四路':'Jhongjheng 4th Rd.','中華三路':'Jhonghua 3rd Rd.','六合二路':'Liouhe 2nd Rd.','文武一街':'Wenwu 1st St.','永恆街':'Yongheng St.','自強一路8巷':'Zih Ciang 1st Rd. Ln. 8'};
 var signalState={loaded:false,failed:null,poles:[]};
 function signalSignTexH(name){
@@ -1621,7 +1595,7 @@ function loadSignalPoles(){
   loadGLB('assets/signal-pole-v63.glb',false,function(gltf){
     SIGNAL_POLES.forEach(function(p){
       var grp=gltf.scene.clone(true);
-      grp.position.set(X(p.gx),0,Z(p.gz));
+      grp.position.set(X(p.gx),0.10,Z(p.gz)); /* v64 島體坐上分隔島頂(0.18)，不埋不浮 */
       grp.rotation.y=p.yaw;
       var lamps={},backFaces=0,backLamps=0;
       grp.traverse(function(o){
@@ -1640,7 +1614,10 @@ function loadSignalPoles(){
         }
       });
       scene.add(grp);
-      addColliderWorld(X(p.gx),Z(p.gz),2.3,2.3); /* 桿座+分隔島鼻端碰撞同步 */
+      /* v64 碰撞沿島身軸向三段：鼻端/桿座/島尾，不擋斑馬線庇護動線 */
+      [-3.4,0,2.6].forEach(function(lz){
+        addColliderWorld(X(p.gx)+lz*Math.sin(p.yaw),Z(p.gz)+lz*Math.cos(p.yaw),1.7,1.7);
+      });
       signalState.poles.push({id:p.id,axis:p.axis,h:p.h,v:p.v,lamps:lamps,grp:grp,backFaces:backFaces,backLamps:backLamps});
     });
     signalState.loaded=true;
@@ -1679,11 +1656,15 @@ function updateSignalPoles(t){
    牌桿下段紅白斜紋+混凝土基座、桿身行人號誌（紅站立小人）+路燈臂。
    Blender MCP 新建 signal-pole-corner-v61.glb。放置第一圈次要路口
    轉角朝車流、懸臂 over 車道、不擋斑馬線/人行道，碰撞同步。 */
+/* v64 相對位置校正：轉角桿主桿立轉角人行道邊（不在車道/斑馬線/建築
+   內，以建築碰撞多邊形逐點檢查），懸臂伸至停止線前方來車車道上方，
+   正面朝來車，行人號誌對斑馬線。C2 改西北轉角服務文武一街南下
+   （原東南轉角牌桿會進公寓多邊形）。en/headEn=東/北公尺。 */
 var SIGNAL_CORNER_POLES=[
-  {id:'C1-zhongzheng-wenwu',gx:105.59,gz:49.57,yaw:-1.5711,axis:'ns',h:'中正四路',v:'文武一街',dir:'北 N'},
-  {id:'C2-liouhe-wenwu',gx:-66.05,gz:29.52,yaw:1.5705,axis:'ns',h:'六合二路',v:'文武一街',dir:'南 S'},
-  {id:'C3-wenwu-yongheng',gx:9.95,gz:47.66,yaw:-1.5711,axis:'ns',h:'永恆街',v:'文武一街',dir:'北 N'},
-  {id:'C4-wenwu-zihciang8',gx:79.27,gz:34.03,yaw:1.5705,axis:'ns',h:'自強一路8巷',v:'文武一街',dir:'南 S'}];
+  {id:'C1-zhongzheng-wenwu',gx:105.01,gz:44.12,yaw:-1.5711,axis:'ns',h:'中正四路',v:'文武一街',dir:'北 N',en:[9.0,-79.5],headEn:[12.9,-78.0],approach:'文武一街南下'},
+  {id:'C2-liouhe-wenwu',gx:-84.18,gz:43.94,yaw:-1.5711,axis:'ns',h:'六合二路',v:'文武一街',dir:'北 N',en:[-45.5,71.5],headEn:[-41.4,73.0],approach:'文武一街南下'},
+  {id:'C3-wenwu-yongheng',gx:11.60,gz:44.90,yaw:-1.5711,axis:'ns',h:'永恆街',v:'文武一街',dir:'北 N',en:[-18.6,-5.2],headEn:[-14.7,-3.7],approach:'文武一街南下'},
+  {id:'C4-wenwu-zihciang8',gx:81.69,gz:36.18,yaw:1.5705,axis:'ns',h:'自強一路8巷',v:'文武一街',dir:'南 S',en:[8.6,-58.6],headEn:[4.5,-60.1],approach:'文武一街北上'}];
 function signalSignTexVDir(name,dir){
   var _t=canvasTex(256,1024,function(g,w,h){
     g.fillStyle='#008c46';g.fillRect(0,0,w,h);
@@ -1719,7 +1700,7 @@ function loadSignalCornerPoles(){
   loadGLB('assets/signal-pole-corner-v63.glb',false,function(gltf){
     SIGNAL_CORNER_POLES.forEach(function(p){
       var grp=gltf.scene.clone(true);
-      grp.position.set(X(p.gx),-0.03,Z(p.gz)); /* v63 基座埋入路面貼地 */
+      grp.position.set(X(p.gx),0.06,Z(p.gz)); /* v64 基座坐上人行道頂(0.09)貼地 */
       grp.rotation.y=p.yaw;
       var lamps={},backFaces=0,backLamps=0;
       grp.traverse(function(o){
@@ -1985,8 +1966,9 @@ function cityNearestRoadName(gx,gz,maxM){
 /* v46 全市道路延至進場後載入（見 animate 第一幀） */
 
 function loadOuterRing(){
-  /* v60 只載第一圈三檔（道路優先，近處道路模型必現）；未建圈不載入 */
-  loadOuterGLB('ring1-v63-roads.glb','roads',function(){
+  /* v64 只載第一圈（道路回爐重造 ring1-v64-roads.glb，Blender MCP 新建，
+     車道線/停止線/斑馬線/分隔島/機車格/黃線依台灣標線相對位置） */
+  loadOuterGLB('ring1-v64-roads.glb','roads',function(){
     if(streetFallback)streetFallback.visible=false; /* Blender 街道換入後隱藏程序化門前段 */
   });
   loadOuterGLB('ring1-v63-buildings.glb','buildings');
@@ -2671,7 +2653,7 @@ var FACE_RY={S:0,N:Math.PI,E:Math.PI/2,W:-Math.PI/2};
    模型原尺寸來自 GLB bbox/MODEL_TYPES，校正後=原尺寸x1.28（招牌x1.62、櫃檯另列）；
    位置/朝向=最新標註平面圖，間距/相對高度=使用者照片與走動影片比例。 */
 var PHOTO_CALIBRATION={
-  version:'v63 全修版（120m）',cabScaleOld:1.45,cabScale:CAB_SCALE,
+  version:'v64 道路重造版（120m）',cabScaleOld:1.45,cabScale:CAB_SCALE,
   charScaleOld:1.35,charScale:CHAR_SCALE,propScaleOld:1.3,propScale:PROP_SCALE,
   ceilingM:3.85,signM:[8.10,1.54,2.43],counterM:[6.26,1.42,null],
   cabinetsM:{miamia:[2.53,1.92,2.82],chunisum:[1.07,1.28,2.84],sond:[1.76,1.27,2.89],
@@ -5991,6 +5973,7 @@ function mpFallbackCopy(text){
 }
 mpEl.mpToggle.addEventListener('click',function(){
   var closed=mpEl.mpPanel.classList.toggle('closed');
+  if(!closed&&window.__mpStart)window.__mpStart(); /* v64 展開面板才連線（opt-in） */
   mpEl.mpToggle.textContent=closed?'+':'–';
 });
 addEventListener('pagehide',function(){
@@ -6044,16 +6027,16 @@ var VIEWS={
   ring1east:{gx:87.5,gz:-51.2,yaw:-1.618,pitch:0.18,dist:10}, /* 中華三路向北 */
   ring1west:{gx:17.5,gz:48.8,yaw:0.022,pitch:0.18,dist:10}, /* 永恆街向西 */
   ring1alley:{gx:42.1,gz:5.0,yaw:-1.765,pitch:0.20,dist:9}, /* 中華三路147巷向北 */
-  signalA:{gx:146.5,gz:-55.5,yaw:-1.593,pitch:0.22,dist:6}, /* 中正×中華南側分隔島桿正面 */
-  signalB:{gx:-45.4,gz:-58.5,yaw:-1.593,pitch:0.22,dist:6}, /* 六合×中華南側分隔島桿正面 */
-  signalC1:{gx:94,gz:56,yaw:2.08,pitch:0.24,dist:7}, /* 中正×文武南口轉角懸臂桿正面 */
-  signalC3:{gx:-2,gz:42,yaw:1.13,pitch:0.24,dist:7}, /* 文武×永恆轉角懸臂桿正面 */
-  signalC2:{gx:-52,gz:36,yaw:-2.01,pitch:0.24,dist:8}, /* 六合×文武轉角懸臂桿正面 */
-  signalAback:{gx:123.3,gz:-55.3,yaw:1.571,pitch:0.22,dist:6}, /* v62 中正×中華分隔島桿背面 */
-  signalC1back:{gx:117.5,gz:49.6,yaw:-1.571,pitch:0.24,dist:7}, /* v62 中正×文武轉角桿背面 */
-  signalC3back:{gx:21.5,gz:47.7,yaw:-1.571,pitch:0.24,dist:7}, /* v62 文武×永恆轉角桿背面 */
+  signalA:{gx:143.7,gz:-42,yaw:Math.PI,pitch:0.22,dist:7}, /* v64 中正×中華南分隔島桿背面（北上來車面） */
+  signalB:{gx:-58.7,gz:-45,yaw:Math.PI,pitch:0.22,dist:7}, /* v64 六合×中華南分隔島桿背面（北上來車面） */
+  signalC1:{gx:105,gz:58,yaw:Math.PI,pitch:0.24,dist:7}, /* v64 中正×文武轉角懸臂桿正面 */
+  signalC3:{gx:11.6,gz:59,yaw:Math.PI,pitch:0.24,dist:7}, /* v64 文武×永恆轉角懸臂桿正面 */
+  signalC2:{gx:-84.2,gz:58,yaw:Math.PI,pitch:0.24,dist:8}, /* v64 六合×文武轉角懸臂桿正面 */
+  signalAback:{gx:143.7,gz:-70,yaw:0,pitch:0.22,dist:7}, /* v64 中正×中華南分隔島桿正面（島鼻朝路口） */
+  signalC1back:{gx:105,gz:31,yaw:0,pitch:0.24,dist:7}, /* v64 中正×文武轉角桿背面 */
+  signalC3back:{gx:20,gz:36,yaw:-0.76,pitch:0.24,dist:7}, /* v64 文武×永恆轉角桿背面 */
   mrt:{gx:92,gz:13.1,yaw:Math.PI/2,pitch:0.3,dist:13}, /* v63 捷運出入口開口樓梯 */
-  crosswalk:{gx:128,gz:-38,yaw:Math.PI,pitch:0.42,dist:16}, /* v63 中正x中華斑馬線/路口線 */
+  crosswalk:{gx:123,gz:-56,yaw:Math.PI/2,pitch:0.42,dist:16}, /* v64 中正×中華斑馬線/停止線/分隔島 */
   topcenter:{gx:18,gz:16,yaw:0,pitch:1.42,dist:235,ceil:false,top:235}, /* 靜音堂正中心正上方235m垂直向下，涵蓋第一圈120m */
 };
 var q=new URLSearchParams(location.search);
@@ -6108,7 +6091,7 @@ function animate(){
   updatePlayer(t,dt);
   try{mpTick(t,dt);}catch(e){if(!mpTick._err){mpTick._err=1;console.warn('多人同步錯誤',e);}}
   /* 路人行為狀態機（本機各自，不進多人同步） */
-  try{updateNPCAI(dt);}catch(e){if(!updateNPCAI._err){updateNPCAI._err=1;console.warn('NPC 行為錯誤',e);}}
+  if(!window.__devMode)try{updateNPCAI(dt);}catch(e) /* v64 開發者模式暫停 NPC AI */{if(!updateNPCAI._err){updateNPCAI._err=1;console.warn('NPC 行為錯誤',e);}}
   /* NPC / Yu / 風扇（單一人物動畫出錯只跳過該人物，絕不凍結鏡頭與渲染） */
   npcs.forEach(function(h,hi){if(!h.g.visible)return;if(SOFT_GL&&((frameNo+hi)%2))return;try{animateHuman(h,t);}catch(e){if(!h._animErr){h._animErr=1;console.warn('NPC 動畫錯誤',e);}}});
   try{updateCabScreens(t,dt);}catch(e){if(!updateCabScreens._err){updateCabScreens._err=1;console.warn('機台畫面錯誤',e);}}
@@ -6130,7 +6113,7 @@ function animate(){
     dr.pivot.rotation.y=dr.swing*dr.open*1.85; /* 向 WC 內開啟，不掃走道/門廳 */
   });
   /* 互動提示 */
-  if(!document.body.classList.contains('dialogOpen')){
+  if(!window.__devMode&&!document.body.classList.contains('dialogOpen')){
     nearTarget=nearestInteract();
     if(nearTarget){
       promptEl.innerHTML='<b>E</b>'+(nearTarget.door?'開關 ':(nearTarget.npc?'對話 ':'查看 '))+nearTarget.name;
@@ -6204,7 +6187,7 @@ function animate(){
     setTimeout(loadModelGLBs,1300);
     setTimeout(loadPropGLBs,2800);
     setTimeout(processNPCQueue,900);
-    setTimeout(function(){if(window.__mpStart)window.__mpStart();},3800);
+    if(new URLSearchParams(location.search).get('room'))setTimeout(function(){if(window.__mpStart)window.__mpStart();},3800); /* v64 多人改 opt-in：邀請連結(?room=)或展開多人面板才連公開 broker，不自動連線 */
   }
   /* 自適應解析度：幀率太低才降，上限 3x；太低再關陰影保流暢 */
   fpsAcc+=dt;fpsN++;fpsT+=dt;
@@ -6220,6 +6203,385 @@ addEventListener('resize',function(){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
+/* ===== v64 開發者模式（使用者新增） =====
+   ` 或 F9 / 角落按鈕開關。點選場景模型或清單選物件（機台/櫃檯/招牌/
+   號誌桿/外圍建築/道路/道具/NPC/Yu），高亮外框+座標軸，位置XYZ/旋轉Y/
+   等比縮放滑桿+數字、拖曳地面移動、方向鍵微調，即時預覽、碰撞同步。
+   更動存 localStorage（下次開啟自動套用）+ JSON 匯出/匯入，一鍵還原
+   預設（需確認）。開啟時暫停 NPC AI 與互動提示，避免干擾編輯。 */
+var DEV_KEY='jingyintang-dev-v1';
+var devMode=false,devSel=null,devEditables={},devOrder=[],devOverrides={};
+var devBox=null,devAxes=null,devDragObj=null,devSaveTimer=null;
+try{var _dv=JSON.parse(localStorage.getItem(DEV_KEY)||'null');
+  if(_dv&&_dv.objects)devOverrides=_dv.objects;}catch(e){}
+function devCaptureBase(obj){
+  return {pos:obj.position.toArray(),rotY:obj.rotation.y,
+          scale:obj.scale.toArray()};
+}
+function devRegister(id,name,obj,group,colliderMode){
+  if(!obj||devEditables[id])return;
+  var ed={id:id,name:name,obj:obj,group:group,base:devCaptureBase(obj),
+          colliderMode:colliderMode||'aabb',colliders:null,polyBase:null};
+  devEditables[id]=ed;devOrder.push(id);
+  if(devOverrides[id])devApply(ed,devOverrides[id],true);
+  if(devMode)devRefreshList();
+}
+function devScanObjects(){
+  modelSlots.forEach(function(s,i){
+    devRegister('cab:'+s.type+':'+i,(s.type==='counter'?'櫃檯':s.type==='sign'?'招牌':'機台')+' '+s.name,s.group,'機台/櫃檯/招牌');
+  });
+  miamiaSlots.forEach(function(s,i){
+    devRegister('miamia:'+i,'miamia '+s.name,s.group,'機台/櫃檯/招牌');
+  });
+  signalState.poles.forEach(function(p){
+    devRegister('pole:'+p.id,'號誌桿 '+p.id+'（'+p.h+'×'+p.v+'）',p.grp,'號誌桿');
+  });
+  if(outerState.groups.roads)devRegister('outer:roads','第一圈道路',outerState.groups.roads,'外圍','none');
+  if(outerState.groups.buildings)devRegister('outer:buildings','第一圈建築',outerState.groups.buildings,'外圍','polys');
+  if(outerState.groups.props)devRegister('outer:props','第一圈道具（路燈/樹/招牌）',outerState.groups.props,'外圍','none');
+  npcs.forEach(function(h,i){
+    devRegister('npc:'+i,'NPC '+(h.ai?h.ai.name:i),h.g,'人物','none');
+  });
+  if(yu)devRegister('yu','Yu（店員）',yu.g,'人物','none');
+}
+function devCaptureColliders(ed){
+  if(ed.colliders||ed.colliderMode!=='aabb')return;
+  var p=ed.base.pos,found=[];
+  colliders.forEach(function(c){
+    var cx=(c.x1+c.x2)/2,cz=(c.z1+c.z2)/2,w=c.x2-c.x1,d=c.z2-c.z1;
+    if(w>7||d>7)return;
+    if(Math.hypot(cx-p[0],cz-p[2])<2.6)
+      found.push({c:c,dx:cx-p[0],dz:cz-p[2],w:w,d:d});
+  });
+  ed.colliders=found;
+}
+function devSyncCollision(ed){
+  var o=ed.obj;
+  if(ed.colliderMode==='aabb'){
+    devCaptureColliders(ed);
+    var dRot=o.rotation.y-ed.base.rotY;
+    var sRatio=o.scale.x/(ed.base.scale[0]||1);
+    var cs=Math.cos(dRot),sn=Math.sin(dRot);
+    (ed.colliders||[]).forEach(function(it){
+      var cx=o.position.x+(it.dx*cs+it.dz*sn)*sRatio;
+      var cz=o.position.z+(-it.dx*sn+it.dz*cs)*sRatio;
+      var w=(Math.abs(cs)*it.w+Math.abs(sn)*it.d)*sRatio;
+      var d=(Math.abs(sn)*it.w+Math.abs(cs)*it.d)*sRatio;
+      it.c.x1=cx-w/2;it.c.x2=cx+w/2;it.c.z1=cz-d/2;it.c.z2=cz+d/2;
+    });
+  }else if(ed.colliderMode==='polys'){
+    if(!ed.polyBase)ed.polyBase=OUTER_POLYS.map(function(poly){
+      return poly.map(function(pt){return [pt[0],pt[1]];});});
+    var dRot2=o.rotation.y-ed.base.rotY,sR=o.scale.x/(ed.base.scale[0]||1);
+    var cs2=Math.cos(dRot2),sn2=Math.sin(dRot2);
+    OUTER_POLYS.forEach(function(poly,i){
+      poly.forEach(function(pt,j){
+        var b=ed.polyBase[i][j];
+        var wx=b[0]*TILE+0, wz=b[1]*TILE+0; /* grid->world offset-free */
+        var gx0=(b[0]-GW/2)*TILE,gz0=(b[1]-GD/2)*TILE;
+        var rx=(gx0*cs2+gz0*sn2)*sR+o.position.x;
+        var rz=(-gx0*sn2+gz0*cs2)*sR+o.position.z;
+        pt[0]=rx/TILE+GW/2;pt[1]=rz/TILE+GD/2;
+      });
+    });
+    /* 重建碰撞空間索引 */
+    OUTER_GRID={};
+    OUTER_POLYS.forEach(function(poly,i){
+      var bb=[1e9,1e9,-1e9,-1e9];
+      poly.forEach(function(pt){bb[0]=Math.min(bb[0],pt[0]);bb[1]=Math.min(bb[1],pt[1]);
+        bb[2]=Math.max(bb[2],pt[0]);bb[3]=Math.max(bb[3],pt[1]);});
+      OUTER_BBOX[i]=bb;
+      var x0=Math.floor(bb[0]/OUTER_CELL),x1=Math.floor(bb[2]/OUTER_CELL);
+      var z0=Math.floor(bb[1]/OUTER_CELL),z1=Math.floor(bb[3]/OUTER_CELL);
+      for(var cx=x0;cx<=x1;cx++)for(var cz=z0;cz<=z1;cz++){
+        var k=cx+','+cz;(OUTER_GRID[k]=OUTER_GRID[k]||[]).push(i);}
+    });
+  }
+}
+function devCurrent(ed){
+  var o=ed.obj;
+  return {name:ed.name,pos:[+o.position.x.toFixed(3),+o.position.y.toFixed(3),
+    +o.position.z.toFixed(3)],rotY:+o.rotation.y.toFixed(4),
+    scale:+(o.scale.x/(ed.base.scale[0]||1)).toFixed(4)};
+}
+function devApply(ed,v,silent){
+  var o=ed.obj;
+  if(v.pos)o.position.set(v.pos[0],v.pos[1],v.pos[2]);
+  if(typeof v.rotY==='number')o.rotation.y=v.rotY;
+  if(typeof v.scale==='number')
+    o.scale.set(ed.base.scale[0]*v.scale,ed.base.scale[1]*v.scale,
+                ed.base.scale[2]*v.scale);
+  devSyncCollision(ed);
+  if(!silent){devOverrides[ed.id]=devCurrent(ed);devSaveSoon();devSyncUI();}
+}
+function devSaveSoon(){
+  clearTimeout(devSaveTimer);
+  devSaveTimer=setTimeout(devSave,350);
+}
+function devSave(){
+  try{localStorage.setItem(DEV_KEY,JSON.stringify({
+    app:'jingyintang',version:'v64',savedAt:new Date().toISOString(),
+    objects:devOverrides}));}catch(e){}
+  var el=document.getElementById('devStatus');
+  if(el)el.textContent='已保存 '+Object.keys(devOverrides).length+' 個物件更動（localStorage）';
+}
+function devRestore(ed){
+  var o=ed.obj;
+  o.position.fromArray(ed.base.pos);o.rotation.y=ed.base.rotY;
+  o.scale.fromArray(ed.base.scale);
+  devSyncCollision(ed);
+  delete devOverrides[ed.id];devSaveSoon();devSyncUI();
+}
+function devSelect(id){
+  devSel=devEditables[id]||null;
+  if(devBox){scene.remove(devBox);devBox=null;}
+  if(devAxes){scene.remove(devAxes);devAxes=null;}
+  if(devSel){
+    devBox=new THREE.BoxHelper(devSel.obj,0xffcc33);scene.add(devBox);
+    devAxes=new THREE.AxesHelper(2.2);scene.add(devAxes);
+  }
+  devSyncUI();
+}
+var devEls={};
+function devRefreshList(){
+  var sel=devEls.list;if(!sel)return;
+  var cur=devSel?devSel.id:sel.value;
+  sel.innerHTML='';
+  var groups={};
+  devOrder.forEach(function(id){
+    var ed=devEditables[id];
+    if(!groups[ed.group]){
+      var og=document.createElement('optgroup');og.label=ed.group;
+      sel.appendChild(og);groups[ed.group]=og;
+    }
+    var op=document.createElement('option');
+    op.value=id;op.textContent=ed.name+(devOverrides[id]?' ●':'');
+    groups[ed.group].appendChild(op);
+  });
+  if(cur&&devEditables[cur])sel.value=cur;
+}
+function devSyncUI(){
+  devRefreshList();
+  var ed=devSel,dis=!ed;
+  ['x','y','z','rot','scale'].forEach(function(k){
+    if(devEls[k])devEls[k].disabled=dis;
+    if(devEls[k+'N'])devEls[k+'N'].disabled=dis;
+  });
+  if(!ed){devEls.info.textContent='點選場景模型或從清單選物件';return;}
+  var v=devCurrent(ed);
+  devEls.x.value=v.pos[0];devEls.xN.value=v.pos[0];
+  devEls.y.value=v.pos[1];devEls.yN.value=v.pos[1];
+  devEls.z.value=v.pos[2];devEls.zN.value=v.pos[2];
+  var deg=Math.round(v.rotY*180/Math.PI);
+  devEls.rot.value=deg;devEls.rotN.value=deg;
+  devEls.scale.value=v.scale;devEls.scaleN.value=v.scale;
+  devEls.info.textContent=ed.name+'｜'+ed.id+
+    (devOverrides[ed.id]?'｜已更動 ●':'｜預設位置')+
+    (ed.colliderMode==='none'?'｜此物件無碰撞':'｜碰撞同步');
+}
+function devSetFromUI(){
+  if(!devSel)return;
+  devApply(devSel,{pos:[parseFloat(devEls.xN.value)||0,
+    parseFloat(devEls.yN.value)||0,parseFloat(devEls.zN.value)||0],
+    rotY:(parseFloat(devEls.rotN.value)||0)*Math.PI/180,
+    scale:Math.max(0.05,parseFloat(devEls.scaleN.value)||1)});
+}
+function devToggle(force){
+  devMode=(typeof force==='boolean')?force:!devMode;
+  window.__devMode=devMode;
+  document.body.classList.toggle('devMode',devMode);
+  devEls.panel.style.display=devMode?'block':'none';
+  devEls.btn.classList.toggle('on',devMode);
+  if(devMode){
+    devScanObjects();devSyncUI();
+    if(promptEl)promptEl.style.display='none';
+  }else{
+    devSelect(null);devDragObj=null;
+  }
+}
+(function devInit(){
+  ['devBtn','devPanel','devList','devInfo','devStatus','devJson'].forEach(function(id){
+    devEls[id.replace('dev','').toLowerCase()]=document.getElementById(id);
+  });
+  devEls.btn=document.getElementById('devBtn');
+  devEls.panel=document.getElementById('devPanel');
+  devEls.list=document.getElementById('devList');
+  devEls.info=document.getElementById('devInfo');
+  devEls.json=document.getElementById('devJson');
+  [['x','devX','devXN'],['y','devY','devYN'],['z','devZ','devZN'],
+   ['rot','devRot','devRotN'],['scale','devScale','devScaleN']].forEach(function(t){
+    devEls[t[0]]=document.getElementById(t[1]);
+    devEls[t[0]+'N']=document.getElementById(t[2]);
+    devEls[t[0]].addEventListener('input',function(){
+      devEls[t[0]+'N'].value=devEls[t[0]].value;devSetFromUI();});
+    devEls[t[0]+'N'].addEventListener('input',function(){
+      devEls[t[0]].value=devEls[t[0]+'N'].value;devSetFromUI();});
+  });
+  devEls.btn.addEventListener('click',function(){devToggle();});
+  devEls.list.addEventListener('change',function(){devSelect(devEls.list.value);});
+  document.getElementById('devClose').addEventListener('click',function(){devToggle(false);});
+  var devTopSaved=null;
+  document.getElementById('devTop').addEventListener('click',function(){
+    if(window.__topView){
+      window.__topView=0;ceilings.visible=true;
+      if(devTopSaved){player.x=devTopSaved[0];player.z=devTopSaved[1];}
+      this.textContent='正中心俯視';
+    }else{
+      devTopSaved=[player.x,player.z];
+      player.x=X(18);player.z=Z(16); /* 靜音堂正中心 */
+      window.__topView=235;ceilings.visible=false;
+      this.textContent='回到地面視角';
+    }
+  });
+  document.getElementById('devSaveBtn').addEventListener('click',devSave);
+  document.getElementById('devResetOne').addEventListener('click',function(){
+    if(devSel)devRestore(devSel);});
+  var resetAll=document.getElementById('devResetAll'),armed=false,armT=null;
+  resetAll.addEventListener('click',function(){
+    if(!armed){armed=true;resetAll.textContent='確定還原全部？再按一次';
+      armT=setTimeout(function(){armed=false;resetAll.textContent='還原全部預設';},15000);
+      return;}
+    clearTimeout(armT);armed=false;resetAll.textContent='還原全部預設';
+    devOrder.slice().forEach(function(id){
+      if(devOverrides[id])devRestore(devEditables[id]);});
+    devOverrides={};try{localStorage.removeItem(DEV_KEY);}catch(e){}
+    devSyncUI();
+    document.getElementById('devStatus').textContent='已還原全部預設並清除保存';
+  });
+  document.getElementById('devExport').addEventListener('click',function(){
+    var data={app:'jingyintang',version:'v64',
+      exportedAt:new Date().toISOString(),objects:devOverrides};
+    var txt=JSON.stringify(data,null,2);
+    devEls.json.value=txt;
+    try{var blob=new Blob([txt],{type:'application/json'});
+      var a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);a.download='jingyintang-dev-v64.json';
+      a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);}catch(e){}
+    if(navigator.clipboard)navigator.clipboard.writeText(txt).catch(function(){});
+    document.getElementById('devStatus').textContent='已匯出 JSON（下載+複製+下方文字框）';
+  });
+  function devImport(txt){
+    try{
+      var data=JSON.parse(txt);
+      var objs=data.objects||data;
+      if(!objs||typeof objs!=='object')throw new Error('格式不對');
+      devScanObjects();
+      var n=0;
+      Object.keys(objs).forEach(function(id){
+        devOverrides[id]=objs[id];
+        if(devEditables[id]){devApply(devEditables[id],objs[id],true);n++;}
+      });
+      devSave();devSyncUI();
+      document.getElementById('devStatus').textContent='已匯入並套用 '+n+' 個物件';
+    }catch(err){
+      document.getElementById('devStatus').textContent='匯入失敗：'+err.message;
+    }
+  }
+  document.getElementById('devImport').addEventListener('click',function(){
+    devImport(devEls.json.value);});
+  var fileEl=document.getElementById('devFile');
+  fileEl.addEventListener('change',function(){
+    var f=fileEl.files[0];if(!f)return;
+    var r=new FileReader();
+    r.onload=function(){devEls.json.value=String(r.result);devImport(String(r.result));};
+    r.readAsText(f);
+  });
+  /* 點選 + 地面拖曳 */
+  var ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),downPos=null;
+  function pick(e){
+    ndc.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);
+    ray.setFromCamera(ndc,camera);
+    var objs=devOrder.map(function(id){return devEditables[id].obj;});
+    var hits=ray.intersectObjects(objs,true);
+    for(var i=0;i<hits.length;i++){
+      var o=hits[i].object;
+      while(o){
+        for(var j=0;j<devOrder.length;j++)
+          if(devEditables[devOrder[j]].obj===o)return devEditables[devOrder[j]];
+        o=o.parent;
+      }
+    }
+    return null;
+  }
+  function groundPoint(e,y){
+    ndc.set((e.clientX/innerWidth)*2-1,-(e.clientY/innerHeight)*2+1);
+    ray.setFromCamera(ndc,camera);
+    var plane=new THREE.Plane(new THREE.Vector3(0,1,0),-y);
+    var pt=new THREE.Vector3();
+    return ray.ray.intersectPlane(plane,pt)?pt:null;
+  }
+  renderer.domElement.addEventListener('pointerdown',function(e){
+    if(!devMode)return;
+    downPos={x:e.clientX,y:e.clientY};
+    var hit=pick(e);
+    if(hit&&(devSel===hit||e.shiftKey||e.pointerType==='touch')){
+      devSelect(hit.id);
+      var gp=groundPoint(e,hit.obj.position.y);
+      if(gp){devDragObj={ed:hit,dx:hit.obj.position.x-gp.x,
+        dz:hit.obj.position.z-gp.z};
+        drag.id=null; /* 拖物件時不轉鏡頭 */}
+    }
+  });
+  renderer.domElement.addEventListener('pointermove',function(e){
+    if(!devMode||!devDragObj)return;
+    var gp=groundPoint(e,devDragObj.ed.obj.position.y);
+    if(!gp)return;
+    var o=devDragObj.ed.obj;
+    o.position.x=gp.x+devDragObj.dx;o.position.z=gp.z+devDragObj.dz;
+    devOverrides[devDragObj.ed.id]=devCurrent(devDragObj.ed);
+    devSyncCollision(devDragObj.ed);devSyncUI();devSaveSoon();
+  });
+  renderer.domElement.addEventListener('pointerup',function(e){
+    if(!devMode)return;
+    if(devDragObj){devDragObj=null;devSave();return;}
+    if(downPos&&Math.hypot(e.clientX-downPos.x,e.clientY-downPos.y)<6){
+      var hit=pick(e);
+      if(hit)devSelect(hit.id);
+    }
+    downPos=null;
+  });
+  addEventListener('keydown',function(e){
+    var tag=e.target&&e.target.tagName;
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT')return;
+    if(e.code==='Backquote'||e.code==='F9'){devToggle();e.preventDefault();return;}
+    if(!devMode||!devSel)return;
+    var step=e.shiftKey?1:0.1,o=devSel.obj,used=true;
+    if(e.code==='ArrowLeft')o.position.x-=step;
+    else if(e.code==='ArrowRight')o.position.x+=step;
+    else if(e.code==='ArrowUp')o.position.z-=step;
+    else if(e.code==='ArrowDown')o.position.z+=step;
+    else if(e.code==='PageUp')o.position.y+=step;
+    else if(e.code==='PageDown')o.position.y-=step;
+    else if(e.code==='BracketLeft')o.rotation.y-=Math.PI/180*(e.shiftKey?15:1);
+    else if(e.code==='BracketRight')o.rotation.y+=Math.PI/180*(e.shiftKey?15:1);
+    else if(e.code==='Minus'||e.code==='Equal'){
+      var f=e.code==='Equal'?1.05:0.95;
+      o.scale.multiplyScalar(f);
+    }
+    else if(e.code==='Escape')devToggle(false);
+    else used=false;
+    if(used){e.preventDefault();
+      devOverrides[devSel.id]=devCurrent(devSel);
+      devSyncCollision(devSel);devSyncUI();devSaveSoon();}
+  });
+  /* 高亮框/座標軸跟隨 + 新載入物件註冊（含保存套用） */
+  setInterval(function(){
+    devScanObjects();
+    if(devMode&&devSel){
+      if(devBox)devBox.update();
+      if(devAxes)devAxes.position.copy(devSel.obj.position);
+    }
+  },400);
+  devScanObjects();
+})();
+window.__dev={toggle:devToggle,
+  state:function(){return {on:devMode,selected:devSel?devSel.id:null,
+    editables:devOrder.length,overrides:Object.keys(devOverrides).length};},
+  select:devSelect,apply:function(id,v){if(devEditables[id])devApply(devEditables[id],v);},
+  overrides:function(){return devOverrides;},
+  list:function(){return devOrder.map(function(id){
+    return {id:id,name:devEditables[id].name};});}};
+
 window.__game={player:player,keys:keys,colliders:colliders,PLAN:PLAN,CABINETS:CABINETS,grid:{GW:GW,GD:GD,TILE:TILE,SCALE:SCALE,effGW:51,effGD:45,areaTiles:2304},X:X,Z:Z,npcs:npcs,get yu(){return yu;},playerChar:playerChar,charStats:charStats,
   renderer:renderer,scene:scene,camera:camera,tryInteract:tryInteract,wcDoors:wcDoors,collide:collide,pointBlocked:pointBlocked,
   miamiaSlots:miamiaSlots,miamiaState:miamiaState,updateMiamiaLOD:updateMiamiaLOD,
@@ -6245,7 +6607,7 @@ window.__game={player:player,keys:keys,colliders:colliders,PLAN:PLAN,CABINETS:CA
     state:function(){return {target:NAVI.target,name:NAVI.targetName,distM:Math.round(NAVI.distM),
       routePts:NAVI.route?NAVI.route.length:0,graphNodes:NAVI.graph?NAVI.graph.nx.length:0,
       graphBuildMs:NAVI.graph?NAVI.graph.buildMs:null,lastStreet:NAVI.lastCalcStreet};}},
-  shopMap:SHOP_MAP,shopToMap:shopToMap,playerGrid:playerGrid,playerMapGrid:playerMapGrid,playerMapAngle:playerMapAngle,version:'v63 全修版（120m）',dn:dn,setHour:function(h){dn.hour=h;dn.mode='pause';applyDayNight();},
+  shopMap:SHOP_MAP,shopToMap:shopToMap,playerGrid:playerGrid,playerMapGrid:playerMapGrid,playerMapAngle:playerMapAngle,version:'v64 道路重造版（120m）',dn:dn,setHour:function(h){dn.hour=h;dn.mode='pause';applyDayNight();},
   outerStats:OUTER_STATS,builtRing:1,builtRadiusM:120,cityRoadState:function(){return {status:cityRoadState.status,attempts:cityRoadState.attempts,lastError:cityRoadState.lastError,source:cityRoadState.source,loaded:CITY.loaded,ways:CITY.ways,segments:CITY.segCount,builtSegs:CITY.builtSegs,builtAt:CITY.builtAt,meshVisible:!!(CITY.mesh&&CITY.mesh.visible),meshTris:CITY.mesh?CITY.mesh.geometry.index.count/3:0};},outerState:outerState,
   renderInfo:function(){return {calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
     fps:Math.round(fpsEMA),dpr:DPR,entered:entered,
