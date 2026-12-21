@@ -898,6 +898,125 @@ function animateAvatar(av,phase,blend,airK,now,y){
     bonePose(av,'hips',0,M(0,P.hip[1]));
     if(hips)hips.position.y=av.rest.__hipsY+M(0,P.hipY);
   }
+  /* ---- cabinet play poses (v0.6 遊玩機台動作) ----
+     av.play = {type, since}; beat-driven procedural patterns with
+     per-beat variation (hash of beat index) so it does not loop
+     mechanically. Types cover current + future cabinets. */
+  var playTarget=av.play?1:0;
+  av.playBlend=(av.playBlend||0)+
+    Math.max(-1,Math.min(1,playTarget-(av.playBlend||0)))*Math.min(1,dtn/240);
+  if(av.playBlend>0.001&&av.play){
+    var BPM={maimai:152,chunithm:148,taiko:160,sdvx:168,ddr:150,
+      'motadora-drum':156,'motadora-guitar':144,chubeat:150,dodu:172};
+    var bpm=BPM[av.play.type]||150;
+    var bt=(now-av.play.since)/1000*bpm/60;      /* beats */
+    var bi=Math.floor(bt),bf=bt-bi;
+    var hash=function(n){var x=Math.sin(n*127.1+311.7)*43758.5453;
+      return x-Math.floor(x);};
+    var pulse=Math.exp(-bf*5.5);                  /* hit pulse */
+    var pulse2=Math.exp(-((bt*2)%1)*5.5);         /* 8th notes */
+    var alt=(bi%2===0)?1:-1;
+    var sway=Math.sin(bt*Math.PI);                /* per-beat sway */
+    var bounce=Math.abs(Math.sin(bt*Math.PI));
+    var P={uaL:[-1.18,1.2],uaR:[-1.18,1.2],faL:-0.25,faR:-0.25,
+      thL:[0,0.06],thR:[0,-0.06],shL:0.12,shR:0.12,
+      sp:[0.14,sway*0.05],hd:[-0.06,sway*0.06],hipY:bounce*0.02};
+    var ty=av.play.type;
+    if(ty==='maimai'){
+      /* 雙手圓屏點拍＋滑動：交替拍、偶爾雙手大滑 */
+      var slide=(bi%8>=6)?Math.sin((bf+(bi%8-6))*Math.PI/2):0;
+      P.uaL=[-1.18+hash(bi)*0.16,1.28+pulse*(alt>0?0.34:0.10)];
+      P.uaR=[-1.18+hash(bi+50)*0.16,1.28+pulse*(alt<0?0.34:0.10)];
+      if(slide){P.uaL[0]+=slide*0.30;P.uaR[0]+=slide*0.05;
+        P.uaL[1]=P.uaR[1]=1.30+slide*0.25;}
+      P.faL=-0.15-pulse*0.25;P.faR=-0.15-pulse*0.25;
+      P.sp=[0.16,sway*0.10];P.hipY=bounce*0.035;
+    }else if(ty==='chunithm'){
+      /* 滑條左右滑＋AIR 抬手 */
+      var air=(bi%4===3)?Math.sin(bf*Math.PI):0;
+      var sl=Math.sin(bt*Math.PI*0.5);
+      P.uaL=[-1.18+sl*0.28,1.05+pulse2*0.12+air*0.85];
+      P.uaR=[-1.18-sl*0.05,1.05+pulse2*0.12+air*0.85];
+      P.faL=-0.20-air*0.3;P.faR=-0.20-air*0.3;
+      P.sp=[0.20-air*0.16,sway*0.09];P.hd=[-0.05-air*0.22,sway*0.05];
+      P.hipY=bounce*0.04+air*0.03;
+      P.thL=[-0.18*bounce,0.08];P.thR=[-0.18*(1-bounce),-0.08];
+      P.shL=0.30*bounce;P.shR=0.30*(1-bounce);
+    }else if(ty==='taiko'){
+      /* 持棒交替敲鼓面、偶爾敲鼓邊 */
+      var rim=(bi%8===7);
+      var chopL=(alt>0)?pulse:Math.exp(-((bf+0.5)%1)*5.5)*0.55;
+      var chopR=(alt<0)?pulse:Math.exp(-((bf+0.5)%1)*5.5)*0.55;
+      P.uaL=[-1.12+(rim?0.28:0.05),1.52-chopL*0.62];
+      P.uaR=[-1.12+(rim?0.28:0.05),1.52-chopR*0.62];
+      P.faL=0.25-chopL*0.55;P.faR=0.25-chopR*0.55;
+      P.sp=[0.18+pulse*0.10,sway*0.06];P.hipY=bounce*0.05;
+      P.thL=[-0.22*bounce,0.10];P.thR=[-0.22*(1-bounce),-0.10];
+      P.shL=0.38*bounce;P.shR=0.38*(1-bounce);
+    }else if(ty==='sdvx'){
+      /* 按鍵＋轉旋鈕：旋鈕手畫圈交替 */
+      var knobSide=(Math.floor(bi/4)%2===0);
+      var circ=bt*Math.PI*2;
+      P.uaL=[-1.02,1.05+pulse2*0.16];P.uaR=[-1.02,1.05+pulse2*0.16];
+      if(knobSide){P.uaL=[-0.95+Math.sin(circ)*0.22,1.18+Math.cos(circ)*0.22];}
+      else{P.uaR=[-0.95+Math.sin(circ)*0.22,1.18+Math.cos(circ)*0.22];}
+      P.faL=-0.30-pulse2*0.30;P.faR=-0.30-pulse2*0.30;
+      P.sp=[0.22,sway*0.07];P.hipY=bounce*0.03;
+    }else if(ty==='ddr'){
+      /* 踩踏板交替＋彈跳 */
+      var stepL=(alt>0)?pulse:0,stepR=(alt<0)?pulse:0;
+      P.thL=[-0.75*stepL-0.10,0.14];P.thR=[-0.75*stepR-0.10,-0.14];
+      P.shL=0.25+0.65*stepL;P.shR=0.25+0.65*stepR;
+      P.uaL=[-0.85,0.55+sway*0.45];P.uaR=[-0.85,0.55-sway*0.45];
+      P.faL=-0.45;P.faR=-0.45;
+      P.sp=[0.10,sway*0.12];P.hipY=bounce*0.075;
+    }else if(ty==='motadora-drum'){
+      /* 敲鼓組＋踩踏板 */
+      var hitL=(hash(bi)>0.35)?pulse:pulse*0.4;
+      var hitR=(hash(bi+9)>0.35)?Math.exp(-((bf+0.5)%1)*5.5):pulse*0.4;
+      P.uaL=[-0.95+hash(bi)*0.45,1.45-hitL*0.58];
+      P.uaR=[-0.95+hash(bi+9)*0.45,1.45-hitR*0.58];
+      P.faL=0.20-hitL*0.5;P.faR=0.20-hitR*0.5;
+      P.thR=[-0.35*pulse,-0.10];P.shR=0.55*pulse;
+      P.sp=[0.20+pulse*0.08,sway*0.08];P.hipY=bounce*0.035;
+    }else if(ty==='motadora-guitar'){
+      /* 抱吉他：左手按弦移動、右手撥弦 */
+      var strum=Math.sin(bt*Math.PI*4);
+      P.uaL=[-0.55+Math.sin(bt*Math.PI*0.25)*0.18,1.05];
+      P.faL=-0.95+Math.sin(bt*Math.PI*0.5)*0.18;
+      P.uaR=[-1.05,0.78+strum*0.30];P.faR=-0.55+strum*0.35;
+      P.sp=[0.12,sway*0.11];P.hd=[-0.02,sway*0.14];
+      P.hipY=bounce*0.04;
+      P.thL=[-0.15*bounce,0.10];P.thR=[-0.15*(1-bounce),-0.10];
+    }else if(ty==='chubeat'){
+      /* 雙手拍方塊格：位置量化跳格 */
+      var gx=function(n){return Math.floor(hash(n)*3)-1;};
+      P.uaL=[-1.18+gx(bi)*0.16,1.24+pulse*(alt>0?0.36:0.08)];
+      P.uaR=[-1.18+gx(bi+31)*0.16,1.24+pulse*(alt<0?0.36:0.08)];
+      P.faL=-0.12-pulse*0.3;P.faR=-0.12-pulse*0.3;
+      P.sp=[0.18,sway*0.08];P.hipY=bounce*0.04;
+    }else if(ty==='dodu'){
+      /* 9 鍵快速連打 */
+      P.uaL=[-1.05+Math.sin(bt*Math.PI*2)*0.20,1.02+pulse2*(alt>0?0.30:0.10)];
+      P.uaR=[-1.05-Math.sin(bt*Math.PI*2)*0.20,1.02+pulse2*(alt<0?0.30:0.10)];
+      P.faL=-0.20-pulse2*0.35;P.faR=-0.20-pulse2*0.35;
+      P.sp=[0.24,sway*0.06];P.hipY=bounce*0.03;
+    }
+    var k=av.playBlend;
+    var M=function(base,target){return base+(target-base)*k;};
+    bonePose(av,'upper_arm.L',M(lower,P.uaL[0]),M(swing*0.55,P.uaL[1]));
+    bonePose(av,'upper_arm.R',M(lower,P.uaR[0]),M(-swing*0.55,P.uaR[1]));
+    bonePose(av,'forearm.L',0,M(-0.25,P.faL));
+    bonePose(av,'forearm.R',0,M(-0.25,P.faR));
+    bonePose(av,'thigh.L',M(-swing*0.62,P.thL[0]),M(0,P.thL[1]));
+    bonePose(av,'thigh.R',M(swing*0.62,P.thR[0]),M(0,P.thR[1]));
+    bonePose(av,'shin.L',M(0,P.shL),0);
+    bonePose(av,'shin.R',M(0,P.shR),0);
+    bonePose(av,'spine',M(0,P.sp[0]),M(0,P.sp[1]));
+    bonePose(av,'head',M(0,P.hd[0]),M(0,P.hd[1]));
+    bonePose(av,'hips',0,M(0,sway*0.05));
+    if(hips)hips.position.y=av.rest.__hipsY+M(0,P.hipY);
+  }
 }
 var localAvatar=makeAvatar();
 var avatar=localAvatar.group; scene.add(avatar);
@@ -960,7 +1079,7 @@ window.addEventListener('keydown',function(e){
   if(/^Digit[1-5]$/.test(e.code)&&typeof triggerEmote==='function')
     triggerEmote(parseInt(e.code.slice(5),10));
   if(e.code==='Escape')closeMap();
-  if(e.code==='KeyE'&&!e.repeat&&typeof toggleRide==='function')toggleRide();
+  if(e.code==='KeyE'&&!e.repeat&&typeof interactE==='function')interactE();
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code)>=0)e.preventDefault();
 });
 window.addEventListener('keyup',function(e){keys[e.code]=false;});
@@ -1401,6 +1520,7 @@ function mpStatePayload(){
     f:+player.heading.toFixed(2),sp:+player.speedSm.toFixed(2),
     g:player.grounded?1:0,
     e:(performance.now()<localEmoteUntil)?localEmoteId:0,
+    play:playing?{type:playing.type}:null,
     veh:riding?{id:riding.v.id,seat:riding.seat,
       x:+riding.v.px.toFixed(2),z:+riding.v.py.toFixed(2),
       f:+riding.v.heading.toFixed(3),sp:+riding.v.speed.toFixed(2),
@@ -1524,6 +1644,10 @@ function mpOnMessage(msg){
       r.av.rideDyn={steer:vh.st||0,speed:vh.sp||0,accel:0};
       r.av.group.scale.setScalar(vv.id==='car'?0.50:0.85);
     }else{r.av.sit=null;r.av.group.scale.setScalar(1);}
+    if(msg.play&&msg.play.type){
+      if(!r.av.play||r.av.play.type!==msg.play.type)
+        r.av.play={type:String(msg.play.type).slice(0,20),since:performance.now()};
+    }else r.av.play=null;
     var em=msg.e|0;
     if(em>=1&&em<=5&&r.av.emoteId!==em)playEmote(r.av,em,performance.now());
     if(!em&&r.av.emoteId&&(r.av.emoteT||0)>(EMOTE_DUR[r.av.emoteId]||0))r.av.emoteId=0;
@@ -1766,7 +1890,56 @@ function toggleRide(){
   var seat=freeSeat(v);if(!seat)return;
   enterVehicle(v,seat);
 }
-rideBtn.addEventListener('click',toggleRide);
+rideBtn.addEventListener('click',function(){interactE();});
+
+/* ---- cabinet play interaction (v0.6) ---- */
+var PLAY_TYPES={'maimai-glb':'maimai','chunithm-glb':'chunithm',
+  'taiko-glb':'taiko','sdvx-glb':'sdvx','dancewalk-glb':'ddr',
+  'ddr-glb':'ddr','motadora-glb':'motadora-drum',
+  'motadora-guitar-glb':'motadora-guitar','chubeat-glb':'chubeat',
+  'dodu-glb':'dodu',"dod'u-glb":'dodu'};
+var playing=null; /* {o:object,type} */
+function nearCabinet(){
+  var best=null,bd=1e9;
+  OBJECTS.forEach(function(o){
+    if(!PLAY_TYPES[o.model])return;
+    var dd=distM(player.px,player.py,o.px,o.py);
+    if(dd<bd){bd=dd;best=o;}
+  });
+  return bd<3.6?best:null;
+}
+function startPlay(o){
+  var type=PLAY_TYPES[o.model];if(!type)return;
+  var rot=o.rot*Math.PI/180;
+  var fx=Math.sin(rot),fy=Math.cos(rot); /* cabinet front (toward player) */
+  if(type==='taiko'){fx=-fx;fy=-fy;} /* taiko drum faces the other way */
+  var def=MODELS[o.model];
+  var dist=(def?def.d*o.scale*SZ/2:0.8)+0.62;
+  var nx=o.px+fx*dist/SX,ny=o.py+fy*dist/SZ;
+  if(!collides(nx,ny)){player.px=nx;player.py=ny;}
+  player.heading=Math.atan2(-fx,fy); /* face the cabinet */
+  camYaw=player.heading;camPos=null;
+  playing={o:o,type:type};
+  localAvatar.play={type:type,since:performance.now()};
+  localAvatar.emoteId=0;
+  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+}
+function stopPlay(){
+  if(!playing)return;
+  playing=null;localAvatar.play=null;
+  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+}
+function togglePlay(){
+  if(playing){stopPlay();return;}
+  var o=nearCabinet();if(o)startPlay(o);
+}
+/* E: ride first if near vehicle, else cabinet play */
+function interactE(){
+  if(riding){exitVehicle();return;}
+  if(playing){stopPlay();return;}
+  if(nearVehicle()){toggleRide();return;}
+  togglePlay();
+}
 function vehicleCollides(v,px,py,heading){
   var fx=Math.sin(heading),fy=-Math.cos(heading);
   var offs=[-v.sampleOff,0,v.sampleOff];
@@ -1811,6 +1984,11 @@ function updateDriving(dt,f,r){
   player.speedSm=Math.abs(v.speed);
 }
 function updateRidePrompt(){
+  if(playing){
+    rideBtn.style.display='block';
+    rideBtn.textContent='結束遊玩（E）';
+    return;
+  }
   if(riding){
     rideBtn.style.display='block';
     rideBtn.textContent='下車（E）';
@@ -1821,7 +1999,12 @@ function updateRidePrompt(){
     rideBtn.style.display='block';
     rideBtn.textContent=(freeSeat(v)==='driver'?
       (v.id==='car'?'上車開車':'騎機車'):'坐乘客位')+'（E）';
-  }else rideBtn.style.display='none';
+  }else{
+    var cab=nearCabinet();
+    if(cab){rideBtn.style.display='block';
+      rideBtn.textContent='遊玩 '+MODELS[cab.model].name+'（E）';}
+    else rideBtn.style.display='none';
+  }
 }
 
 /* ============ MAIN LOOP ============ */
@@ -1855,6 +2038,8 @@ function frame(now){
   /* movement relative to camera facing */
   var mvx=sy*f+cy*r, mvy=-cy*f+sy*r;
   var moving=Math.hypot(mvx,mvy)>0.08;
+  if(playing&&(Math.abs(f)>0.08||Math.abs(r)>0.08||!player.grounded))
+    stopPlay();
   if(riding){
     updateDriving(dt,f,r);
     moving=false;
@@ -1908,20 +2093,20 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.5',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.6',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
   get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
   setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist){camDist=dist;camDistTarget=dist;}camPos=null;},
   teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;camPos=null;},
-  collides:collides,vehicles:VEHICLES,get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,mpReady:function(){return mpReady;},emote:function(id){triggerEmote(id);},get emoteId(){return localAvatar.emoteId||0;},
+  collides:collides,vehicles:VEHICLES,get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},mpReady:function(){return mpReady;},emote:function(id){triggerEmote(id);},get emoteId(){return localAvatar.emoteId||0;},
   armPos:function(){if(!localAvatar.bones)return null;var o={};
     ['upper_armL','forearmL','upper_armR','forearmR','head'].forEach(function(k){
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.5 正式版] 真全螢幕地圖・載具可開進店裡・可雙載・主角 2.0 公尺・動作與67');
+console.log('[靜音堂一號店 v0.6 正式版] 機台遊玩動作・真全螢幕地圖・載具可開進店裡・騎乘動作・主角 2.0 公尺・動作與67');
 })();
 </script>
 </body>
