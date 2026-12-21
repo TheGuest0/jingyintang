@@ -9,12 +9,17 @@
   #c{position:fixed;inset:0;display:block}
   .hud{position:fixed;z-index:10;pointer-events:none}
   #minimapWrap{left:12px;bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));pointer-events:auto;cursor:pointer}
+  #mpBadge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#e63950;color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center;display:none;box-shadow:0 2px 8px rgba(0,0,0,.55);pointer-events:none}
   #minimap{display:block;width:140px;height:140px;border-radius:50%;background:rgba(16,17,21,.82);box-shadow:0 4px 18px rgba(0,0,0,.55)}
   #fullmap{position:fixed;inset:0;width:100vw;height:100dvh;z-index:30;display:none;box-sizing:border-box;touch-action:none;background:#141519}
   #fullmap.open{display:block}
   #fullmapCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:#141519}
   #mapLoad{position:absolute;left:50%;top:calc(8px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2;background:rgba(8,10,16,.82);border:1px solid rgba(140,200,255,.5);color:#eaf4ff;border-radius:999px;padding:5px 14px;font-size:12.5px;white-space:nowrap;display:none;pointer-events:none}
   #mapLoad.err{background:rgba(91,20,20,.92);border-color:rgba(255,140,140,.6);white-space:normal;max-width:88%;text-align:center}
+  #clockBox{position:absolute;z-index:5;right:12px;top:calc(12px + env(safe-area-inset-top,0px));background:rgba(8,12,26,.88);border:1.5px solid rgba(140,200,255,.45);border-radius:14px;padding:9px 13px;text-align:center;backdrop-filter:blur(6px);box-shadow:0 8px 26px rgba(0,0,0,.5)}
+  #clockTime{font-size:26px;font-weight:800;letter-spacing:1px;line-height:1.1}
+  #clockPhase{font-size:12.5px;color:#ffd7ec;margin:1px 0 6px}
+  #clockBox button{min-height:32px;padding:4px 12px;font-size:13px;margin:0 2px}
   #mapTools{position:absolute;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;justify-content:center;flex-direction:column;pointer-events:none}
   #fullmap button{pointer-events:auto;min-height:40px;padding:8px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:#26282f;color:#fff;font-size:15px;cursor:pointer}
   #fullmap .legend{font-size:12px;color:#cfd3da;text-align:center;line-height:1.7;text-shadow:0 1px 4px #000}
@@ -29,14 +34,14 @@
   .emoteItem b{color:#ff9fd8;margin-right:7px}
   #rideBtn{position:fixed;z-index:22;left:50%;transform:translateX(-50%);bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:none;min-height:46px;padding:10px 22px;border-radius:999px;border:1.5px solid rgba(140,220,255,.7);background:rgba(8,20,34,.92);color:#dff3ff;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit}
   #err{position:fixed;inset:auto 12px 70px 12px;z-index:50;background:#5b1414;color:#fff;border-radius:8px;padding:10px 12px;font-size:13px;display:none;white-space:pre-wrap}
-  /* 多人面板（照靜音堂 v15 起的多人功能）：電腦版在左下小地圖上方 */
-  #mpPanel{position:fixed;z-index:14;box-sizing:border-box;left:12px;bottom:calc(166px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(276px,calc(100vw - 24px));background:rgba(8,12,26,.88);border:1.5px solid rgba(140,200,255,.45);border-radius:14px;padding:10px 12px;backdrop-filter:blur(6px);box-shadow:0 8px 26px rgba(0,0,0,.5)}
+  /* 多人公開房 UI（v0.8）：只在全螢幕地圖裡面，桌面靠左上側欄 */
+  #mpPanel{position:absolute;z-index:5;box-sizing:border-box;left:12px;top:calc(12px + env(safe-area-inset-top,0px));width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 130px);overflow-y:auto;touch-action:pan-y;background:rgba(8,12,26,.88);border:1.5px solid rgba(140,200,255,.45);border-radius:14px;padding:10px 12px;backdrop-filter:blur(6px);box-shadow:0 8px 26px rgba(0,0,0,.5)}
   #mpHead{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:800}
   #mpDot{width:9px;height:9px;border-radius:50%;background:#f5c86b;flex:none}
   #mpDot.on{background:#5fe08a}#mpDot.off{background:#e05f7a}
   #mpRoom{color:#8fd4ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #mpCount{margin-left:auto;color:#ffd7ec;flex:none}
-  #mpToggle{flex:none;width:30px;height:30px;border-radius:9px;border:1px solid rgba(140,200,255,.5);background:rgba(20,30,55,.9);color:#fff;font-size:15px;cursor:pointer}
+  #mpToggle{flex:none;width:30px;height:30px;min-height:30px;padding:0;border-radius:9px;border:1px solid rgba(140,200,255,.5);background:rgba(20,30,55,.9);color:#fff;font-size:15px;cursor:pointer}
   #mpBody{margin-top:8px}
   #mpPanel.closed #mpBody{display:none}
   #mpStatus{font-size:12px;color:rgba(255,255,255,.72);margin-bottom:8px}
@@ -50,16 +55,17 @@
   #mpLog .n{color:#8fd4ff;font-weight:800}
   #mpLog .sys{color:rgba(255,255,255,.55);font-size:12px}
   body.chatOpen #joy{opacity:0;visibility:hidden}
-  @media (max-width:560px){#minimapWrap{left:auto;right:12px;bottom:auto;top:calc(10px + env(safe-area-inset-top,0px))}#minimap{width:112px;height:112px}#mpPanel{bottom:auto;top:calc(10px + env(safe-area-inset-top,0px));width:min(238px,calc(100vw - 152px))}#mpLog{max-height:84px}}
+  @media (max-width:560px){#minimapWrap{left:auto;right:12px;bottom:auto;top:calc(10px + env(safe-area-inset-top,0px))}#minimap{width:112px;height:112px}#mpPanel{left:8px;right:8px;top:auto;bottom:calc(104px + env(safe-area-inset-bottom,0px));width:auto;max-height:46dvh}#mpLog{max-height:72px}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="hud" id="minimapWrap"><canvas id="minimap" width="280" height="280"></canvas></div>
+<div class="hud" id="minimapWrap"><canvas id="minimap" width="280" height="280"></canvas><span id="mpBadge"></span></div>
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="fullmap">
   <canvas id="fullmapCanvas" width="760" height="760"></canvas>
   <div id="mapLoad"></div>
+  <div id="clockBox"><div id="clockTime">10:00</div><div id="clockPhase">☀ 上午</div><button id="clockPause" type="button" aria-label="暫停時間">❚❚</button><button id="clockSpeed" type="button" aria-label="時間速度">速度 ×1</button></div>
   <div id="mapTools">
   <div class="legend">
     <span class="sw" style="background:#d63a2f"></span>實心牆
@@ -69,15 +75,15 @@
   </div>
   <div class="row"><button id="closeMap" type="button">關閉地圖</button></div>
   </div>
-</div>
-<div id="mpPanel" class="closed">
-  <div id="mpHead"><span id="mpDot"></span><span id="mpRoom">房間</span><span id="mpCount">線上 1 人</span><button type="button" id="mpToggle" aria-label="展開多人面板">+</button></div>
+<div id="mpPanel">
+  <div id="mpHead"><span id="mpDot"></span><span id="mpRoom">房間</span><span id="mpCount">線上 1 人</span><button type="button" id="mpToggle" aria-label="收合多人面板">–</button></div>
   <div id="mpBody">
-    <div id="mpStatus">展開面板後連線多人（公開房）</div>
+    <div id="mpStatus">開啟地圖後連線多人（公開房）</div>
     <div class="mpRow"><input id="mpNick" maxlength="12" aria-label="暱稱" placeholder="暱稱"><button type="button" class="mpBtn" id="mpInvite">複製邀請</button></div>
     <div id="mpLog" aria-live="polite"></div>
     <div class="mpRow"><input id="mpChat" maxlength="80" aria-label="聊天訊息" placeholder="說點什麼…（Enter 送出）"><button type="button" class="mpBtn" id="mpSend">送出</button></div>
   </div>
+</div>
 </div>
 <button id="emoteBtn" type="button">動作</button>
 <div id="emoteMenu">
@@ -179,12 +185,13 @@ var camera=new THREE.PerspectiveCamera(72,1,0.05,80);
    (vendor Three.js r186: physical light units, RectAreaLight
    would need RectAreaLightUniformsLib, which the bundle lacks,
    so PointLights are used.) */
-scene.add(new THREE.HemisphereLight(0xfff6ea,0x8a7a68,0.30));
+var hemiLight=new THREE.HemisphereLight(0xfff6ea,0x8a7a68,0.30);scene.add(hemiLight);
+var indoorLights=[],streetLights=[],sunLight=null,moonLight=null,streetLampMat=null;
 [20,49,78].forEach(function(px){
   [20,49,78].forEach(function(py){
     var l=new THREE.PointLight(0xfff3e2,26,18,1.9);
     l.position.set(X(px),WALL_H-0.28,Z(py));
-    scene.add(l);
+    scene.add(l);indoorLights.push(l);
   });
 });
 
@@ -293,15 +300,78 @@ slab.rotation.x=-Math.PI/2; slab.position.y=-0.02; scene.add(slab);
   }
   for(var rx=-16;rx<=114;rx+=10)plane(rx,136,4.5*SX,0.32,paintY,0.006); /* road dashes */
   /* street lamps + light so vehicles are lit outside */
+  streetLampMat=new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xfff2d8,emissiveIntensity:0.15});
   [[16,106],[82,106],[49,150]].forEach(function(lp){
     box(X(lp[0]),2.6,Z(lp[1]),0.14,5.2,0.14,MAT.frame);
-    box(X(lp[0]),5.25,Z(lp[1]),0.7,0.14,0.34,MAT.led);
-    var pl=new THREE.PointLight(0xfff2d8,60,30,1.8);
-    pl.position.set(X(lp[0]),5.1,Z(lp[1]));scene.add(pl);
+    box(X(lp[0]),5.25,Z(lp[1]),0.7,0.14,0.34,streetLampMat);
+    var pl=new THREE.PointLight(0xfff2d8,0,30,1.8);
+    pl.position.set(X(lp[0]),5.1,Z(lp[1]));scene.add(pl);streetLights.push(pl);
   });
-  var sun=new THREE.DirectionalLight(0xffffff,0.55);
-  sun.position.set(20,30,40);scene.add(sun);
+  sunLight=new THREE.DirectionalLight(0xffffff,0.55);
+  sunLight.position.set(20,30,40);scene.add(sunLight);
+  moonLight=new THREE.DirectionalLight(0x8fb4ff,0);
+  moonLight.position.set(-18,26,-30);scene.add(moonLight);
 })();
+
+/* ============ DAY/NIGHT CYCLE (v0.8) ============
+   One game day = ~10 real minutes at x1. Time display lives
+   only in the fullscreen map. Player carries no light. */
+var gameMinutes=600, daySpeed=1, dayPaused=false, timeSynced=false;
+var DN_KEYS=[ /* hour, sky, sunI, sunCol, hemiI, night01 */
+ [0,0x0b1026,0,0x8fb4ff,0.10,1],[4.5,0x0d142e,0,0x8fb4ff,0.10,1],
+ [6,0x51648c,0.08,0xffb37a,0.16,0.75],[7,0xf2a56b,0.35,0xffc38a,0.24,0.25],
+ [8.5,0xa8c8dd,0.55,0xfff1dd,0.30,0],[12,0x8fb4c7,0.65,0xffffff,0.32,0],
+ [16.5,0x93b6c9,0.55,0xfff0d8,0.30,0],[18,0xe8845a,0.32,0xffab6e,0.23,0.3],
+ [19.2,0x3a4470,0.06,0xff9a66,0.15,0.8],[20.5,0x0d142e,0,0x8fb4ff,0.10,1],
+ [24,0x0b1026,0,0x8fb4ff,0.10,1]];
+var _dnA=new THREE.Color(),_dnB=new THREE.Color();
+function dnLerp(h){
+  for(var i=0;i<DN_KEYS.length-1;i++){
+    var a=DN_KEYS[i],b=DN_KEYS[i+1];
+    if(h>=a[0]&&h<=b[0]){var t=(h-a[0])/Math.max(0.001,b[0]-a[0]);
+      _dnA.setHex(a[1]);_dnB.setHex(b[1]);
+      return {sky:_dnA.clone().lerp(_dnB,t),
+        sunI:a[2]+(b[2]-a[2])*t,
+        sunCol:new THREE.Color(a[3]).lerp(new THREE.Color(b[3]),t),
+        hemi:a[4]+(b[4]-a[4])*t,night:a[5]+(b[5]-a[5])*t};}
+  }
+}
+function dnPhase(h){
+  if(h<4.5)return '☾ 深夜';if(h<7)return '☀ 清晨';if(h<11)return '☀ 上午';
+  if(h<13.5)return '☀ 中午';if(h<17.5)return '☀ 下午';if(h<19.2)return '☀ 黃昏';
+  return '☾ 夜晚';
+}
+var clockEl={t:document.getElementById('clockTime'),p:document.getElementById('clockPhase')};
+var clockShownMin=-1;
+function applyDayNight(){
+  var h=gameMinutes/60,k=dnLerp(h);
+  scene.background.copy(k.sky);
+  var ang=(h-6)/12*Math.PI; /* sunrise east -> sunset west */
+  sunLight.position.set(Math.cos(ang)*38,Math.max(2,Math.sin(ang)*34),22);
+  sunLight.intensity=k.sunI;sunLight.color.copy(k.sunCol);
+  moonLight.intensity=0.14*k.night;
+  hemiLight.intensity=k.hemi;
+  streetLights.forEach(function(l){l.intensity=65*k.night;});
+  if(streetLampMat)streetLampMat.emissiveIntensity=0.15+2.6*k.night;
+  indoorLights.forEach(function(l){l.intensity=17+15*k.night;});
+  MAT.ceil.emissiveIntensity=0.5+0.55*k.night;
+  MAT.glass.opacity=0.22+0.16*k.night;
+  MAT.glass.color.setHex(0xbfe0ea).lerp(new THREE.Color(0x5a7690),k.night);
+  var m=Math.floor(gameMinutes)%1440;
+  if(m!==clockShownMin){clockShownMin=m;
+    clockEl.t.textContent=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+    clockEl.p.textContent=dnPhase(h);}
+}
+function updateDayNight(dt){
+  if(!dayPaused)gameMinutes=(gameMinutes+dt*2.4*daySpeed)%1440;
+  applyDayNight();
+}
+document.getElementById('clockPause').addEventListener('click',function(){
+  dayPaused=!dayPaused;this.textContent=dayPaused?'▶':'❚❚';});
+document.getElementById('clockSpeed').addEventListener('click',function(){
+  daySpeed=daySpeed===1?4:(daySpeed===4?16:1);
+  this.textContent='速度 ×'+daySpeed;});
+applyDayNight();
 
 var VEHICLES=[];
 function vehMat(c,r,m){return new THREE.MeshStandardMaterial({color:c,roughness:r==null?.45:r,metalness:m==null?.25:m});}
@@ -1096,7 +1166,7 @@ var avatar=localAvatar.group; scene.add(avatar);
    forward in plan coords = (sin(yaw), -cos(yaw)). */
 var player={px:42,py:88.5,heading:0,y:0,vy:0,grounded:true,speedSm:0}; /* spawn just inside the entrance */
 var camYaw=0,camPitch=0.34,camDist=5.2,camDistTarget=5.2,camDistAllowed=5.2;
-function collides(px,py,rad){
+function collides(px,py,rad,ignoreObj){
   if(px<-18||px>116||py<-2||py>158)return true; /* world edge */
   var rr=(rad==null?RADIUS_M:rad);
   for(var i=0;i<COLLIDERS.length;i++){
@@ -1122,7 +1192,7 @@ function collides(px,py,rad){
   /* fixed cabinets / partitions */
   for(var j=0;j<OBJECTS.length;j++){
     var o=OBJECTS[j],def=MODELS[o.model];
-    if(!def)continue;
+    if(!def||o===ignoreObj)continue;
     var a=-o.rot*Math.PI/180,ox=(px-o.px)*SX,oy=(py-o.py)*SZ;
     var lx=ox*Math.cos(a)-oy*Math.sin(a),ly=ox*Math.sin(a)+oy*Math.cos(a);
     var hw=def.w*o.scale*SX/2,hd=def.d*o.scale*SZ/2;
@@ -1382,8 +1452,11 @@ function toggleMap(){
   mapView.cx=49.05;mapView.cy=49;mapView.rot=0;
   mapView.scale=mapFitScale(); /* open fitted, whole store visible */
   full.classList.add('open');drawFull();
+  if(window.__mpStart)window.__mpStart(); /* 開地圖才連公開房 */
+  if(window.__mpClearUnread)window.__mpClearUnread();
 }
-function closeMap(){full.classList.remove('open');mapPts={};mapDrag=null;mapPinch0=null;}
+function closeMap(){full.classList.remove('open');mapPts={};mapDrag=null;mapPinch0=null;
+  var ae=document.activeElement;if(ae&&ae.tagName==='INPUT')ae.blur();}
 document.getElementById('minimapWrap').addEventListener('click',toggleMap);
 document.getElementById('closeMap').addEventListener('click',closeMap);
 window.addEventListener('resize',function(){
@@ -1391,6 +1464,7 @@ window.addEventListener('resize',function(){
 });
 /* wheel zoom about the pointer */
 full.addEventListener('wheel',function(e){
+  if(e.target&&e.target.closest&&e.target.closest('#mpPanel,#clockBox'))return; /* 面板內捲動聊天 */
   e.preventDefault();
   var anchor=mapScreenToPlan(e.clientX,e.clientY);
   var f=Math.exp(-e.deltaY*(e.deltaMode===1?0.05:0.0016));
@@ -1402,6 +1476,7 @@ full.addEventListener('contextmenu',function(e){e.preventDefault();});
 var mapPts={},mapDrag=null,mapPinch0=null;
 full.addEventListener('pointerdown',function(e){
   if(e.target&&e.target.id==='closeMap')return;
+  if(e.target&&e.target.closest&&e.target.closest('#mpPanel,#clockBox'))return; /* 面板點擊不拖地圖 */
   try{full.setPointerCapture(e.pointerId);}catch(err){}
   mapPts[e.pointerId]={x:e.clientX,y:e.clientY};
   var ids=Object.keys(mapPts);
@@ -1499,7 +1574,7 @@ var mpWS=null,mpReady=false,mpBrokerIdx=0,mpReconnectMs=2000,mpPubTimer=0,mpPing
     mpLastChatSend=0,mpBuf=new Uint8Array(0),mpClosed=false,mpStarted=false;
 var mpRemotes={}; /* id -> remote */
 var mpEl={};
-['mpPanel','mpDot','mpRoom','mpCount','mpStatus','mpNick','mpInvite','mpLog','mpChat','mpSend','mpToggle']
+['mpPanel','mpDot','mpRoom','mpCount','mpStatus','mpNick','mpInvite','mpLog','mpChat','mpSend','mpToggle','mpBadge']
   .forEach(function(id){mpEl[id]=document.getElementById(id);});
 mpEl.mpRoom.textContent=mpRoom==='public'?'公開房':'房號 '+mpRoom;
 mpEl.mpNick.value=mpNick;
@@ -1508,7 +1583,12 @@ function mpSetStatus(text,cls){
   mpEl.mpDot.className=cls||'';
   mpEl.mpCount.textContent='線上 '+(1+Object.keys(mpRemotes).length)+' 人';
 }
+var mpUnread=0;
+function mpBadgeUpd(){mpEl.mpBadge.textContent=mpUnread>99?'99+':String(mpUnread);
+  mpEl.mpBadge.style.display=mpUnread>0?'block':'none';}
+window.__mpClearUnread=function(){mpUnread=0;mpBadgeUpd();};
 function mpLog(nick,msg,sys){
+  if(!sys&&nick!==mpNick&&!full.classList.contains('open')){mpUnread++;mpBadgeUpd();}
   var div=document.createElement('div');
   div.className='m'+(sys?' sys':'');
   if(!sys){var n=document.createElement('span');n.className='n';
@@ -1589,7 +1669,7 @@ function mpStatePayload(){
     f:+player.heading.toFixed(2),sp:+player.speedSm.toFixed(2),
     g:player.grounded?1:0,
     e:(performance.now()<localEmoteUntil)?localEmoteId:0,
-    play:playing?{type:playing.type}:null,
+    play:playing?{type:playing.type}:null,gt:+gameMinutes.toFixed(1),gs:daySpeed,gp:dayPaused?1:0,
     veh:riding?{id:riding.v.id,seat:riding.seat,
       x:+riding.v.px.toFixed(2),z:+riding.v.py.toFixed(2),
       f:+riding.v.heading.toFixed(3),sp:+riding.v.speed.toFixed(2),
@@ -1689,6 +1769,16 @@ function mpOnMessage(msg){
   if(msg.t==='hi'){mpPublish(mpStatePayload());return;}
   if(msg.t==='s'){
     if(!isFinite(msg.x)||!isFinite(msg.z))return;
+    if(isFinite(msg.gt)){ /* 房內時間一致：先連上者為基準 */
+      var gd=Math.abs(((msg.gt-gameMinutes)%1440+1440)%1440);
+      if(gd>720)gd=1440-gd;
+      if(!timeSynced||gd>20){gameMinutes=((msg.gt%1440)+1440)%1440;
+        if(msg.gs===1||msg.gs===4||msg.gs===16){daySpeed=msg.gs;
+          document.getElementById('clockSpeed').textContent='速度 ×'+daySpeed;}
+        dayPaused=msg.gp===1;
+        document.getElementById('clockPause').textContent=dayPaused?'▶':'❚❚';
+        timeSynced=true;applyDayNight();}
+    }
     var r=mpRemotes[msg.id]||mpSpawnRemote(msg);
     r.tx=Math.max(0,Math.min(100,msg.x));r.tz=Math.max(0,Math.min(100,msg.z));
     r.ty=Math.max(0,Math.min(4,msg.y||0));r.tface=msg.f||0;
@@ -1829,7 +1919,7 @@ mpEl.mpToggle.addEventListener('click',function(){
 addEventListener('pagehide',function(){
   mpPublish({t:'bye',id:mpId,n:mpNick});
 });
-mpLog('','歡迎來到靜音堂一號店'+(mpRoom==='public'?'公開房':'房號 '+mpRoom)+'，Enter 開聊天',true);
+mpLog('','歡迎來到靜音堂一號店'+(mpRoom==='public'?'公開房':'房號 '+mpRoom)+'，在地圖裡聊天',true);
 window.__mpStart=function(){if(!mpStarted){mpStarted=true;try{mpConnect();}catch(e){}}};
 
 
@@ -1968,26 +2058,71 @@ var PLAY_TYPES={'maimai-glb':'maimai','chunithm-glb':'chunithm',
   'motadora-guitar-glb':'motadora-guitar','chubeat-glb':'chubeat',
   'dodu-music-glb':'dodu'};
 var playing=null; /* {o:object,type} */
+/* Where the player stands to play cabinet o.
+   Cabinet front in plan coords: models face local +Z and the
+   group is rotated rotation.y=-rot, so front=(-sin rot, cos rot).
+   v0.7 used (+sin rot, cos rot) -- right only for rot 0/180,
+   east-west flipped for rot 90/270, so DDR / dancewalk /
+   MOTADORA / CHUNITHM / west-maimai stands landed in walls,
+   inside neighbouring cabinets or behind the cabinet; the
+   collision check then kept the player in place, facing away,
+   with the anti-clip camera crushed into the hero.
+   Dance pads: stand on the pad inside the footprint (the pad
+   is the front half of the model), not beyond its edge.
+   Other cabinets: stand 0.62m in front of the footprint. */
+function playStandInfo(o){
+  var type=PLAY_TYPES[o.model];if(!type)return null;
+  var rot=o.rot*Math.PI/180;
+  var fx=-Math.sin(rot),fy=Math.cos(rot);
+  var def=MODELS[o.model];
+  var halfD=def?def.d*o.scale*SZ/2:0.8;
+  var onPad=(type==='ddr');
+  var dist=onPad?halfD*0.45:halfD+0.62;
+  return {type:type,fx:fx,fy:fy,onPad:onPad,dist:dist,
+    nx:o.px+fx*dist/SX,ny:o.py+fy*dist/SZ};
+}
 function nearCabinet(){
+  /* Pick by distance to the stand point, not the cabinet centre:
+     centre distance let a cabinet behind a wall steal the prompt
+     (e.g. approaching the MOTADORA drum from the west offered
+     the maimai across the wall, whose centre is closer). */
   var best=null,bd=1e9;
   OBJECTS.forEach(function(o){
-    if(!PLAY_TYPES[o.model])return;
-    var dd=distM(player.px,player.py,o.px,o.py);
+    var info=playStandInfo(o);if(!info)return;
+    var dd=distM(player.px,player.py,info.nx,info.ny);
     if(dd<bd){bd=dd;best=o;}
   });
-  return bd<3.6?best:null;
+  return bd<3.8?best:null;
 }
 function startPlay(o){
-  var type=PLAY_TYPES[o.model];if(!type)return;
-  var rot=o.rot*Math.PI/180;
-  var fx=Math.sin(rot),fy=Math.cos(rot); /* cabinet front (toward player) */
-  if(type==='taiko'){fx=-fx;fy=-fy;} /* taiko drum faces the other way */
-  var def=MODELS[o.model];
-  var dist=(def?def.d*o.scale*SZ/2:0.8)+0.62;
-  var nx=o.px+fx*dist/SX,ny=o.py+fy*dist/SZ;
-  if(!collides(nx,ny)){player.px=nx;player.py=ny;}
+  var info=playStandInfo(o);if(!info)return;
+  var type=info.type,fx=info.fx,fy=info.fy;
+  var onPad=info.onPad,dist=info.dist;
+  var rx=fy,ry=-fx; /* lateral direction along the cabinet front */
+  /* Candidate stands: ideal first, then lateral offsets along
+     the front and small distance changes for tight spots. A
+     candidate is rejected if the segment from the cabinet to it
+     crosses another obstacle, so a fallback can never jump a
+     wall or a neighbouring cabinet. */
+  var placed=false;
+  var lats=[0,0.45,-0.45,0.9,-0.9],dds=[0,-0.18,0.25];
+  for(var li=0;li<lats.length&&!placed;li++){
+    for(var di=0;di<dds.length&&!placed;di++){
+      var d=dist+dds[di],lat=lats[li];
+      var nx=o.px+(fx*d+rx*lat)/SX,ny=o.py+(fy*d+ry*lat)/SZ;
+      if(collides(nx,ny,null,onPad?o:null))continue;
+      var blocked=false;
+      [0.55,0.75,0.9].forEach(function(t){
+        var sx=o.px+(nx-o.px)*t,sy=o.py+(ny-o.py)*t;
+        if(collides(sx,sy,null,o))blocked=true;
+      });
+      if(blocked)continue;
+      player.px=nx;player.py=ny;placed=true;
+    }
+  }
   player.heading=Math.atan2(-fx,fy); /* face the cabinet */
   camYaw=player.heading;camPos=null;
+  if(camDistTarget<3.4)camDistTarget=3.8; /* never start play with the camera inside the hero */
   playing={o:o,type:type};
   localAvatar.play={type:type,since:performance.now()};
   localAvatar.emoteId=0;
@@ -2151,6 +2286,7 @@ function frame(now){
   camPos.lerp(want,Math.min(1,dt*14));
   camera.position.copy(camPos);
   camera.lookAt(tx+fx*0.9,ty,tz+fz*0.9);
+  updateDayNight(dt);
   updateAutoDoor(dt);
   updateRidePrompt();
   if(typeof mpTick==='function')mpTick(now/1000,dt);
@@ -2162,20 +2298,20 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.7',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.8',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
   get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
   setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist){camDist=dist;camDistTarget=dist;}camPos=null;},
   teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;camPos=null;},
-  collides:collides,vehicles:VEHICLES,get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},mpReady:function(){return mpReady;},emote:function(id){triggerEmote(id);},get emoteId(){return localAvatar.emoteId||0;},
+  collides:collides,vehicles:VEHICLES,get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},mpReady:function(){return mpReady;},get gameMinutes(){return gameMinutes;},setGameTime:function(m){gameMinutes=((m%1440)+1440)%1440;applyDayNight();},setDayPaused:function(v){dayPaused=!!v;},emote:function(id){triggerEmote(id);},get emoteId(){return localAvatar.emoteId||0;},
   armPos:function(){if(!localAvatar.bones)return null;var o={};
     ['upper_armL','forearmL','upper_armR','forearmR','head'].forEach(function(k){
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.7 正式版] v12 佈局 34 件・機台遊玩動作・真全螢幕地圖・載具可開進店裡・騎乘動作・主角 2.0 公尺・動作與67');
+console.log('[靜音堂一號店 v0.8 正式版] 公開房 UI 移入全螢幕地圖（主畫面只留小地圖未讀提示）・v12 佈局 34 件・遊玩站位修正・機台遊玩動作・真全螢幕地圖・載具可開進店裡・騎乘動作・主角 2.0 公尺・動作與67');
 })();
 </script>
 </body>
