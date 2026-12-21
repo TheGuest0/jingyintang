@@ -10,18 +10,21 @@
   .hud{position:fixed;z-index:10;pointer-events:none}
   #minimapWrap{left:12px;bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));pointer-events:auto;cursor:pointer}
   #minimap{display:block;width:140px;height:140px;border-radius:50%;background:rgba(16,17,21,.82);box-shadow:0 4px 18px rgba(0,0,0,.55)}
-  #fullmap{position:fixed;inset:0;z-index:30;background:rgba(8,9,12,.88);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:16px;box-sizing:border-box}
-  #fullmap.open{display:flex}
-  #fullmap canvas{max-width:min(92vw,640px);max-height:76vh;width:auto;height:auto;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:#141519}
-  #fullmap .row{display:flex;gap:10px;align-items:center}
+  #fullmap{position:fixed;z-index:30;display:none;box-sizing:border-box;touch-action:none}
+  #fullmap.open{display:block}
+  #fullmapCanvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;border:2px solid rgba(201,162,77,.9);background:#141519;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+  #fullmap.big #fullmapCanvas{border-radius:14px;border-color:rgba(255,255,255,.35)}
+  #mapLoad{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:2;background:rgba(8,10,16,.82);border:1px solid rgba(140,200,255,.5);color:#eaf4ff;border-radius:999px;padding:5px 14px;font-size:12.5px;white-space:nowrap;display:none;pointer-events:none}
+  #mapLoad.err{background:rgba(91,20,20,.92);border-color:rgba(255,140,140,.6);white-space:normal;max-width:88%;text-align:center}
+  #mapTools{position:absolute;left:0;right:0;bottom:-46px;display:none;gap:10px;align-items:center;justify-content:center;flex-direction:column}
+  #fullmap.big #mapTools{display:flex}
   #fullmap button{pointer-events:auto;min-height:40px;padding:8px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:#26282f;color:#fff;font-size:15px;cursor:pointer}
-  #fullmap .legend{font-size:12px;color:#cfd3da;text-align:center;line-height:1.7}
+  #fullmap .legend{font-size:12px;color:#cfd3da;text-align:center;line-height:1.7;text-shadow:0 1px 4px #000}
   .sw{display:inline-block;width:11px;height:11px;border-radius:2px;vertical-align:-1px;margin:0 3px 0 9px}
   #joy{position:fixed;z-index:20;left:22px;bottom:calc(34px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.35);display:none;touch-action:none}
   #joyKnob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:rgba(255,255,255,.38);border:1px solid rgba(255,255,255,.55)}
   body.touch #joy{display:block}
   #err{position:fixed;inset:auto 12px 70px 12px;z-index:50;background:#5b1414;color:#fff;border-radius:8px;padding:10px 12px;font-size:13px;display:none;white-space:pre-wrap}
-  #loadNote{position:fixed;z-index:12;right:12px;bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(12,12,16,.66);border-radius:999px;padding:6px 13px;font-size:12.5px;color:#e8ebf0;display:none;pointer-events:none}
   /* 多人面板（照靜音堂 v15 起的多人功能）：電腦版在左下小地圖上方 */
   #mpPanel{position:fixed;z-index:14;box-sizing:border-box;left:12px;bottom:calc(166px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(276px,calc(100vw - 24px));background:rgba(8,12,26,.88);border:1.5px solid rgba(140,200,255,.45);border-radius:14px;padding:10px 12px;backdrop-filter:blur(6px);box-shadow:0 8px 26px rgba(0,0,0,.5)}
   #mpHead{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:800}
@@ -52,6 +55,8 @@
 <div id="joy"><div id="joyKnob"></div></div>
 <div id="fullmap">
   <canvas id="fullmapCanvas" width="760" height="760"></canvas>
+  <div id="mapLoad"></div>
+  <div id="mapTools">
   <div class="legend">
     <span class="sw" style="background:#d63a2f"></span>實心牆
     <span class="sw" style="background:#9fc6d8"></span>玻璃牆
@@ -59,6 +64,7 @@
     27×28公尺・756平方公尺・約228.7坪（1格＝1公尺）
   </div>
   <div class="row"><button id="closeMap" type="button">關閉地圖</button></div>
+  </div>
 </div>
 <div id="mpPanel" class="closed">
   <div id="mpHead"><span id="mpDot"></span><span id="mpRoom">房間</span><span id="mpCount">線上 1 人</span><button type="button" id="mpToggle" aria-label="展開多人面板">+</button></div>
@@ -69,7 +75,6 @@
     <div class="mpRow"><input id="mpChat" maxlength="80" aria-label="聊天訊息" placeholder="說點什麼…（Enter 送出）"><button type="button" class="mpBtn" id="mpSend">送出</button></div>
   </div>
 </div>
-<div id="loadNote"></div>
 <div id="err"></div>
 
 <script src="assets/vendor.js"></script>
@@ -86,7 +91,7 @@ window.addEventListener('error',function(e){errBox.style.display='block';errBox.
    approx 228.7坪. Floor rect is 98.1 x 98 plan units. */
 var SX=27/98.1, SZ=28/98;
 var WALL_H=4.0;               /* ceiling height, metres (v10: 天花板 4m) */
-var RADIUS_M=0.324;           /* player collision radius, metres */
+var RADIUS_M=0.55;            /* player collision radius, metres (big hero) */
 var WALK_MS=3.36, FAST_MS=6.24;
 function X(px){return (px-50)*SX;}
 function Z(py){return (py-50)*SZ;}
@@ -456,18 +461,19 @@ function prepareGlbTemplate(inner,targetH,def){
   template.add(wrap);
   return {template:template,wM:size.x*norm,dM:size.z*norm,hM:size.y*norm};
 }
-var loadNote=document.getElementById('loadNote');
+var loadNote=document.getElementById('mapLoad'); /* 載入文字只顯示在全螢幕地圖內 */
 function loadFixedObjects(){
   var queue=Object.keys(MODELS),total=queue.length,done=0;
   loadNote.style.display='block';
-  loadNote.textContent='機台載入中 0/'+total+'…';
+  loadNote.textContent='模型載入中 0/'+total+'…';
   function next(){
     if(!queue.length){
       if(objectsFailed.length){
-        loadNote.textContent='機台載入失敗：'+objectsFailed.join('、');
+        loadNote.className='err';
+        loadNote.textContent='模型載入失敗：'+objectsFailed.join('、')+'（沒有放替代模型）';
       }else{
-        loadNote.textContent='機台載入完成';
-        setTimeout(function(){loadNote.style.display='none';},2500);
+        loadNote.textContent='模型載入完成';
+        setTimeout(function(){loadNote.style.display='none';},1200);
       }
       return;
     }
@@ -493,12 +499,12 @@ function loadFixedObjects(){
       });
     }).catch(function(err){
       objectsFailed.push(def.name);
-      errBox.style.display='block';
-      errBox.textContent='機台模型載入失敗：'+def.name+'（'+def.file+'）'+
+      loadNote.className='err';loadNote.style.display='block';
+      loadNote.textContent='模型載入失敗：'+def.name+'（'+def.file+'）'+
         ((err&&err.message)||err)+'。沒有放進任何替代模型，重新整理可再試。';
     }).then(function(){
       done++;
-      loadNote.textContent='機台載入中 '+done+'/'+total+'…';
+      if(!objectsFailed.length)loadNote.textContent='模型載入中 '+done+'/'+total+'…';
       setTimeout(next,30);
     });
   }
@@ -520,95 +526,129 @@ function drawObjectsMap(g,mx,my,scaleX,scale){
   g.globalAlpha=1;
 }
 
-/* ============ PLAYER MODEL (third person, ~1.7 m) ============
-   Stylised figure built facing local +Z: head with hair + headphones,
-   jacket torso, backpack (what the follow camera mostly sees),
-   swinging arms/legs while walking, gentle idle breathing.
-   makeAvatar() is shared by the local player and remote players
-   (different palette per player). No light is attached: avatars are
-   lit only by the room lights, with a soft blob shadow. */
-function std(color,rough){return new THREE.MeshStandardMaterial({color:color,roughness:rough==null?.75:rough});}
+/* ============ PLAYER MODEL: 毛絨主角 (muse-character.glb) ============
+   User 2026-12-21: 主角放大1倍 -> scale 2.0 (1.60m -> ~3.2m tall).
+   Skinned GLB with 11 bones (hips/spine/head/arms/legs), rigid
+   binding, T-pose rest. Walk/idle/jump are procedural bone poses.
+   Lit only by the room lights (no attached light), blob shadow.
+   Remote players use the same hero, tinted per player. If the GLB
+   fails to load, the error shows inside the fullscreen map and no
+   fake model is substituted (blob shadow only). */
+var HERO_SCALE=2.0, heroTemplate=null, heroLoadFailed=false;
+var heroAvatars=[];
+function heroClone(tint){
+  var root=THREE.SkeletonUtils.clone(heroTemplate);
+  root.scale.setScalar(HERO_SCALE);
+  root.traverse(function(o){
+    if(o.isMesh){
+      o.castShadow=false;o.receiveShadow=false;
+      o.frustumCulled=false;
+      var mats=Array.isArray(o.material)?o.material:[o.material];
+      var cloned=mats.map(function(m){
+        var c=m.clone();
+        if(c.color){
+          if(c.name==='PlushFur')c.color.multiplyScalar(1.55);
+          else if(c.name==='FacePlate')c.color.multiplyScalar(1.3);
+          if(tint&&c.name==='PlushFur')c.color.multiply(new THREE.Color(tint));
+        }
+        return c;});
+      o.material=Array.isArray(o.material)?cloned:cloned[0];
+    }
+  });
+  return root;
+}
+function collectBones(root){
+  var bones={},rest={};
+  root.traverse(function(o){
+    if(o.isBone){var k=o.name.replace(/[^A-Za-z0-9_]/g,'');bones[k]=o;rest[k]=o.quaternion.clone();
+      if(o.name==='hips')rest.__hipsY=o.position.y;}
+  });
+  return {bones:bones,rest:rest};
+}
 function makeAvatar(pal){
   pal=pal||{};
-  var group=new THREE.Group(),body=new THREE.Group(); group.add(body);
-  var skinMat=std(0xf2c49b,.6), hairMat=std(pal.hair||0x3a2a4a,.85),
-      jacketMat=std(pal.jacket||0x7b2d8b,.7), shirtMat=std(0xf5f2ea,.8),
-      pantsMat=std(pal.pants||0x2b3350,.85), shoeMat=std(0xf0f0f0,.5),
-      accentMat=std(pal.accent||0xff4d8d,.55), packMat=std(pal.pack||0x1f8a9e,.7),
-      darkMat=std(0x22242a,.6);
-  function part(geo,mat,x,y,z,parent){
-    var m=new THREE.Mesh(geo,mat); m.position.set(x,y,z);
-    (parent||body).add(m); return m;
-  }
-  part(new THREE.BoxGeometry(0.44,0.56,0.26),jacketMat,0,1.20,0);
-  part(new THREE.BoxGeometry(0.30,0.46,0.03),shirtMat,0,1.20,0.135);
-  part(new THREE.BoxGeometry(0.46,0.09,0.28),darkMat,0,0.94,0);
-  part(new THREE.BoxGeometry(0.44,0.07,0.27),accentMat,0,1.46,0);
-  part(new THREE.BoxGeometry(0.36,0.46,0.16),packMat,0,1.22,-0.21);
-  part(new THREE.BoxGeometry(0.26,0.20,0.04),accentMat,0,1.10,-0.30);
-  var badge=part(new THREE.CylinderGeometry(0.07,0.07,0.03,24),shirtMat,0,1.36,-0.30);
-  badge.rotation.x=Math.PI/2;
-  part(new THREE.CylinderGeometry(0.06,0.07,0.10,16),skinMat,0,1.50,0);
-  part(new THREE.SphereGeometry(0.155,28,22),skinMat,0,1.63,0);
-  var hair=part(new THREE.SphereGeometry(0.165,28,22),hairMat,0,1.68,-0.025);
-  hair.scale.set(1,0.92,1);
-  part(new THREE.BoxGeometry(0.30,0.10,0.06),hairMat,0,1.76,0.10);
-  part(new THREE.SphereGeometry(0.022,12,10),darkMat,-0.055,1.64,0.145);
-  part(new THREE.SphereGeometry(0.022,12,10),darkMat,0.055,1.64,0.145);
-  part(new THREE.BoxGeometry(0.07,0.018,0.02),accentMat,0,1.565,0.15);
-  part(new THREE.TorusGeometry(0.17,0.028,12,32,Math.PI),accentMat,0,1.65,0);
-  [-1,1].forEach(function(sd){
-    var cup=part(new THREE.CylinderGeometry(0.075,0.075,0.06,20),darkMat,sd*0.165,1.63,0);
-    cup.rotation.z=Math.PI/2;
-    var ring=part(new THREE.CylinderGeometry(0.05,0.05,0.065,20),accentMat,sd*0.165,1.63,0);
-    ring.rotation.z=Math.PI/2;
-  });
-  function makeArm(sd){
-    var g=new THREE.Group(); g.position.set(sd*0.28,1.43,0); body.add(g);
-    part(new THREE.BoxGeometry(0.13,0.34,0.15),jacketMat,0,-0.16,0,g);
-    part(new THREE.BoxGeometry(0.11,0.30,0.13),skinMat,0,-0.45,0,g);
-    part(new THREE.SphereGeometry(0.06,14,12),skinMat,0,-0.63,0,g);
-    return g;
-  }
-  function makeLeg(sd){
-    var g=new THREE.Group(); g.position.set(sd*0.12,0.92,0); body.add(g);
-    part(new THREE.BoxGeometry(0.16,0.44,0.18),pantsMat,0,-0.22,0,g);
-    part(new THREE.BoxGeometry(0.14,0.40,0.16),pantsMat,0,-0.62,0,g);
-    part(new THREE.BoxGeometry(0.15,0.09,0.27),shoeMat,0,-0.875,0.045,g);
-    part(new THREE.BoxGeometry(0.15,0.035,0.27),accentMat,0,-0.905,0.045,g);
-    return g;
-  }
-  var armL=makeArm(-1),armR=makeArm(1),legL=makeLeg(-1),legR=makeLeg(1);
-  var blob=new THREE.Mesh(new THREE.CircleGeometry(0.34,28),
+  var group=new THREE.Group();
+  var blob=new THREE.Mesh(new THREE.CircleGeometry(0.68,28),
     new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.18,depthWrite:false}));
   blob.rotation.x=-Math.PI/2; blob.position.y=0.012; group.add(blob);
-  body.traverse(function(o){if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-  return {group:group,body:body,armL:armL,armR:armR,legL:legL,legR:legR,blob:blob};
+  var av={group:group,blob:blob,tint:pal.tint||null,model:null,bones:null,rest:null};
+  if(heroTemplate)attachHero(av);
+  heroAvatars.push(av);
+  return av;
+}
+function attachHero(av){
+  if(av.model||!heroTemplate)return;
+  av.model=heroClone(av.tint);
+  av.group.add(av.model);
+  var cb=collectBones(av.model);
+  av.bones=cb.bones;av.rest=cb.rest;
+}
+function loadHero(){
+  fetch('assets/muse-character.glb').then(function(r){
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return r.arrayBuffer();
+  }).then(function(buf){
+    return new Promise(function(resolve,reject){
+      new THREE.GLTFLoader().parse(buf,'',resolve,reject);
+    });
+  }).then(function(gltf){
+    heroTemplate=gltf.scene;
+    heroAvatars.forEach(attachHero);
+  }).catch(function(err){
+    heroLoadFailed=true;
+    var el=document.getElementById('mapLoad');
+    el.className='err';el.style.display='block';
+    el.textContent='主角模型載入失敗（assets/muse-character.glb）'+
+      ((err&&err.message)||err)+'。沒有放替代模型，重新整理可再試。';
+  });
+}
+loadHero();
+var _q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),
+    _ax=new THREE.Vector3(1,0,0),_az=new THREE.Vector3(0,0,1);
+function bonePose(av,name,rx,rz){
+  var k=name.replace(/[^A-Za-z0-9_]/g,'');
+  var b=av.bones&&av.bones[k]; if(!b)return;
+  b.quaternion.copy(av.rest[k]);
+  if(rx){_q1.setFromAxisAngle(_ax,rx);b.quaternion.multiply(_q1);}
+  if(rz){_q2.setFromAxisAngle(_az,rz);b.quaternion.multiply(_q2);}
 }
 function animateAvatar(av,phase,blend,airK,now,y){
-  var swing=Math.sin(phase)*0.55*blend;
-  av.legL.rotation.x=swing*(1-airK)+0.45*airK;
-  av.legR.rotation.x=-swing*(1-airK)-0.30*airK;
-  av.armL.rotation.x=-swing*0.8*(1-airK)-0.55*airK;
-  av.armR.rotation.x=swing*0.8*(1-airK)-0.55*airK;
-  var idle=Math.sin(now*0.0018)*0.012*(1-blend);
-  av.body.position.y=Math.abs(Math.sin(phase))*0.045*blend+idle;
-  av.body.rotation.z=Math.sin(phase)*0.03*blend;
-  av.armL.rotation.z=0.07+idle*1.4; av.armR.rotation.z=-0.07-idle*1.4;
   av.blob.position.y=0.012-(y||0);
-  av.blob.scale.setScalar(1-Math.min(0.45,(y||0)*0.55));
-  av.blob.material.opacity=0.18*(1-Math.min(0.55,(y||0)*0.7));
+  av.blob.scale.setScalar(1-Math.min(0.45,(y||0)*0.4));
+  av.blob.material.opacity=0.18*(1-Math.min(0.55,(y||0)*0.5));
+  if(!av.bones)return;
+  var t=now*0.001;
+  var swing=Math.sin(phase)*blend;
+  var idle=Math.sin(t*1.8)*0.03*(1-blend);
+  /* arms: lower from T-pose (local X -1.18), swing fwd/back (local Z),
+     raise in the air */
+  var lower=-1.18+airK*0.85+idle;
+  bonePose(av,'upper_arm.L',lower,swing*0.55*(1-airK)+airK*0.35);
+  bonePose(av,'upper_arm.R',lower,-swing*0.55*(1-airK)+airK*0.35);
+  bonePose(av,'forearm.L',0,-0.25-blend*0.25*(0.5+0.5*Math.sin(phase))-airK*0.4);
+  bonePose(av,'forearm.R',0,-0.25-blend*0.25*(0.5-0.5*Math.sin(phase))-airK*0.4);
+  /* legs: thigh swing (local X, negative = forward), knee bend */
+  bonePose(av,'thigh.L',-swing*0.62*(1-airK)-airK*0.55,0);
+  bonePose(av,'thigh.R',swing*0.62*(1-airK)+airK*0.35,0);
+  bonePose(av,'shin.L',Math.max(0,-Math.cos(phase))*0.75*blend+airK*0.85,0);
+  bonePose(av,'shin.R',Math.max(0,Math.cos(phase))*0.75*blend+airK*0.55,0);
+  /* body: lean, bob, head counter */
+  bonePose(av,'spine',0.10*blend-airK*0.12+idle*0.4,Math.sin(phase)*0.05*blend);
+  bonePose(av,'head',-0.07*blend+airK*0.10,Math.sin(t*0.7)*0.05*(1-blend));
+  bonePose(av,'hips',0,Math.sin(phase)*0.06*blend);
+  var hips=av.bones['hips'];
+  if(hips)hips.position.y=av.rest.__hipsY+
+    (Math.abs(Math.sin(phase))*0.035*blend+Math.sin(t*1.8)*0.008*(1-blend));
 }
 var localAvatar=makeAvatar();
 var avatar=localAvatar.group; scene.add(avatar);
-var body=localAvatar.body,armL=localAvatar.armL,armR=localAvatar.armR,
-    legL=localAvatar.legL,legR=localAvatar.legR,blob=localAvatar.blob;
+
 
 /* ============ PLAYER STATE / COLLISION / INPUT ============
    heading/camYaw share one convention: 0 = facing north (-py),
    forward in plan coords = (sin(yaw), -cos(yaw)). */
 var player={px:42,py:88.5,heading:0,y:0,vy:0,grounded:true,speedSm:0}; /* spawn just inside the entrance */
-var camYaw=0,camPitch=0.30,camDist=3.8;
+var camYaw=0,camPitch=0.34,camDist=7.5,camDistTarget=7.5,camDistAllowed=7.5;
 function collides(px,py,rad){
   var rr=(rad==null?RADIUS_M:rad);
   for(var i=0;i<COLLIDERS.length;i++){
@@ -670,7 +710,7 @@ var dragging=null;
 canvas.addEventListener('pointerdown',function(e){
   if(isTouch&&e.clientX<window.innerWidth*0.42)return;
   dragging={id:e.pointerId,x:e.clientX,y:e.clientY};
-  canvas.setPointerCapture(e.pointerId);
+  try{canvas.setPointerCapture(e.pointerId);}catch(err){}
 });
 canvas.addEventListener('pointermove',function(e){
   if(!dragging||e.pointerId!==dragging.id)return;
@@ -683,8 +723,32 @@ function endDrag(e){if(dragging&&e.pointerId===dragging.id)dragging=null;}
 canvas.addEventListener('pointerup',endDrag);
 canvas.addEventListener('pointercancel',endDrag);
 canvas.addEventListener('wheel',function(e){
-  camDist=Math.max(2.2,Math.min(6,camDist*Math.exp(e.deltaY*0.001)));
+  camDistTarget=Math.max(2.0,Math.min(15,camDistTarget*Math.exp(e.deltaY*0.0012)));
 },{passive:true});
+/* two-finger pinch zoom (touch) */
+var pinchPts={},pinchDist0=0,pinchCam0=0;
+canvas.addEventListener('pointerdown',function(e){
+  pinchPts[e.pointerId]={x:e.clientX,y:e.clientY};
+  var ids=Object.keys(pinchPts);
+  if(ids.length===2){
+    var a=pinchPts[ids[0]],b=pinchPts[ids[1]];
+    pinchDist0=Math.hypot(a.x-b.x,a.y-b.y);pinchCam0=camDistTarget;
+    dragging=null;
+  }
+});
+canvas.addEventListener('pointermove',function(e){
+  if(!pinchPts[e.pointerId])return;
+  pinchPts[e.pointerId]={x:e.clientX,y:e.clientY};
+  var ids=Object.keys(pinchPts);
+  if(ids.length===2&&pinchDist0>0){
+    var a=pinchPts[ids[0]],b=pinchPts[ids[1]];
+    var d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(d>10)camDistTarget=Math.max(2.0,Math.min(15,pinchCam0*pinchDist0/d));
+  }
+});
+function pinchEnd(e){delete pinchPts[e.pointerId];if(Object.keys(pinchPts).length<2)pinchDist0=0;}
+canvas.addEventListener('pointerup',pinchEnd);
+canvas.addEventListener('pointercancel',pinchEnd);
 
 var joyVec={x:0,y:0},joyId=null;
 var joy=document.getElementById('joy'),knob=document.getElementById('joyKnob');
@@ -778,19 +842,113 @@ function drawMinimap(){
   g.textBaseline='alphabetic';
 }
 var full=document.getElementById('fullmap'),fullC=document.getElementById('fullmapCanvas'),fullG=fullC.getContext('2d');
-function drawFull(){
-  var g=fullG,size=760,scale=6.9,scaleX=scale*SX/SZ;
-  g.fillStyle='#141519';g.fillRect(0,0,size,size);
-  function mx(px){return size/2+(px-49.05)*scaleX;}
-  function my(py){return size/2+(py-49)*scale;}
-  drawPlan(g,mx,my,scaleX,scale,true);
-  drawPlayerArrow(g,mx(player.px),my(player.py),camYaw);
+/* Map opens at minimap size/position, then wheel/pinch zooms it up
+   to fullscreen (and further into a close-up); drag rotates the
+   map方位, two-finger twist rotates too. No zone labels. */
+var mapZoom=0,mapRot=0; /* zoom 0=minimap size, 1=fullscreen whole store, 2=close-up */
+function mapPanelRect(){
+  var miniR=document.getElementById('minimapWrap').getBoundingClientRect();
+  var t=Math.max(0,Math.min(1,mapZoom));
+  var big=Math.min(window.innerWidth*0.94,window.innerHeight*0.82,680);
+  var size=miniR.width+(big-miniR.width)*t;
+  var cx=miniR.left+miniR.width/2+(window.innerWidth/2-(miniR.left+miniR.width/2))*t;
+  var cy=miniR.top+miniR.height/2+(window.innerHeight*0.44-(miniR.top+miniR.height/2))*t;
+  return {left:cx-size/2,top:cy-size/2,size:size};
 }
-function toggleMap(){full.classList.toggle('open');drawFull();}
+function layoutMapPanel(){
+  var r=mapPanelRect();
+  full.style.left=r.left+'px';full.style.top=r.top+'px';
+  full.style.width=r.size+'px';full.style.height=r.size+'px';
+  full.classList.toggle('big',mapZoom>0.55);
+}
+function drawFull(){
+  layoutMapPanel();
+  var g=fullG,size=760;
+  var t=Math.max(0,Math.min(1,mapZoom));
+  var scale,ccx,ccy;
+  if(mapZoom<=1){scale=4.2+(6.9-4.2)*t;
+    ccx=player.px+(49.05-player.px)*t;ccy=player.py+(49-player.py)*t;}
+  else{scale=6.9*Math.pow(2.1,mapZoom-1);ccx=player.px;ccy=player.py;}
+  var scaleX=scale*SX/SZ;
+  g.fillStyle='#141519';g.fillRect(0,0,size,size);
+  g.save();g.translate(size/2,size/2);g.rotate(mapRot);
+  drawPlan(g,function(px){return (px-ccx)*scaleX;},
+    function(py){return (py-ccy)*scale;},scaleX,scale,mapZoom>0.55);
+  /* remote players */
+  if(typeof mpRemotes!=='undefined'){
+    Object.keys(mpRemotes).forEach(function(id){
+      var r=mpRemotes[id];
+      g.beginPath();g.arc((r.px-ccx)*scaleX,(r.py-ccy)*scale,9,0,Math.PI*2);
+      g.fillStyle='#8fd4ff';g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();
+    });
+  }
+  g.restore();
+  drawPlayerArrow(g,size/2+(player.px-ccx)*scaleX*Math.cos(mapRot)-(player.py-ccy)*scale*Math.sin(mapRot),
+    size/2+(player.px-ccx)*scaleX*Math.sin(mapRot)+(player.py-ccy)*scale*Math.cos(mapRot),
+    camYaw+mapRot,1.15);
+  /* north indicator */
+  var nx=size/2-Math.sin(mapRot)*(size/2-34),ny=size/2-Math.cos(mapRot)*(size/2-34);
+  g.beginPath();g.arc(nx,ny,17,0,Math.PI*2);
+  g.fillStyle='rgba(12,12,16,.88)';g.fill();
+  g.strokeStyle='rgba(255,255,255,.65)';g.lineWidth=2;g.stroke();
+  g.fillStyle='#fff';g.font='bold 19px sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.fillText('N',nx,ny+1);g.textBaseline='alphabetic';
+}
+function toggleMap(){
+  if(full.classList.contains('open')){closeMap();return;}
+  mapZoom=0;mapRot=0;
+  full.classList.add('open');drawFull();
+}
 function closeMap(){full.classList.remove('open');}
 document.getElementById('minimapWrap').addEventListener('click',toggleMap);
 document.getElementById('closeMap').addEventListener('click',closeMap);
-full.addEventListener('click',function(e){if(e.target===full)closeMap();});
+/* map zoom (wheel) + rotate (drag) + pinch/twist */
+full.addEventListener('wheel',function(e){
+  e.preventDefault();
+  mapZoom=Math.max(0,Math.min(2,mapZoom-e.deltaY*0.0016));
+  drawFull();
+},{passive:false});
+var mapPts={},mapDrag=null,mapPinch0=null;
+full.addEventListener('pointerdown',function(e){
+  try{full.setPointerCapture(e.pointerId);}catch(err){}
+  mapPts[e.pointerId]={x:e.clientX,y:e.clientY};
+  var ids=Object.keys(mapPts);
+  if(ids.length===1)mapDrag={x:e.clientX,y:e.clientY,moved:0};
+  if(ids.length===2){
+    var a=mapPts[ids[0]],b=mapPts[ids[1]];
+    mapPinch0={d:Math.hypot(a.x-b.x,a.y-b.y),
+      ang:Math.atan2(b.y-a.y,b.x-a.x),zoom:mapZoom,rot:mapRot};
+    mapDrag=null;
+  }
+  e.preventDefault();
+});
+full.addEventListener('pointermove',function(e){
+  if(!mapPts[e.pointerId])return;
+  mapPts[e.pointerId]={x:e.clientX,y:e.clientY};
+  var ids=Object.keys(mapPts);
+  if(ids.length===2&&mapPinch0){
+    var a=mapPts[ids[0]],b=mapPts[ids[1]];
+    var d=Math.hypot(a.x-b.x,a.y-b.y);
+    var ang=Math.atan2(b.y-a.y,b.x-a.x);
+    if(mapPinch0.d>10)
+      mapZoom=Math.max(0,Math.min(2,mapPinch0.zoom+Math.log2(d/mapPinch0.d)));
+    mapRot=mapPinch0.rot+(ang-mapPinch0.ang);
+    drawFull();
+  }else if(mapDrag){
+    var dx=e.clientX-mapDrag.x;
+    mapDrag.moved+=Math.abs(dx)+Math.abs(e.clientY-mapDrag.y);
+    mapRot+=dx*0.008; /* drag rotates方位 */
+    mapDrag.x=e.clientX;mapDrag.y=e.clientY;
+    drawFull();
+  }
+});
+function mapPtrEnd(e){
+  delete mapPts[e.pointerId];
+  if(Object.keys(mapPts).length<2)mapPinch0=null;
+  if(Object.keys(mapPts).length===0)mapDrag=null;
+}
+full.addEventListener('pointerup',mapPtrEnd);
+full.addEventListener('pointercancel',mapPtrEnd);
 
 /* ============ MULTIPLAYER (照靜音堂 v15 起的多人功能) ============
    免註冊即時同步：公開 MQTT over WSS broker（emqx / hivemq /
@@ -816,14 +974,14 @@ try{mpNick=localStorage.getItem('jingyintang-store1-nick')||'';}catch(e){}
 if(!mpNick)mpNick=MP_NAMES[Math.floor(Math.random()*MP_NAMES.length)]+
   Math.floor(10+Math.random()*90);
 var MP_PALETTE=[
-  {jacket:0xe05f9e,accent:0xffd7ec,pack:0x3a6ea8,hair:0x4a2a3a,pants:0x333a55},
-  {jacket:0x3a6ea8,accent:0x8fd4ff,pack:0xe05f9e,hair:0x22242a,pants:0x2b3350},
-  {jacket:0x3f9e63,accent:0xc9f0d4,pack:0xd88a2e,hair:0x3a2a1a,pants:0x2e3a2b},
-  {jacket:0xd88a2e,accent:0xffe3b8,pack:0x3f9e63,hair:0x22242a,pants:0x3a332b},
-  {jacket:0x7a4fd0,accent:0xd8c9ff,pack:0xff4d8d,hair:0x2a1a4a,pants:0x2b2b45},
-  {jacket:0xc25e3a,accent:0xffd0b8,pack:0x2e9ea8,hair:0x3a2015,pants:0x35302b},
-  {jacket:0x2e9ea8,accent:0xb8f0ee,pack:0xc2a82e,hair:0x1a2a2a,pants:0x2b353a},
-  {jacket:0xc2a82e,accent:0xfff3b8,pack:0x7a4fd0,hair:0x332a10,pants:0x3a352b}];
+  {jacket:0xe05f9e,accent:0xffd7ec,pack:0x3a6ea8,hair:0x4a2a3a,pants:0x333a55,tint:0xffc9dd},
+  {jacket:0x3a6ea8,accent:0x8fd4ff,pack:0xe05f9e,hair:0x22242a,pants:0x2b3350,tint:0xbcd8ff},
+  {jacket:0x3f9e63,accent:0xc9f0d4,pack:0xd88a2e,hair:0x3a2a1a,pants:0x2e3a2b,tint:0xc4f0d2},
+  {jacket:0xd88a2e,accent:0xffe3b8,pack:0x3f9e63,hair:0x22242a,pants:0x3a332b,tint:0xffe0ae},
+  {jacket:0x7a4fd0,accent:0xd8c9ff,pack:0xff4d8d,hair:0x2a1a4a,pants:0x2b2b45,tint:0xdcc8ff},
+  {jacket:0xc25e3a,accent:0xffd0b8,pack:0x2e9ea8,hair:0x3a2015,pants:0x35302b,tint:0xffcdb4},
+  {jacket:0x2e9ea8,accent:0xb8f0ee,pack:0xc2a82e,hair:0x1a2a2a,pants:0x2b353a,tint:0xb8f0ea},
+  {jacket:0xc2a82e,accent:0xfff3b8,pack:0x7a4fd0,hair:0x332a10,pants:0x3a352b,tint:0xfff0ae}];
 function mpColorOf(id){var s=0;for(var i=0;i<id.length;i++)s=(s*31+id.charCodeAt(i))>>>0;
   return s%MP_PALETTE.length;}
 var mpColor=mpColorOf(mpId);
@@ -893,11 +1051,11 @@ function mpDrawBubble(sp,msg){
   lines.forEach(function(l,i){c.fillText(l,cv.width/2,y+32+i*44,bw-24);});
   sp.userData.tex.needsUpdate=true;
 }
-var mpSelfName=mpTextSprite(320,80,1.15,0.29);
-mpSelfName.position.y=1.95;scene.add(mpSelfName);
+var mpSelfName=mpTextSprite(320,80,1.7,0.43);
+mpSelfName.position.y=3.5;scene.add(mpSelfName);
 mpDrawName(mpSelfName,mpNick,'#ff8fd8');
-var mpSelfBubble=mpTextSprite(384,160,1.5,0.625);
-mpSelfBubble.position.y=2.42;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
+var mpSelfBubble=mpTextSprite(384,160,2.0,0.83);
+mpSelfBubble.position.y=3.95;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
 var mpSelfBubbleUntil=0;
 function mpShowBubble(remote,msg){
   var sp=remote?remote.bubble:mpSelfBubble;
@@ -982,9 +1140,9 @@ function mpSpawnRemote(msg){
   av.group.position.set(X(msg.x||42),msg.y||0,Z(msg.z||88.5));
   av.group.rotation.y=Math.PI-(msg.f||0);
   scene.add(av.group);
-  var name=mpTextSprite(320,80,1.15,0.29);name.position.y=1.95;av.group.add(name);
+  var name=mpTextSprite(320,80,1.7,0.43);name.position.y=3.5;av.group.add(name);
   mpDrawName(name,msg.n||'小人','#8fd4ff');
-  var bubble=mpTextSprite(384,160,1.5,0.625);bubble.position.y=2.42;
+  var bubble=mpTextSprite(384,160,2.0,0.83);bubble.position.y=3.95;
   bubble.visible=false;av.group.add(bubble);
   var r={id:msg.id,nick:msg.n||'小人',av:av,name:name,bubble:bubble,bubbleUntil:0,
     px:msg.x||42,py:msg.z||88.5,y:msg.y||0,heading:msg.f||0,
@@ -1049,8 +1207,8 @@ function mpAnimateRemote(r,t,dt){
   if(r.bubble.visible&&performance.now()>r.bubbleUntil)r.bubble.visible=false;
 }
 function mpTick(t,dt){
-  mpSelfName.position.set(X(player.px),player.y+1.95,Z(player.py));
-  mpSelfBubble.position.set(X(player.px),player.y+2.42,Z(player.py));
+  mpSelfName.position.set(X(player.px),player.y+3.5,Z(player.py));
+  mpSelfBubble.position.set(X(player.px),player.y+3.95,Z(player.py));
   if(mpSelfBubble.visible&&performance.now()>mpSelfBubbleUntil)mpSelfBubble.visible=false;
   if(mpReady){
     mpPubTimer+=dt;mpPingTimer+=dt;
@@ -1128,6 +1286,56 @@ mpLog('','歡迎來到靜音堂一號店'+(mpRoom==='public'?'公開房':'房號
 window.__mpStart=function(){if(!mpStarted){mpStarted=true;try{mpConnect();}catch(e){}}};
 
 
+/* ============ CAMERA ANTI-CLIP ============
+   Ray from the look target toward the desired camera position,
+   tested against wall/glass AABBs, cabinet OBBs, ceiling and
+   floor. The camera stops before the first hit instead of
+   passing through walls; distance recovers smoothly. */
+function rayAabb(ox,oy,oz,dx,dy,dz,minx,miny,minz,maxx,maxy,maxz){
+  var tmin=0,tmax=1e9,t1,t2,tmp;
+  if(Math.abs(dx)<1e-9){if(ox<minx||ox>maxx)return -1;}
+  else{t1=(minx-ox)/dx;t2=(maxx-ox)/dx;if(t1>t2){tmp=t1;t1=t2;t2=tmp;}
+    tmin=Math.max(tmin,t1);tmax=Math.min(tmax,t2);if(tmax<tmin)return -1;}
+  if(Math.abs(dy)<1e-9){if(oy<miny||oy>maxy)return -1;}
+  else{t1=(miny-oy)/dy;t2=(maxy-oy)/dy;if(t1>t2){tmp=t1;t1=t2;t2=tmp;}
+    tmin=Math.max(tmin,t1);tmax=Math.min(tmax,t2);if(tmax<tmin)return -1;}
+  if(Math.abs(dz)<1e-9){if(oz<minz||oz>maxz)return -1;}
+  else{t1=(minz-oz)/dz;t2=(maxz-oz)/dz;if(t1>t2){tmp=t1;t1=t2;t2=tmp;}
+    tmin=Math.max(tmin,t1);tmax=Math.min(tmax,t2);if(tmax<tmin)return -1;}
+  return tmin;
+}
+function cameraAllowedDist(tx,ty,tz,dx,dy,dz,maxDist){
+  var best=maxDist,t,i,r;
+  /* ceiling / floor planes */
+  if(dy>1e-6){t=(WALL_H-0.08-ty)/dy;if(t>0&&t<best)best=t;}
+  if(dy<-1e-6){t=(0.15-ty)/dy;if(t>0&&t<best)best=t;}
+  var rects=COLLIDERS;
+  for(i=0;i<rects.length;i++){
+    r=rects[i];
+    t=rayAabb(tx,ty,tz,dx,dy,dz,
+      X(r[0])-0.06,0,Z(r[1])-0.06,X(r[2])+0.06,WALL_H,Z(r[3])+0.06);
+    if(t>0.05&&t<best)best=t;
+  }
+  /* entrance header/jambs approx as one slab above door height */
+  t=rayAabb(tx,ty,tz,dx,dy,dz,X(ENTRANCE[0]),2.3,Z(ENTRANCE[1])-0.1,
+    X(ENTRANCE[2]),WALL_H,Z(ENTRANCE[3])+0.1);
+  if(t>0.05&&t<best)best=t;
+  /* cabinets / partitions as OBBs */
+  for(i=0;i<OBJECTS.length;i++){
+    var o=OBJECTS[i],def=MODELS[o.model]; if(!def)continue;
+    var cx=X(o.px),cz=Z(o.py);
+    var hw=def.w*o.scale*SX/2+0.05,hd=def.d*o.scale*SZ/2+0.05;
+    var hh=(def.h||2)*o.scale;
+    var a=o.rot*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a);
+    var ox=tx-cx,oz=tz-cz;
+    var lox=ox*ca-oz*sa,loz=ox*sa+oz*ca;
+    var ldx=dx*ca-dz*sa,ldz=dx*sa+dz*ca;
+    t=rayAabb(lox,ty,loz,ldx,dy,ldz,-hw,0,-hd,hw,hh,hd);
+    if(t>0.05&&t<best)best=t;
+  }
+  return Math.max(0.55,best);
+}
+
 /* ============ MAIN LOOP ============ */
 function resize(){
   renderer.setSize(window.innerWidth,window.innerHeight);
@@ -1174,29 +1382,29 @@ function frame(now){
   }
   /* avatar transform + walk/idle animation */
   avatar.position.set(X(player.px),player.y,Z(player.py));
-  blob.position.y=0.012-player.y; /* blob shadow stays on the floor */
   var airK=player.grounded?0:1;
-  blob.scale.setScalar(1-Math.min(0.45,player.y*0.55));
-  blob.material.opacity=0.18*(1-Math.min(0.55,player.y*0.7));
   avatar.rotation.y=Math.PI-player.heading;
   animateAvatar(localAvatar,walkPhase,moveBlend,airK,now,player.y);
-  /* follow camera: behind + above the player, pulled in before walls */
+  /* follow camera: free zoom (wheel/pinch, smoothed) + anti-clip.
+     Desired distance eases toward camDistTarget; the actual
+     distance is capped by a raycast so the camera never passes
+     through walls/glass/cabinets/ceiling/floor, and recovers
+     smoothly when the obstruction clears. */
   var fx=sy,fz=-cy;
-  var horiz=Math.cos(camPitch)*camDist,vert=Math.sin(camPitch)*camDist;
-  var tx=X(player.px),tz=Z(player.py);
-  var frac=1;
-  for(var t=1;t>=0.18;t-=0.04){
-    var cpx=player.px-fx*horiz*t/SX, cpy=player.py-fz*horiz*t/SZ;
-    var inside=(cpx>2&&cpx<96.1&&cpy>2&&cpy<96.4);
-    if(inside&&!collides(cpx,cpy,0.14)){frac=t;break;}
-    frac=t;
-  }
-  var want=new THREE.Vector3(tx-fx*horiz*frac,
-    Math.max(0.35,Math.min(WALL_H-0.12,1.5+player.y*0.5+vert*frac)),tz-fz*horiz*frac);
+  camDist+=(camDistTarget-camDist)*Math.min(1,dt*7);
+  var horiz=Math.cos(camPitch),vert=Math.sin(camPitch);
+  var tx=X(player.px),tz=Z(player.py),ty=2.15+player.y*0.65;
+  var dirx=-fx*horiz,diry=vert,dirz=-fz*horiz;
+  var allowed=cameraAllowedDist(tx,ty,tz,dirx,diry,dirz,camDist);
+  if(allowed<camDistAllowed)camDistAllowed=allowed; /* pull in fast */
+  else camDistAllowed+=(Math.min(allowed,camDist)-camDistAllowed)*Math.min(1,dt*5);
+  var effDist=Math.min(camDist,Math.max(0.55,camDistAllowed*0.94));
+  var want=new THREE.Vector3(tx+dirx*effDist,
+    Math.max(0.18,Math.min(WALL_H-0.08,ty+diry*effDist)),tz+dirz*effDist);
   if(!camPos)camPos=want.clone();
-  camPos.lerp(want,Math.min(1,dt*9));
+  camPos.lerp(want,Math.min(1,dt*14));
   camera.position.copy(camPos);
-  camera.lookAt(tx+fx*0.9,1.42+player.y*0.65,tz+fz*0.9);
+  camera.lookAt(tx+fx*0.9,ty,tz+fz*0.9);
   updateAutoDoor(dt);
   if(typeof mpTick==='function')mpTick(now/1000,dt);
   if(now-lastMapDraw>50){lastMapDraw=now;drawMinimap();
@@ -1204,15 +1412,15 @@ function frame(now){
   renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.1',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.2',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
-  get camYaw(){return camYaw;},get camPitch(){return camPitch;},
-  setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist)camDist=dist;camPos=null;},
+  get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapZoom,rot:mapRot};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapZoom=z;if(r!=null)mapRot=r;drawFull();},
+  setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist){camDist=dist;camDistTarget=dist;}camPos=null;},
   teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;camPos=null;},
   collides:collides,mpReady:function(){return mpReady;}};
-console.log('[靜音堂一號店 v0.1 正式版] 27×28公尺・約228.7坪・天花板4公尺・15物件佈局・自動門・多人連線');
+console.log('[靜音堂一號店 v0.2 正式版] 主角放大1倍・自由縮放視角・防穿牆・地圖縮放旋轉');
 })();
 </script>
 </body>
