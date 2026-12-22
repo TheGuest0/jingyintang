@@ -36,6 +36,11 @@
   @keyframes coinPop{40%{transform:translateX(-50%) scale(1.14)}}
   #coinFly{position:fixed;z-index:23;left:50%;bottom:calc(74px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:34px;pointer-events:none;opacity:0;transform:translateX(-50%)}
   #coinFly.fly{animation:coinFly .55s ease-out}
+  /* maimai 第一人稱 (v0.9.5): clean FP view, exit button top-right */
+  body.maimaiFP #minimapWrap,body.maimaiFP #emoteBtn,body.maimaiFP #emoteMenu,body.maimaiFP #joy{display:none!important}
+  body.maimaiFP #rideBtn{left:auto;right:14px;transform:none;bottom:auto;top:calc(14px + env(safe-area-inset-top,0px))}
+  #maiHint{position:fixed;z-index:21;left:50%;transform:translateX(-50%);bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(8,12,26,.72);border:1px solid rgba(255,143,216,.55);color:#ffe3f2;border-radius:999px;padding:7px 16px;font-size:13.5px;font-weight:700;pointer-events:none;display:none;white-space:nowrap}
+  body.maimaiFP #maiHint{display:block}
   @keyframes coinFly{0%{opacity:1;transform:translateX(-50%) translateY(26px) scale(1.25) rotateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(-96px) scale(.55) rotateY(540deg)}}
   #err{position:fixed;inset:auto 12px 70px 12px;z-index:50;background:#5b1414;color:#fff;border-radius:8px;padding:10px 12px;font-size:13px;display:none;white-space:pre-wrap}
   /* 多人公開房 UI（v0.8）：只在全螢幕地圖裡面，桌面靠左上側欄 */
@@ -99,6 +104,7 @@
 </div>
 <button id="rideBtn" type="button"></button>
 <div id="coinFly">🪙</div>
+<div id="maiHint">點螢幕拍打（左半左手・右半右手）・E / Esc 結束</div>
 <div id="err"></div>
 
 <script src="assets/vendor.js"></script>
@@ -598,25 +604,116 @@ function updateAutoDoor(dt){
   autoDoor.right=panel(0.05);
   applyAutoDoor();
 })();
-/* WC doors (blue) */
-DOORS.forEach(function(d){
-  var tex=makeTex(160,200,function(g,w,h){
-    g.fillStyle='#2f6fb4';g.fillRect(0,0,w,h);
-    g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=4;g.strokeRect(10,10,w-20,h-20);
-    g.fillStyle='#fff';g.font='bold 52px sans-serif';g.textAlign='center';
-    g.fillText(d.label,w/2,86);
-    g.font='30px sans-serif';g.fillText('廁所',w/2,132);
+/* ---- WC doors: interior-door GLB, button toggle (v0.9.5) ----
+   User: 廁所門要到正式版去, and from the test build's final
+   decision: 不要自己開、要用按鈕開 -- walk up, prompt shows,
+   E / 開門・關門 button toggles, smooth ~90 degree swing
+   inward, stays put otherwise (no proximity auto-open, unlike
+   the entrance sliding door which stays automatic). Closed
+   blocks the player, open lets them through. Doorway widths:
+   WC1 opening 1.27m -> model widened 15% + wall-colour side
+   fillers; WC2 opening 0.83m -> model narrowed 8% (test v15
+   approach). Open/closed state syncs in multiplayer with a
+   timestamp so the last toggle wins. */
+var wcDoors=DOORS.map(function(d){
+  return {def:d,target:0,amt:0,leaf:null,loaded:false};});
+var wcDoorState={v:[0,0],ts:0,by:''};
+function doorPayload(){return wcDoorState;}
+function applyDoorState(st){
+  if(!st||!Array.isArray(st.v)||!isFinite(st.ts))return;
+  if(st.ts<wcDoorState.ts)return;
+  if(st.ts===wcDoorState.ts&&String(st.by||'')<=wcDoorState.by)return;
+  wcDoorState={v:[st.v[0]?1:0,st.v[1]?1:0],ts:st.ts,by:String(st.by||'')};
+  wcDoors.forEach(function(w,i){w.target=wcDoorState.v[i];});
+}
+function nearWCDoor(){
+  var best=null,bd=1e9;
+  wcDoors.forEach(function(w){
+    var dd=Math.hypot((player.px-w.def.x)*SX,(player.py-w.def.y)*SZ);
+    if(dd<bd){bd=dd;best=w;}});
+  return bd<2.0?best:null; /* test v16: within 2m */
+}
+function toggleWCDoor(w){
+  w.target=w.target?0:1;
+  wcDoorState.v[wcDoors.indexOf(w)]=w.target;
+  wcDoorState.ts=Date.now();
+  wcDoorState.by=(typeof mpId!=='undefined')?mpId:'me';
+  coinTone(w.target?660:520,0,0.08);
+  updateRidePrompt();
+  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+}
+function wcDoorwayBlocked(w,px,py,pad){
+  var d=w.def;
+  return Math.abs(px-d.x)<d.gap/2+(pad||0)&&
+         Math.abs(py-d.y)<0.45+(pad||0);
+}
+var wcDoorLastNow=0;
+function updateWCDoors(dt,now){
+  /* real-time swing (0.7s) even on slow devices */
+  if(now){dt=wcDoorLastNow?Math.min(0.25,(now-wcDoorLastNow)/1000):dt;
+    wcDoorLastNow=now;}
+  wcDoors.forEach(function(w){
+    if(w.amt!==w.target){
+      /* never close on someone standing in the doorway */
+      var held=w.target===0&&wcDoorwayBlocked(w,player.px,player.py,0.6);
+      if(!held&&typeof mpRemotes!=='undefined'){
+        for(var id in mpRemotes){var r=mpRemotes[id];
+          if(wcDoorwayBlocked(w,r.tx,r.tz,0.6)){held=true;break;}}}
+      if(!held){
+        var step=dt/0.7;
+        w.amt=w.target>w.amt?Math.min(w.target,w.amt+step):
+          Math.max(w.target,w.amt-step);
+      }
+    }
+    if(w.leaf){
+      var e=w.amt*w.amt*(3-2*w.amt);
+      w.leaf.rotation.y=-Math.PI/2*e; /* swing inward ~90 deg */
+    }
   });
-  tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
-  var m=new THREE.Mesh(new THREE.PlaneGeometry(0.95,2.05),
-    new THREE.MeshStandardMaterial({map:tex,roughness:.55,side:THREE.DoubleSide}));
-  if(d.face==='N'){m.position.set(X(d.x),1.03,Z(d.y)-0.03);m.rotation.y=Math.PI;}
-  else{m.position.set(X(d.x),1.03,Z(d.y)+0.03);}
-  scene.add(m);
-  if(WALL_H>2.08)box(X(d.x),(2.05+WALL_H)/2,Z(d.y),
-    d.gap*SX,WALL_H-2.05,0.1,MAT.wall);  /* header above door */
-  var hx=X(d.x)+(d.face==='N'?0.34:-0.34);
-  box(hx,1.02,Z(d.y)+(d.face==='N'?-0.09:0.09),0.22,0.045,0.045,MAT.alum);
+}
+DOORS.forEach(function(d,di){
+  var w=wcDoors[di];
+  var gapM=d.gap*SX;
+  var widthScale=di===0?1.15:0.92; /* WC1 widen, WC2 narrow */
+  var frameW=0.90*widthScale;
+  /* header above the 2.10m door frame */
+  if(WALL_H>2.12)box(X(d.x),(2.10+WALL_H)/2,Z(d.y),
+    gapM,WALL_H-2.10,0.1,MAT.wall);
+  /* wall-colour side fillers where the opening is wider */
+  var fill=(gapM-frameW)/2;
+  if(fill>0.02){
+    [-1,1].forEach(function(sgn){
+      box(X(d.x)+sgn*(frameW/2+fill/2),1.05,Z(d.y),
+        fill,2.10,0.12,MAT.wall);});
+  }
+  var holder=new THREE.Group();
+  holder.position.set(X(d.x),0,Z(d.y));
+  holder.rotation.y=d.face==='N'?Math.PI:0; /* front faces out */
+  holder.scale.set(widthScale,1,1);
+  scene.add(holder);
+  w.holder=holder;
+});
+fetch('assets/interior-door.glb').then(function(r){
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return r.arrayBuffer();
+}).then(function(buf){
+  return new Promise(function(resolve,reject){
+    new THREE.GLTFLoader().parse(buf,'',resolve,reject);});
+}).then(function(gltf){
+  wcDoors.forEach(function(w){
+    var inst=gltf.scene.clone(true);
+    inst.traverse(function(m){
+      if(m.isMesh){m.castShadow=false;m.receiveShadow=false;}});
+    w.holder.add(inst);
+    w.leaf=inst.getObjectByName('door_leaf');
+    w.loaded=!!w.leaf;
+    updateWCDoors(0);
+  });
+}).catch(function(err){
+  var el=document.getElementById('mapLoad');
+  el.className='err';el.style.display='block';
+  el.textContent='廁所門模型載入失敗（assets/interior-door.glb）'+
+    ((err&&err.message)||err)+'。沒有放替代模型，重新整理可再試。';
 });
 
 
@@ -888,6 +985,8 @@ function makeAvatar(pal){
 function attachHero(av){
   if(av.model||!heroTemplate)return;
   av.model=heroClone(av.tint);
+  if(av===localAvatar&&typeof maiFP!=='undefined'&&maiFP.active)
+    av.model.visible=false; /* FP: view-model arms only */
   av.group.add(av.model);
   var cb=collectBones(av.model);
   av.bones=cb.bones;av.rest=cb.rest;
@@ -1087,15 +1186,27 @@ function animateAvatar(av,phase,blend,airK,now,y){
       sp:[0.14,sway*0.05],hd:[-0.06,sway*0.06],hipY:bounce*0.02,ryL:-1.25,ryR:1.25};
     var ty=av.play.type;
     if(ty==='maimai'){
-      /* 雙手在圓形觸控螢幕/按鈕環上（環心約1.35m）：交替點拍環上
-         位置、偶爾雙手沿環滑動 */
-      var slide=(bi%8>=6)?Math.sin((bf+(bi%8-6))*Math.PI/2):0;
-      P.uaL=[-0.28+hash(bi)*0.34+pulse*(alt>0?0.28:0.05),1.12];
-      P.uaR=[-0.28+hash(bi+50)*0.34+pulse*(alt<0?0.28:0.05),1.12];
-      if(slide){P.uaL[0]+=slide*0.55;P.uaR[0]+=(1-slide)*0.55;
-        P.uaL[1]=1.05+slide*0.25;P.uaR[1]=1.30-slide*0.25;}
-      P.faL=-0.10-pulse*0.30;P.faR=-0.10-pulse*0.30;
-      P.sp=[0.14,sway*0.10];P.hipY=bounce*0.035;P.ryL=-0.95;P.ryR=0.95;
+      /* v0.9.5 player-driven: ready stance in front of the round
+         screens; a tap (local click or synced remote tap) throws
+         that hand at the tapped spot -- left half = left hand.
+         u: -1..1 across both discs (+ = player's right), v: up. */
+      P.uaL=[-0.08+bounce*0.05,1.12];P.uaR=[-0.08+bounce*0.05,1.12];
+      P.faL=-0.18;P.faR=-0.18;
+      P.sp=[0.14,sway*0.08];P.hipY=bounce*0.03;P.ryL=-0.95;P.ryR=0.95;
+      var mt=av.maiTap;
+      if(mt){
+        var mage=(now-mt.since)/460;
+        if(mage>=1)av.maiTap=null;
+        else{
+          var menv=Math.sin(Math.min(1,mage)*Math.PI);
+          var mrx=-0.08+mt.v*0.55+menv*0.30;
+          var mrz=1.12-Math.abs(mt.u)*0.28;
+          var mfa=-0.18-menv*0.42;
+          if(mt.side==='L'){P.uaL=[mrx,mrz];P.faL=mfa;
+            P.sp[1]+=menv*0.10;}
+          else{P.uaR=[mrx,mrz];P.faR=mfa;P.sp[1]-=menv*0.10;}
+        }
+      }
     }else if(ty==='chunithm'){
       /* 滑條左右滑＋AIR 抬手 */
       var air=(bi%4===3)?Math.sin(bf*Math.PI):0;
@@ -1227,6 +1338,18 @@ function collides(px,py,rad,ignoreObj){
       if(pdx*pdx+pdy*pdy<rr*rr)return true;
     }
   }
+  /* WC doors: closed (or mostly closed) blocks the doorway,
+     open lets the player through; leaf swing itself is ignored */
+  for(var wi=0;wi<wcDoors.length;wi++){
+    var wd=wcDoors[wi];
+    if(wd.amt<0.7){
+      var dd2=wd.def;
+      var qx2=Math.max(dd2.x-dd2.gap/2,Math.min(px,dd2.x+dd2.gap/2));
+      var qy2=Math.max(dd2.y-0.3,Math.min(py,dd2.y+0.3));
+      var ddx2=(px-qx2)*SX,ddy2=(py-qy2)*SZ;
+      if(ddx2*ddx2+ddy2*ddy2<rr*rr)return true;
+    }
+  }
   /* fixed cabinets / partitions */
   for(var j=0;j<OBJECTS.length;j++){
     var o=OBJECTS[j],def=MODELS[o.model];
@@ -1269,10 +1392,11 @@ window.addEventListener('keydown',function(e){
   if(e.code==='Space'&&!e.repeat&&player.grounded&&!riding){
     player.vy=5.0; player.grounded=false; /* Space: jump */
   }
-  if(e.code==='KeyM')toggleMap();
-  if(/^Digit[1-5]$/.test(e.code)&&typeof triggerEmote==='function')
+  if(e.code==='KeyM'&&!maiFPActive())toggleMap();
+  if(/^Digit[1-5]$/.test(e.code)&&typeof triggerEmote==='function'&&
+     !maiFPActive())
     triggerEmote(parseInt(e.code.slice(5),10));
-  if(e.code==='Escape')closeMap();
+  if(e.code==='Escape'){if(maiFPActive())stopPlay();else closeMap();}
   if(e.code==='KeyE'&&!e.repeat&&typeof interactE==='function')interactE();
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].indexOf(e.code)>=0)e.preventDefault();
 });
@@ -1284,6 +1408,7 @@ if(isTouch){
 }
 var dragging=null;
 canvas.addEventListener('pointerdown',function(e){
+  if(maiFPActive()){maiTap(e.clientX,e.clientY);return;}
   if(isTouch&&e.clientX<window.innerWidth*0.42)return;
   dragging={id:e.pointerId,x:e.clientX,y:e.clientY};
   try{canvas.setPointerCapture(e.pointerId);}catch(err){}
@@ -1299,11 +1424,13 @@ function endDrag(e){if(dragging&&e.pointerId===dragging.id)dragging=null;}
 canvas.addEventListener('pointerup',endDrag);
 canvas.addEventListener('pointercancel',endDrag);
 canvas.addEventListener('wheel',function(e){
+  if(maiFPActive())return;
   camDistTarget=Math.max(2.0,Math.min(15,camDistTarget*Math.exp(e.deltaY*0.0012)));
 },{passive:true});
 /* two-finger pinch zoom (touch) */
 var pinchPts={},pinchDist0=0,pinchCam0=0;
 canvas.addEventListener('pointerdown',function(e){
+  if(maiFPActive())return; /* multi-touch = two-hand taps, not pinch */
   pinchPts[e.pointerId]={x:e.clientX,y:e.clientY};
   var ids=Object.keys(pinchPts);
   if(ids.length===2){
@@ -1735,6 +1862,7 @@ function mpStatePayload(){
     g:player.grounded?1:0,
     e:(performance.now()<localEmoteUntil)?localEmoteId:0,
     play:playing?{type:playing.type,i:OBJECTS.indexOf(playing.o)}:null,
+    tap:maiTapPayload(),doors:doorPayload(),
     coins:coinPayload(),gt:+gameMinutes.toFixed(1),
     veh:riding?{id:riding.v.id,seat:riding.seat,
       x:+riding.v.px.toFixed(2),z:+riding.v.py.toFixed(2),
@@ -1871,6 +1999,19 @@ function mpOnMessage(msg){
         r.av.play={type:String(msg.play.type).slice(0,20),since:performance.now()};
     }else r.av.play=null;
     mpApplyCoins(msg,r); /* v0.9.3 投幣進度/螢幕亮起同步 */
+    applyDoorState(msg.doors); /* v0.9.5 廁所門開關同步 */
+    /* v0.9.5 maimai tap sync: side + normalised spot + seq dedupe;
+       old clients simply ignore the extra field */
+    if(msg.tap&&isFinite(msg.tap.seq)&&r.lastTapSeq!==msg.tap.seq){
+      r.lastTapSeq=msg.tap.seq;
+      var mtu=Math.max(-1,Math.min(1,+msg.tap.u||0));
+      var mtv=Math.max(-1,Math.min(1,+msg.tap.v||0));
+      r.av.maiTap={side:msg.tap.s==='L'?'L':'R',u:mtu,v:mtv,
+        hit:msg.tap.hit?1:0,since:performance.now()};
+      if(msg.tap.hit&&r.playCab&&
+         PLAY_TYPES[r.playCab.model]==='maimai')
+        maiSpawnRingAt(r.playCab,mtu,mtv);
+    }
     var em=msg.e|0;
     if(em>=1&&em<=5&&r.av.emoteId!==em)playEmote(r.av,em,performance.now());
     if(!em&&r.av.emoteId&&(r.av.emoteT||0)>(EMOTE_DUR[r.av.emoteId]||0))r.av.emoteId=0;
@@ -1910,6 +2051,7 @@ function mpAnimateRemote(r,t,dt){
     else r.bubble.material.opacity=Math.min(1,rb/600);}
 }
 function mpTick(t,dt){
+  if(maiFPActive()){mpSelfName.visible=false;mpSelfBubble.visible=false;}
   mpSelfName.position.set(X(player.px),player.y+2.3,Z(player.py));
   mpSelfBubble.position.set(X(player.px),player.y+2.72,Z(player.py));
   if(mpSelfBubble.visible){var sb=mpSelfBubbleUntil-performance.now();
@@ -2217,6 +2359,7 @@ function startPlay(o){
   if(camDistTarget<3.4)camDistTarget=3.8; /* never start play with the camera inside the hero */
   playing={o:o,type:type};
   refreshCoinScreen(o); /* 螢幕遊戲畫面遊玩中保持亮著 */
+  if(type==='maimai')enterMaimaiFP(o); /* v0.9.5 第一人稱點擊 */
   localAvatar.play={type:type,since:performance.now()};
   localAvatar.emoteId=0;
   if(typeof mpPublish==='function')mpPublish(mpStatePayload());
@@ -2224,6 +2367,7 @@ function startPlay(o){
 function stopPlay(){
   if(!playing)return;
   var o=playing.o,info=playStandInfo(o);
+  if(maiFPActive())exitMaimaiFP(); /* back to third person */
   playing=null;localAvatar.play=null;
   /* v0.9.3: 遊玩結束螢幕熄滅、投幣歸零，再玩重新投 */
   o.coins=0;o.ready=false;
@@ -2535,6 +2679,293 @@ function refreshCoinScreen(o){
   }
   o.screenMesh.visible=true;
 }
+
+/* ---- maimai first-person tap play (v0.9.5) ----
+   Starting maimai cuts to first person at the stand: camera at
+   head height facing the twin round screens, plush view-model
+   arms ready at the bottom of the frame. Clicking / tapping the
+   screen throws that side's hand at the exact tapped spot --
+   left half = left hand, right half = right hand (multi-touch
+   works, rapid taps restart from the paw's current position).
+   Taps outside the discs still reach toward the spot (clamped
+   to the twin-disc area) but get no hit ring. E / Esc / the
+   exit button / movement keys end play and blend back to the
+   third-person camera. Taps sync to other players (side +
+   normalised u/v + seq in the state payload). */
+var maiFP={active:false,blend:0,o:null,seq:0,lastTap:null,
+  fromPos:null,fromLook:null,arms:null,rings:[],
+  hands:{L:{anim:null,pos:new THREE.Vector3()},
+         R:{anim:null,pos:new THREE.Vector3()}}};
+function maiFPActive(){return maiFP.active;}
+function maiTapPayload(){
+  return (playing&&playing.type==='maimai'&&maiFP.lastTap)?
+    maiFP.lastTap:null;}
+function maiScreenGeom(o){
+  var cfg=SCREEN_CFG.maimai,rot=o.rot*Math.PI/180;
+  var front=new THREE.Vector3(-Math.sin(rot),0,Math.cos(rot));
+  var lat=new THREE.Vector3(Math.cos(rot),0,Math.sin(rot));
+  var up=new THREE.Vector3(0,1,0);
+  var tilt=cfg.tilt*Math.PI/180;
+  var planeUp=up.clone().multiplyScalar(Math.cos(tilt))
+    .addScaledVector(front,-Math.sin(tilt));
+  var normal=front.clone().multiplyScalar(Math.cos(tilt))
+    .addScaledVector(up,Math.sin(tilt));
+  var origin=new THREE.Vector3(X(o.px),cfg.y*o.scale,Z(o.py))
+    .addScaledVector(front,cfg.z*o.scale);
+  return {cfg:cfg,front:front,lat:lat,planeUp:planeUp,
+    normal:normal,origin:origin,
+    discLat:Math.abs(cfg.lats[0])*o.scale,
+    radius:cfg.w*o.scale/2};
+}
+function maiTargetFromNorm(o,u,v){
+  var g=maiScreenGeom(o);
+  var latOff=u*(g.discLat+g.radius),upOff=v*g.radius;
+  return g.origin.clone().addScaledVector(g.lat,latOff)
+    .addScaledVector(g.planeUp,upOff)
+    .addScaledVector(g.normal,0.035);
+}
+function maiSpawnRing(target,normal){
+  var m=new THREE.Mesh(new THREE.RingGeometry(0.055,0.082,40),
+    new THREE.MeshBasicMaterial({color:0xff8fd8,transparent:true,
+      opacity:0.95,side:THREE.DoubleSide,depthWrite:false,
+      toneMapped:false}));
+  m.position.copy(target).addScaledVector(normal,0.012);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+  m.renderOrder=15;
+  scene.add(m);
+  maiFP.rings.push({m:m,t0:performance.now()});
+}
+function maiSpawnRingAt(o,u,v){
+  var g=maiScreenGeom(o);
+  maiSpawnRing(maiTargetFromNorm(o,u,v),g.normal);
+}
+function maiUpdateRings(now){
+  for(var i=maiFP.rings.length-1;i>=0;i--){
+    var r=maiFP.rings[i],p=(now-r.t0)/380;
+    if(p>=1){scene.remove(r.m);r.m.geometry.dispose();
+      r.m.material.dispose();maiFP.rings.splice(i,1);continue;}
+    var sc=1+p*2.4;r.m.scale.set(sc,sc,1);
+    r.m.material.opacity=0.95*(1-p);
+  }
+}
+function maiMakeArm(){
+  var fur=new THREE.MeshStandardMaterial({color:0xf3aec9,
+    roughness:0.92,emissive:0x8a4a63,emissiveIntensity:0.34});
+  var cream=new THREE.MeshStandardMaterial({color:0xfff0dd,
+    roughness:0.9,emissive:0x7a5c40,emissiveIntensity:0.30});
+  var grp=new THREE.Group();
+  function limb(r){
+    var m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.88,1,16),fur);
+    grp.add(m);return m;}
+  var upper=limb(0.105),fore=limb(0.092);
+  var elbow=new THREE.Mesh(new THREE.SphereGeometry(0.102,18,14),fur);
+  grp.add(elbow);
+  var paw=new THREE.Group();
+  var palm=new THREE.Mesh(new THREE.SphereGeometry(0.125,22,16),fur);
+  palm.scale.set(1,0.82,1.18);paw.add(palm);
+  var pad=new THREE.Mesh(new THREE.SphereGeometry(0.082,18,12),cream);
+  pad.scale.set(1,0.78,0.42);pad.position.set(0,0.008,-0.118);paw.add(pad);
+  [-0.062,0,0.062].forEach(function(dx){
+    var toe=new THREE.Mesh(new THREE.SphereGeometry(0.030,12,10),cream);
+    toe.scale.set(1,0.8,0.5);toe.position.set(dx,0.082,-0.098);
+    paw.add(toe);});
+  grp.add(paw);
+  grp.visible=false;
+  scene.add(grp);
+  return {grp:grp,upper:upper,fore:fore,elbow:elbow,paw:paw};
+}
+var _maiY=new THREE.Vector3(0,1,0),_maiD=new THREE.Vector3();
+function maiSetLimb(mesh,a,b){
+  _maiD.subVectors(b,a);
+  var len=Math.max(0.001,_maiD.length());
+  mesh.position.copy(a).addScaledVector(_maiD,0.5);
+  mesh.scale.set(1,len,1);
+  mesh.quaternion.setFromUnitVectors(_maiY,_maiD.normalize());
+}
+function maiCamBasis(){
+  var fwd=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+  var right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);
+  var up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);
+  return {fwd:fwd,right:right,up:up};
+}
+function maiIdlePaw(side,basis,now){
+  var s=side==='L'?-1:1;
+  var sway=Math.sin(now*0.0022+(side==='L'?0:1.7))*0.012;
+  return camera.position.clone()
+    .addScaledVector(basis.right,s*0.47)
+    .addScaledVector(basis.up,-0.40+sway)
+    .addScaledVector(basis.fwd,0.64);
+}
+function maiThrowHand(side,target,hit,u,v){
+  var hand=maiFP.hands[side];
+  hand.anim={elapsed:0,from:hand.pos.clone(),
+    to:target.clone(),hit:!!hit,rung:false};
+  maiFP.seq++;
+  maiFP.lastTap={s:side,u:+u.toFixed(3),v:+v.toFixed(3),
+    hit:hit?1:0,seq:maiFP.seq};
+  localAvatar.maiTap={side:side,u:u,v:v,hit:hit?1:0,
+    since:performance.now()};
+  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+}
+function maiTap(clientX,clientY){
+  if(!maiFP.active||!maiFP.o)return;
+  var ndc=new THREE.Vector2(
+    (clientX/window.innerWidth)*2-1,
+    -(clientY/window.innerHeight)*2+1);
+  var rc=new THREE.Raycaster();
+  rc.setFromCamera(ndc,camera);
+  var g=maiScreenGeom(maiFP.o);
+  var denom=rc.ray.direction.dot(g.normal);
+  if(Math.abs(denom)<1e-6)return;
+  var t=g.origin.clone().sub(rc.ray.origin).dot(g.normal)/denom;
+  if(t<=0)return;
+  var point=rc.ray.origin.clone().addScaledVector(rc.ray.direction,t);
+  var rel=point.sub(g.origin);
+  var latOff=rel.dot(g.lat),upOff=rel.dot(g.planeUp);
+  /* lat axis points to the player's right, so latOff<0 = left half */
+  var side=latOff<0?'L':'R';
+  var dL=Math.hypot(latOff-g.discLat,upOff);
+  var dR=Math.hypot(latOff+g.discLat,upOff);
+  var hit=Math.min(dL,dR)<=g.radius*1.06;
+  var maxLat=g.discLat+g.radius;
+  latOff=Math.max(-maxLat,Math.min(maxLat,latOff));
+  upOff=Math.max(-g.radius,Math.min(g.radius,upOff));
+  var target=g.origin.clone().addScaledVector(g.lat,latOff)
+    .addScaledVector(g.planeUp,upOff)
+    .addScaledVector(g.normal,0.035);
+  maiThrowHand(side,target,hit,latOff/maxLat,upOff/g.radius);
+}
+function maiTapNorm(side,u,v){
+  if(!maiFP.active||!maiFP.o)return;
+  u=Math.max(-1,Math.min(1,u));v=Math.max(-1,Math.min(1,v));
+  var g=maiScreenGeom(maiFP.o);
+  var latOff=u*(g.discLat+g.radius),upOff=v*g.radius;
+  var hit=Math.min(Math.hypot(latOff-g.discLat,upOff),
+    Math.hypot(latOff+g.discLat,upOff))<=g.radius*1.06;
+  maiThrowHand(side,maiTargetFromNorm(maiFP.o,u,v),hit,u,v);
+}
+function enterMaimaiFP(o){
+  if(!maiFP.arms)maiFP.arms={L:maiMakeArm(),R:maiMakeArm()};
+  maiFP.active=true;maiFP.o=o;maiFP.blend=0;
+  maiFP.fromPos=camera.position.clone();
+  var dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+  maiFP.fromLook=camera.position.clone().addScaledVector(dir,3);
+  maiFP.hands.L.anim=null;maiFP.hands.R.anim=null;
+  joyVec.x=joyVec.y=0;
+  document.body.classList.add('maimaiFP');
+  if(localAvatar.model)localAvatar.model.visible=false;
+  mpSelfName.visible=false;mpSelfBubble.visible=false;
+  updateRidePrompt();
+}
+function exitMaimaiFP(){
+  maiFP.active=false;
+  maiFP.fromPos=camera.position.clone();
+  var dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+  maiFP.fromLook=camera.position.clone().addScaledVector(dir,3);
+  document.body.classList.remove('maimaiFP');
+  mpSelfName.visible=true;
+}
+function maiUpdateArms(now,dt){
+  var basis=maiCamBasis();
+  var g=maiFP.o?maiScreenGeom(maiFP.o):null;
+  ['L','R'].forEach(function(side){
+    var arm=maiFP.arms[side],hand=maiFP.hands[side];
+    var s=side==='L'?-1:1;
+    var shoulder=camera.position.clone()
+      .addScaledVector(basis.right,s*0.37)
+      .addScaledVector(basis.up,-0.46)
+      .addScaledVector(basis.fwd,0.10);
+    var idle=maiIdlePaw(side,basis,now);
+    var pawPos;
+    if(hand.anim){
+      /* frame-time progress: identical at 60fps, stretches
+         gracefully instead of skipping on slow devices */
+      hand.anim.elapsed+=Math.min(dt||0.016,0.05)*1000;
+      var p=hand.anim.elapsed/300;
+      if(p>=1){hand.anim=null;pawPos=idle;}
+      else if(p<0.42){
+        var e=1-Math.pow(1-p/0.42,3);
+        pawPos=hand.anim.from.clone().lerp(hand.anim.to,e);
+      }else if(p<0.58){
+        pawPos=hand.anim.to.clone();
+        if(g)pawPos.addScaledVector(g.normal,
+          -0.016*Math.sin((p-0.42)/0.16*Math.PI));
+        if(!hand.anim.rung){
+          hand.anim.rung=true;
+          if(hand.anim.hit&&g){
+            maiSpawnRing(hand.anim.to,g.normal);
+            coinTone(side==='L'?988:1175,0,0.07);
+            coinTone(side==='L'?1480:1760,0.03,0.10);
+          }else coinTone(520,0,0.05);
+        }
+      }else{
+        var q=(p-0.58)/0.42;
+        var e2=q<0.5?2*q*q:1-Math.pow(-2*q+2,2)/2;
+        pawPos=hand.anim.to.clone().lerp(idle,e2);
+      }
+    }else pawPos=idle;
+    hand.pos.copy(pawPos);
+    var elbow=shoulder.clone().lerp(pawPos,0.48)
+      .addScaledVector(basis.up,-0.17)
+      .addScaledVector(basis.right,s*0.09);
+    maiSetLimb(arm.upper,shoulder,elbow);
+    maiSetLimb(arm.fore,elbow,pawPos);
+    arm.elbow.position.copy(elbow);
+    arm.paw.position.copy(pawPos);
+    var look=pawPos.clone().add(g?g.normal:basis.fwd);
+    arm.paw.lookAt(look);
+    arm.grp.visible=maiFP.active&&maiFP.blend>0.55;
+  });
+}
+/* Returns true while the FP camera owns the frame. */
+function updateMaimaiFP(dt,now){
+  maiUpdateRings(now);
+  if(!maiFP.active&&maiFP.blend<=0)return false;
+  var maiDt=maiFP.lastNow?Math.min(0.25,(now-maiFP.lastNow)/1000):dt;
+  maiFP.lastNow=now;
+  maiFP.blend+= (maiFP.active?maiDt/0.35:-maiDt/0.35);
+  maiFP.blend=Math.max(0,Math.min(1,maiFP.blend));
+  var b=maiFP.blend,e=b*b*(3-2*b);
+  var o=maiFP.o,g=maiScreenGeom(o);
+  /* head-height camera just behind the stand, twin discs framed */
+  var fpPos=new THREE.Vector3(X(player.px),1.78+player.y,Z(player.py))
+    .addScaledVector(g.front,0.34);
+  var fpLook=g.origin.clone().addScaledVector(g.planeUp,-0.04);
+  if(maiFP.active){
+    camera.position.copy(maiFP.fromPos).lerp(fpPos,e);
+    var look=maiFP.fromLook.clone().lerp(fpLook,e);
+    camera.lookAt(look);
+  }else{
+    /* blend back toward the pre-FP third-person framing */
+    var backPos=new THREE.Vector3(X(player.px),1.45+player.y,Z(player.py));
+    var sy=Math.sin(camYaw),cy=Math.cos(camYaw);
+    backPos.x+=-sy*Math.cos(camPitch)*Math.min(camDistTarget,5.2);
+    backPos.y+=Math.sin(camPitch)*Math.min(camDistTarget,5.2);
+    backPos.z+=cy*Math.cos(camPitch)*Math.min(camDistTarget,5.2);
+    var backLook=new THREE.Vector3(X(player.px)+sy*0.9,
+      1.45+player.y,Z(player.py)-cy*0.9);
+    camera.position.copy(backPos).lerp(maiFP.fromPos,e);
+    camera.lookAt(backLook.lerp(maiFP.fromLook,e));
+    if(b<0.35&&localAvatar.model)localAvatar.model.visible=true;
+    if(b<=0){
+      if(localAvatar.model)localAvatar.model.visible=true;
+      if(maiFP.arms){maiFP.arms.L.grp.visible=false;
+        maiFP.arms.R.grp.visible=false;}
+      camPos=camera.position.clone();
+      maiFP.o=null;maiFP.lastTap=null;
+      resize();
+      return false;
+    }
+  }
+  var fpFov=camera.aspect<1?92:80;
+  var baseFov=camera.aspect<1?86:72;
+  camera.fov=baseFov+(fpFov-baseFov)*e;
+  camera.updateProjectionMatrix();
+  camPos=camera.position.clone();
+  if(maiFP.arms&&maiFP.active)maiUpdateArms(now,dt);
+  return true;
+}
+
 function togglePlay(){
   if(playing){stopPlay();return;}
   var o=nearCabinet();if(!o)return;
@@ -2544,6 +2975,8 @@ function togglePlay(){
 function interactE(){
   if(riding){exitVehicle();return;}
   if(playing){stopPlay();return;}
+  var wd=nearWCDoor();
+  if(wd){toggleWCDoor(wd);return;}
   if(nearVehicle()){toggleRide();return;}
   togglePlay();
 }
@@ -2593,12 +3026,18 @@ function updateDriving(dt,f,r){
 function updateRidePrompt(){
   if(playing){
     rideBtn.style.display='block';
-    rideBtn.textContent='結束遊玩（E）';
+    rideBtn.textContent=maiFPActive()?'結束遊玩（E/Esc）':'結束遊玩（E）';
     return;
   }
   if(riding){
     rideBtn.style.display='block';
     rideBtn.textContent='下車（E）';
+    return;
+  }
+  var wd=nearWCDoor();
+  if(wd){
+    rideBtn.style.display='block';
+    rideBtn.textContent=(wd.target?'關門':'開門')+'（E）';
     return;
   }
   var v=nearVehicle();
@@ -2688,6 +3127,8 @@ function frame(now){
      through walls/glass/cabinets/ceiling/floor, and recovers
      smoothly when the obstruction clears. */
   var fx=sy,fz=-cy;
+  var maiCam=updateMaimaiFP(dt,now);
+  if(!maiCam){
   camDist+=(camDistTarget-camDist)*Math.min(1,dt*7);
   var horiz=Math.cos(camPitch),vert=Math.sin(camPitch);
   var tx=X(player.px),tz=Z(player.py),ty=riding?1.7:1.45+player.y*0.65;
@@ -2703,8 +3144,10 @@ function frame(now){
   camPos.lerp(want,Math.min(1,dt*14));
   camera.position.copy(camPos);
   camera.lookAt(tx+fx*0.9,ty,tz+fz*0.9);
+  }
   updateDayNight(dt);
   updateAutoDoor(dt);
+  updateWCDoors(dt,now);
   updateRidePrompt();
   if(typeof mpTick==='function')mpTick(now/1000,dt);
   var mapOpen=full.classList.contains('open');
@@ -2715,7 +3158,7 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.9.4',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.9.5',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -2730,12 +3173,23 @@ window.__store1={version:'v0.9.4',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     .filter(Boolean);},
   rideBtnText:function(){return rideBtn.style.display==='none'?
     '':rideBtn.textContent;},mpReady:function(){return mpReady;},get gameMinutes(){return gameMinutes;},setGameTime:function(m){gameMinutes=((m%1440)+1440)%1440;applyDayNight();},emote:function(id){triggerEmote(id);},chatBubble:function(t){mpShowBubble(null,t);},setNick:function(n){mpNick=n;mpDrawName(mpSelfName,mpNick,'#ff8fd8');},get emoteId(){return localAvatar.emoteId||0;},
+  get maiFP(){return {active:maiFP.active,blend:+maiFP.blend.toFixed(2),
+    seq:maiFP.seq,lastTap:maiFP.lastTap,
+    handL:maiFP.hands.L.pos.toArray().map(function(n){return +n.toFixed(2);}),
+    handR:maiFP.hands.R.pos.toArray().map(function(n){return +n.toFixed(2);}),
+    rings:maiFP.rings.length};},
+  maiTap:function(side,u,v){maiTapNorm(side,u,v);},
+  wcDoors:function(){return wcDoors.map(function(w){
+    return {label:w.def.label,target:w.target,
+      amt:+w.amt.toFixed(2),loaded:w.loaded,
+      leafDeg:w.leaf?Math.round(w.leaf.rotation.y*180/Math.PI):null};});},
+  toggleDoor:function(i){toggleWCDoor(wcDoors[i]);},
   armPos:function(){if(!localAvatar.bones)return null;var o={};
     ['upper_armL','forearmL','upper_armR','forearmR','head'].forEach(function(k){
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.9.4 正式版] 遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，maimai 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・v12 佈局 34 件・載具可開進店裡・主角 2.0 公尺・動作與67');
+console.log('[靜音堂一號店 v0.9.5 正式版] maimai 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，maimai 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・v12 佈局 34 件・載具可開進店裡・主角 2.0 公尺・動作與67');
 })();
 </script>
 </body>
