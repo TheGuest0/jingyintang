@@ -132,12 +132,12 @@
 <button id="rideBtn" type="button"></button>
 <div id="coinFly">🪙</div>
 <canvas id="maiFull"></canvas>
-<div id="maiHint">點音符拍打（左右手都可以點整圈螢幕）・E / Esc 結束</div>
+<div id="maiHint">點／按住／滑動音符（左右手都可以點整圈螢幕）・E / Esc 結束</div>
 <div id="maiHud"><div id="maiAcc">100.00%</div><div id="maiScore">0000000</div></div>
 <div id="maiJudge"></div><div id="maiFastLate"></div>
 <div id="maiCount"></div>
 <div id="maiResult"><div id="maiResultCard">
-<div id="maiResTitle">miamia XD ・ NEON PUDDING ・ RESULT</div>
+<div id="maiResTitle">miamia XD ・ CRIMSON OVERDRIVE（測試譜面）・ RESULT</div>
 <div id="maiResGrade">S</div>
 <div id="maiResScore">0000000</div>
 <div id="maiResMeta">準確率 <span id="maiResAcc">100.00%</span>　最大連擊 <span id="maiResCombo">0</span></div>
@@ -1505,17 +1505,27 @@ function animateAvatar(av,phase,blend,airK,now,y){
           .addScaledVector(gg.normal,0.12);
         var tp=taps[sd],env=0,tgt=ready;
         if(tp){
-          /* frame-time age (capped per frame): on a slow
-             spectator device the palm still visibly reaches,
-             holds and returns instead of skipping the contact */
-          tp.age=(tp.age||0)+Math.min(50,rawDt);
-          env=maiTapEnv(tp.age);
-          if(env<=0&&tp.age>=950)taps[sd]=null;
-          else{
-            var hitP=tp.target?tp.target.clone():
+          if(tp.held){
+            /* v0.10.7: palm stays on the glass and follows the
+               pointer (HOLD / SLIDE tracing), synced per hand */
+            tp.age=400;env=1;
+            var hitP2=tp.target?tp.target.clone():
               maiTargetFromNorm(av.maiCab,tp.u,tp.v,av.maiSide||'L');
-            hitTargets[sd]=hitP.clone();
-            tgt=ready.lerp(hitP,env);
+            hitTargets[sd]=hitP2.clone();
+            tgt=hitP2;
+          }else{
+            /* frame-time age (capped per frame): on a slow
+               spectator device the palm still visibly reaches,
+               holds and returns instead of skipping the contact */
+            tp.age=(tp.age||0)+Math.min(50,rawDt);
+            env=maiTapEnv(tp.age);
+            if(env<=0&&tp.age>=950)taps[sd]=null;
+            else{
+              var hitP=tp.target?tp.target.clone():
+                maiTargetFromNorm(av.maiCab,tp.u,tp.v,av.maiSide||'L');
+              hitTargets[sd]=hitP.clone();
+              tgt=ready.lerp(hitP,env);
+            }
           }
         }
         targets[sd]=tgt;
@@ -1647,19 +1657,31 @@ if(isTouch){
 }
 var dragging=null;
 canvas.addEventListener('pointerdown',function(e){
-  if(maiFPActive()){maiTap(e.clientX,e.clientY);return;}
+  if(maiFPActive()){
+    var uv=maiClientToNorm(e.clientX,e.clientY);
+    if(uv)maiPointerDown(e.pointerId,uv.u,uv.v);
+    try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+    return;}
   if(isTouch&&e.clientX<window.innerWidth*0.42)return;
   dragging={id:e.pointerId,x:e.clientX,y:e.clientY};
   try{canvas.setPointerCapture(e.pointerId);}catch(err){}
 });
 canvas.addEventListener('pointermove',function(e){
+  if(maiFPActive()){
+    if(maiPointers[e.pointerId]){
+      var uv2=maiClientToNorm(e.clientX,e.clientY);
+      if(uv2)maiPointerMove(e.pointerId,uv2.u,uv2.v);}
+    return;}
   if(!dragging||e.pointerId!==dragging.id)return;
   camYaw+=(e.clientX-dragging.x)*0.0042;
   camPitch+=(e.clientY-dragging.y)*0.0032;
   camPitch=Math.max(0.05,Math.min(1.15,camPitch));
   dragging.x=e.clientX;dragging.y=e.clientY;
 });
-function endDrag(e){if(dragging&&e.pointerId===dragging.id)dragging=null;}
+function endDrag(e){
+  if(maiFPActive()&&maiPointers[e.pointerId])
+    maiPointerUp(e.pointerId);
+  if(dragging&&e.pointerId===dragging.id)dragging=null;}
 canvas.addEventListener('pointerup',endDrag);
 canvas.addEventListener('pointercancel',endDrag);
 canvas.addEventListener('wheel',function(e){
@@ -2262,7 +2284,8 @@ function mpOnMessage(msg){
       if(!tp||!isFinite(tp.seq))return;
       var sd=tp.s==='L'?'L':'R';
       r.lastTapSeqByHand=r.lastTapSeqByHand||{};
-      if(r.lastTapSeqByHand[sd]===tp.seq)return;
+      var isMove=r.lastTapSeqByHand[sd]===tp.seq;
+      if(isMove&&tp.phase==='down')return;
       r.lastTapSeqByHand[sd]=tp.seq;
       var mtu=Math.max(-1,Math.min(1,+tp.u||0));
       var mtv=Math.max(-1,Math.min(1,+tp.v||0));
@@ -2275,12 +2298,16 @@ function mpOnMessage(msg){
       else if(r.av.maiCab)
         tgt=maiTargetFromNorm(r.av.maiCab,mtu,mtv,cabSide);
       r.av.maiTaps=r.av.maiTaps||{};
+      var prevTap=r.av.maiTaps[sd];
       r.av.maiTaps[sd]={side:sd,u:mtu,v:mtv,hit:tp.hit?1:0,
-        target:tgt,since:performance.now()};
+        target:tgt,since:performance.now(),
+        held:tp.down?1:0,
+        age:tp.down?400:(prevTap&&prevTap.held?665:0)};
       r.av.maiTap=r.av.maiTaps[sd];
-      maiRemoteTapFx(r,mtu,mtv,tp.hit);
-      if(r.playCab&&PLAY_TYPES[r.playCab.model]==='maimai')
-        maiSpawnRingAt(r.playCab,mtu,mtv,cabSide,tp.hit);
+      if(!isMove){
+        maiRemoteTapFx(r,mtu,mtv,tp.hit);
+        if(r.playCab&&PLAY_TYPES[r.playCab.model]==='maimai')
+          maiSpawnRingAt(r.playCab,mtu,mtv,cabSide,tp.hit);}
     });
     var em=msg.e|0;
     if(em>=1&&em<=7&&r.av.emoteId!==em)playEmote(r.av,em,performance.now());
@@ -3139,7 +3166,7 @@ function maiSubDraw(o){
   var durTxt=Math.floor(dur/60)+':'+
     ('0'+Math.round(dur%60)).slice(-2);
   var notesN=(typeof maiChartBuild==='function')?
-    maiChartBuild().length:206;
+    maiChartBuild().length:190; /* cached parse, cheap */
   g.textAlign='left';g.textBaseline='middle';
   g.fillStyle='#ff8fd8';g.font='800 34px system-ui,sans-serif';
   g.fillText('miamia XD',28,36);
@@ -3181,13 +3208,16 @@ function maiSubDraw(o){
    (WebAudio time), a note timeline, timing judgement and a
    result screen. The chart/audio below are maimai-specific;
    other cabinets can reuse maiSongClock/judge windows later.
-   Original track "NEON PUDDING" composed in code (melody /
-   bass / drums synthesised, no sampled or licensed music).
+   TEST CHART (user 2026-12-22: "如果玩法建好就先做一個
+   測試譜面讓我玩玩看"): CRIMSON OVERDRIVE front section,
+   BPM 200, offset 0.25s, 40 bars (~48s), low-medium density,
+   sequential showcase. Formal chart by 布蕾德 later; final
+   track/difficulty for the user to approve.
    Tap notes radiate from the disc centre to the 8-direction
    judgement ring; Touch notes are tapped inside the disc. */
-var MAI_SONG={title:'NEON PUDDING',bpm:142,bars:40};
+var MAI_SONG={title:'CRIMSON OVERDRIVE（測試譜面）',bpm:200,bars:31,offset:0.25,audio:'assets/crimson-overdrive.mp3'};
 MAI_SONG.beat=60/MAI_SONG.bpm;
-MAI_SONG.duration=MAI_SONG.bars*4*MAI_SONG.beat;
+MAI_SONG.duration=MAI_SONG.offset+MAI_SONG.bars*4*MAI_SONG.beat;
 var MAI_JUDGE={perfect:0.05,great:0.10,good:0.18};
 var maiSong=null;
 /* Judgement ring rebuilt around the user's outline
@@ -3207,44 +3237,480 @@ var maiOutlineImg=new Image(),maiOutlineReady=false;
 maiOutlineImg.onload=function(){maiOutlineReady=true;
   if(maiSong)maiSongDraw();};
 maiOutlineImg.src='assets/outline.png';
-function maiChartBuild(){
-  /* deterministic chart, aligned to the beat grid */
-  var seed=20261222;
-  function rnd(){seed=(seed*1103515245+12345)%2147483648;
-    return seed/2147483648;}
-  var notes=[],beat=MAI_SONG.beat,dir=Math.floor(rnd()*8);
-  function stepDir(){var d=[-2,-1,-1,1,1,2,3][Math.floor(rnd()*7)];
-    dir=((dir+d)%8+8)%8;return dir;}
-  function tap(bar,bt){notes.push({t:(bar*4+bt)*beat,type:'tap',
-    dir:stepDir(),judged:null});}
-  function touch(bar,bt){
-    var a=rnd()*Math.PI*2,r=0.38+rnd()*0.28;
-    notes.push({t:(bar*4+bt)*beat,type:'touch',
-      x:Math.cos(a)*r,y:Math.sin(a)*r,judged:null});}
-  var bar;
-  for(bar=1;bar<4;bar++){tap(bar,0);tap(bar,2);}          /* intro */
-  for(bar=4;bar<12;bar++){                                /* verse */
-    tap(bar,0);tap(bar,1);tap(bar,2);tap(bar,3);
-    if(bar%2===1)tap(bar,3.5);}
-  for(bar=12;bar<20;bar++){                               /* touch section */
-    tap(bar,0);touch(bar,1);tap(bar,2);touch(bar,3);
-    if(bar%2===0)tap(bar,1.5);else tap(bar,3.5);}
-  for(bar=20;bar<28;bar++){                               /* chorus */
-    tap(bar,0);tap(bar,0.5);tap(bar,1);tap(bar,2);
-    tap(bar,2.5);tap(bar,3);
-    if(bar%4===3){var d0=dir;notes.push({t:(bar*4+3.5)*beat,
-      type:'tap',dir:(d0+4)%8,judged:null});tap(bar,3.5);}}
-  for(bar=28;bar<36;bar++){                               /* bridge */
-    tap(bar,0);touch(bar,0.5);tap(bar,1.5);touch(bar,2);
-    tap(bar,3);if(bar%2===1)tap(bar,3.75);}
-  for(bar=36;bar<40;bar++){                               /* finale */
-    tap(bar,0);tap(bar,0.5);tap(bar,1);tap(bar,1.5);
-    tap(bar,2);tap(bar,3);touch(bar,3.5);}
+/* ============================================================
+   miamia XD engine REBUILT (v0.10.7, user decision 2026-12-22
+   "把現有的打掉重做 判定環不動" + "連譜面/歌曲一起重做"):
+   the old procedural chart, click-only judge and the old song
+   are discarded with no switch-back. Architecture follows the
+   MajdataPlay (https://github.com/TeamMajdata/MajdataPlay,
+   GPL-3.0; user accepted GPL-3.0 2026-12-22): gameplay code
+   ported/adapted from its C# sources to JS -- slide shape
+   semantics from Scenes/Game/Misc/Parsing/
+   SimaiSlideTranslator.cs (< > upper/lower-half rule,
+   p/pp counter-clockwise, q/qq clockwise, shape validity),
+   slide judge-area concept from Scenes/Game/Utils/
+   SlideTables.cs, module split SimaiParser / ChartModel /
+   AudioClock /
+   InputPanel / NoteRenderer / JudgeEngine / ScoreResult /
+   SpectateSync, each section below. The judgement ring is
+   UNCHANGED: user outline unrotated, 8 dots, lane 1 upper
+   right clockwise. Final goal: full simai support; phase 1
+   core here, BREAK/EX/firework judgement+visuals phase 2
+   (parser/data model already carry them).
+   ============================================================
+   ---- SimaiParser ----
+   Chart source is embedded simai text for the new original
+   song. Parser supports (BPM)
+   changes, {n} division, {#sec}, TAP/HOLD/TOUCH A-E/TOUCH
+   HOLD/SLIDE all shapes (- ^ < > v s z p q pp qq V w),
+   chains, same-start '*', EACH '/' + omitted-slash taps,
+   modifiers b/x/f (parsed/stored; BREAK/EX/firework visuals
+   are phase 2), || comments, E end, slide-only BPM
+   [bpm#x:y] and second forms [#s] [bpm#s] [tame##slide].
+   Parse errors are collected with line/column, never swallowed. */
+var MAI_SIMAI=[
+'// CRIMSON OVERDRIVE test chart v0.10.7 (BPM 200, offset 0.25s, 124 beats ~37s)',
+'// prepared chart: TAP 8dir / EACH / HOLD / TOUCH A-E / TOUCH HOLD / SLIDE all shapes',
+'(200){4}',
+',,,,',
+'1,2,3,4,5,6,7,8,',
+'8,7,6,5,4,3,2,1,',
+'1/5,2/6,3/7,4/8,5/1,6/2,7/3,8/4,',
+'1h[2:1],,,,5h[2:1],,,,',
+'A1,B2,C,D3,E4,A5,B6,E7,',
+'Ch[2:1],,,,A1h[2:1],,,,',
+'1-5[2:1],,,,3-7[2:1],,,,',
+'1^3[2:1],,,,5^7[2:1],,,,',
+'1<5[2:1],,,,1>5[2:1],,,,',
+'1v4[2:1],,,,1s5[2:1],,,,',
+'5z1[2:1],,,,1p5[2:1],,,,',
+'1q5[2:1],,,,1w5[2:1],,,,',
+'1pp5[2:1],,,,5qq1[2:1],,,,',
+'1V35[2:1],,,,8-4-6^1[2:1],,,,',
+'8-6[2:1]*-3[2:1],,,,',
+'1h[4:1]/5h[4:1],,,,',
+'E'].join('\n');
+/* ---- ChartModel (sensor map + slide geometry) ---- */
+function maiSensorXY(sensor){
+  if(sensor==='C')return {x:0,y:0};
+  var zone=sensor[0],dir=(+sensor[1])-1;
+  var r={A:0.88,B:0.55,D:0.88,E:0.68}[zone];
+  var a=maiLaneAng(dir)-((zone==='D'||zone==='E')?Math.PI/8:0);
+  return {x:Math.cos(a)*r,y:Math.sin(a)*r};
+}
+function maiParseSimai(text){
+  var notes=[],errors=[],i=0,bpm=120,div=4,unitSec=null;
+  var beatPos=0,timePos=0,groupSeq=0;
+  function lineCol(idx){
+    var pre=text.slice(0,idx),lines=pre.split('\n');
+    return {line:lines.length,col:lines[lines.length-1].length+1};}
+  function err(idx,msg){var lc=lineCol(idx);
+    errors.push({line:lc.line,col:lc.col,msg:msg});}
+  function durBeats(x,y){return 4*y/x;}
+  function parseBracket(idx){
+    /* [x:y] [bpm#x:y] [#sec] [bpm#sec] [tameSec##slideSec] */
+    var end=text.indexOf(']',idx);
+    if(end<0){err(idx,'missing ]');return null;}
+    var body=text.slice(idx+1,end),out={next:end+1};
+    var m;
+    if(m=body.match(/^([\d.]+)##([\d.]+)$/)){
+      out.tameSec=+m[1];out.slideSec=+m[2];
+    }else if(m=body.match(/^#([\d.]+)$/)){
+      out.sec=+m[1];
+    }else if(m=body.match(/^([\d.]+)#(\d+):(\d+)$/)){
+      out.bpm=+m[1];out.beats=durBeats(+m[2],+m[3]);
+    }else if(m=body.match(/^([\d.]+)#([\d.]+)$/)){
+      out.bpm=+m[1];out.sec=+m[2];
+    }else if(m=body.match(/^(\d+):(\d+)$/)){
+      out.beats=durBeats(+m[1],+m[2]);
+    }else{err(idx,'bad duration ['+body+']');return null;}
+    return out;
+  }
+  function mods(idx){
+    var o={next:idx};
+    while(idx<text.length&&'bxf'.indexOf(text[idx])>=0){
+      if(text[idx]==='b')o.break=true;
+      if(text[idx]==='x')o.ex=true;
+      if(text[idx]==='f')o.firework=true;
+      idx++;}
+    o.next=idx;return o;
+  }
+  var SHAPES=['pp','qq','-','^','<','>','v','s','z','p','q','V','w'];
+  function shapeAt(idx){
+    for(var k=0;k<SHAPES.length;k++)
+      if(text.substr(idx,SHAPES[k].length)===SHAPES[k])
+        return SHAPES[k];
+    return null;
+  }
+  /* shape validity ported from MajdataPlay
+     SimaiSlideTranslator.cs (GPL-3.0) */
+  function validSlide(idx,shape,from,to,via){
+    var d=((to-from)%8+8)%8;
+    if(shape==='-'&&(d<2||d>6)){
+      err(idx,'slide - end must not be adjacent/same');return false;}
+    if(shape==='^'&&(d===0||d===4)){
+      err(idx,'slide ^ end invalid');return false;}
+    if(shape==='v'&&d===4){
+      err(idx,'slide v end must not be opposite');return false;}
+    if((shape==='s'||shape==='z'||shape==='w')&&d!==4){
+      err(idx,'slide '+shape+' end must be opposite');return false;}
+    if(shape==='V'&&via!=null){
+      var dv=((via-from)%8+8)%8;
+      if(dv!==2&&dv!==6){
+        err(idx,'slide V turn must be 2 keys away');return false;}
+      var ok=dv===6?(d>=1&&d<=4):d>=4;
+      if(!ok){err(idx,'slide V end unreachable');return false;}
+    }
+    return true;
+  }
+  /* parse one note (not EACH separator); returns next index */
+  function parseNote(idx,group){
+    var startIdx=idx,ch=text[idx];
+    var pre={};
+    while(idx<text.length&&'$@?!'.indexOf(text[idx])>=0){
+      if(text[idx]==='$')pre.starForce=(pre.starForce||0)+1;
+      if(text[idx]==='@')pre.circleStart=true;
+      if(text[idx]==='?'||text[idx]==='!')pre.noStar=text[idx];
+      idx++;}
+    ch=text[idx];
+    /* TOUCH sensor */
+    if(ch>='A'&&ch<='E'){
+      var sensor=ch;idx++;
+      if(ch==='C'){if(text[idx]==='1'||text[idx]==='2')idx++;}
+      else{
+        if(!(text[idx]>='1'&&text[idx]<='8')){
+          err(startIdx,'touch zone '+ch+' needs 1-8');return idx;}
+        sensor+=text[idx];idx++;}
+      var xy=maiSensorXY(sensor);
+      var m1=mods(idx);idx=m1.next;
+      if(text[idx]==='h'){
+        idx++;var m2=mods(idx);idx=m2.next;
+        var dur=0;
+        if(text[idx]==='['){var br=parseBracket(idx);
+          if(!br)return text.length;idx=br.next;
+          dur=br.sec!=null?br.sec:(br.beats||0)*60/(br.bpm||bpm);}
+        var m3=mods(idx);idx=m3.next;
+        notes.push({t:timePos,beat:beatPos,type:'touchHold',
+          sensor:sensor,x:xy.x,y:xy.y,dur:dur,
+          break:!!(m1.break||m2.break||m3.break),
+          ex:!!(m1.ex||m2.ex||m3.ex),
+          firework:!!(m1.firework||m2.firework||m3.firework),
+          eachGroup:group,judged:null});
+      }else{
+        notes.push({t:timePos,beat:beatPos,type:'touch',
+          sensor:sensor,x:xy.x,y:xy.y,
+          break:!!m1.break,ex:!!m1.ex,firework:!!m1.firework,
+          eachGroup:group,judged:null});
+      }
+      return idx;
+    }
+    if(!(ch>='1'&&ch<='8')){
+      err(startIdx,'unknown note "'+ch+'"');return idx+1;}
+    var dir=(+ch)-1;idx++;
+    while(idx<text.length&&'$@?!'.indexOf(text[idx])>=0){
+      if(text[idx]==='$')pre.starForce=(pre.starForce||0)+1;
+      if(text[idx]==='@')pre.circleStart=true;
+      if(text[idx]==='?'||text[idx]==='!')pre.noStar=text[idx];
+      idx++;}
+    var sm=mods(idx);idx=sm.next;
+    /* SLIDE */
+    if(shapeAt(idx)){
+      var branches=[],first=true;
+      while(first||text[idx]==='*'){
+        if(!first)idx++; /* consume * */
+        first=false;
+        var segments=[],from=dir;
+        while(shapeAt(idx)){
+          var shape=shapeAt(idx),shapeIdx=idx;idx+=shape.length;
+          var via=null;
+          if(shape==='V'){
+            if(!(text[idx]>='1'&&text[idx]<='8')){
+              err(shapeIdx,'V slide needs reflection point');
+              return idx;}
+            via=(+text[idx])-1;idx++;}
+          if(!(text[idx]>='1'&&text[idx]<='8')){
+            err(shapeIdx,'slide '+shape+' needs end 1-8');
+            return idx;}
+          var to=(+text[idx])-1;idx++;
+          validSlide(shapeIdx,shape,from,to,via);
+          segments.push({shape:shape,from:from,to:to,via:via});
+          from=to;
+          if(text[idx]==='['||text[idx]==='*'||
+             text[idx]===','||text[idx]==='/'||idx>=text.length)
+            break;
+        }
+        if(segments.length>1&&segments.some(function(sg){
+            return sg.shape==='w';}))
+          err(startIdx,'w slide cannot be chained');
+        var tame=60/bpm,slideDur=60/bpm;
+        if(text[idx]==='['){
+          var br2=parseBracket(idx);
+          if(!br2)return text.length;idx=br2.next;
+          if(br2.tameSec!=null){tame=br2.tameSec;
+            slideDur=br2.slideSec;}
+          else if(br2.bpm){tame=60/br2.bpm;
+            slideDur=br2.sec!=null?br2.sec:br2.beats*60/br2.bpm;}
+          else if(br2.sec!=null)slideDur=br2.sec;
+          else slideDur=br2.beats*60/bpm;
+        }else err(idx,'slide needs [x:y] duration');
+        var em=mods(idx);idx=em.next;
+        branches.push({segments:segments,tame:tame,dur:slideDur,
+          break:!!em.break});
+      }
+      if(!pre.noStar)
+        notes.push({t:timePos,beat:beatPos,type:'tap',dir:dir,
+          star:!pre.circleStart,starForce:pre.starForce||0,
+          circleStart:!!pre.circleStart,
+          break:!!sm.break,ex:!!sm.ex,
+          eachGroup:group,judged:null});
+      branches.forEach(function(br3){
+        notes.push({t:timePos,beat:beatPos,type:'slide',dir:dir,
+          segments:br3.segments,tame:br3.tame,dur:br3.dur,
+          slideStart:timePos+br3.tame,
+          slideEnd:timePos+br3.tame+br3.dur,
+          break:br3.break,noStar:pre.noStar||null,
+          starForce:pre.starForce||0,
+          circleStart:!!pre.circleStart,
+          eachGroup:group,judged:null});
+      });
+      return idx;
+    }
+    /* HOLD */
+    if(text[idx]==='h'){
+      idx++;var hm=mods(idx);idx=hm.next;
+      var hdur=0;
+      if(text[idx]==='['){var br4=parseBracket(idx);
+        if(!br4)return text.length;idx=br4.next;
+        hdur=br4.sec!=null?br4.sec:(br4.beats||0)*60/(br4.bpm||bpm);}
+      var hm2=mods(idx);idx=hm2.next;
+      notes.push({t:timePos,beat:beatPos,type:'hold',dir:dir,
+        dur:hdur,break:!!(sm.break||hm.break||hm2.break),
+        ex:!!(sm.ex||hm.ex||hm2.ex),
+        firework:!!(sm.firework||hm.firework||hm2.firework),
+        eachGroup:group,judged:null});
+      return idx;
+    }
+    /* TAP (omitted-slash EACH handled by caller loop) */
+    notes.push({t:timePos,beat:beatPos,type:'tap',dir:dir,
+      star:!!pre.starForce,starForce:pre.starForce||0,
+      circleStart:!!pre.circleStart,
+      break:!!sm.break,ex:!!sm.ex,firework:!!sm.firework,
+      eachGroup:group,judged:null});
+    return idx;
+  }
+  while(i<text.length){
+    var c=text[i];
+    if(c===' '||c==='\t'||c==='\r'||c==='\n'){i++;continue;}
+    if(text.substr(i,2)==='||'||text.substr(i,2)==='//'){
+      var nl=text.indexOf('\n',i);i=nl<0?text.length:nl+1;continue;}
+    if(c==='E'&&!(text[i+1]>='1'&&text[i+1]<='8')){i++;break;}
+    if(c==='('){
+      var close=text.indexOf(')',i);
+      if(close<0){err(i,'missing )');break;}
+      var bv=parseFloat(text.slice(i+1,close));
+      if(!(bv>0))err(i,'bad BPM');else bpm=bv;
+      i=close+1;continue;}
+    if(c==='{'){
+      var close2=text.indexOf('}',i);
+      if(close2<0){err(i,'missing }');break;}
+      var body=text.slice(i+1,close2);
+      if(body[0]==='#'){unitSec=parseFloat(body.slice(1));
+        if(!(unitSec>0))err(i,'bad {#sec}');}
+      else{div=parseFloat(body);unitSec=null;
+        if(!(div>0))err(i,'bad {n}');}
+      i=close2+1;continue;}
+    if(c===','){
+      var stepBeats=4/div;
+      beatPos+=stepBeats;
+      timePos+=unitSec!=null?unitSec:stepBeats*60/bpm;
+      i++;continue;}
+    /* one comma-slot: notes separated by / or `, or omitted-
+       slash consecutive taps */
+    var group=++groupSeq,guard=0,pseudo=false;
+    while(i<text.length&&guard++<32){
+      var before=i,noteStart=notes.length;
+      i=parseNote(i,group);
+      if(pseudo)for(var pn=noteStart;pn<notes.length;pn++){
+        notes[pn].t+=0.001;notes[pn].pseudoEach=true;}
+      if(i===before){err(i,'cannot parse');i++;}
+      while(text[i]===' '||text[i]==='\t')i++;
+      if(text[i]==='/'){i++;continue;}
+      if(text[i]==='`'){i++;pseudo=true;continue;}
+      if(text[i]>='1'&&text[i]<='8')continue; /* 12 = 1/2 */
+      break;
+    }
+    if(text[i]!==','&&i<text.length&&
+       !(text[i]==='E'&&!(text[i+1]>='1'&&text[i+1]<='8')))
+      err(i,'expected comma after note, got "'+text[i]+'"');
+  }
+  /* each/both flags + units */
+  var counts={};
+  notes.forEach(function(n){counts[n.eachGroup]=
+    (counts[n.eachGroup]||0)+1;});
+  var units=0;
+  var pseudoGroups={};
+  notes.forEach(function(n){
+    if(n.pseudoEach)pseudoGroups[n.eachGroup]=true;});
+  notes.forEach(function(n){
+    n.both=counts[n.eachGroup]>1&&!pseudoGroups[n.eachGroup];
+    n.units=(n.type==='hold'||n.type==='touchHold')?
+      (n.dur>0?2:1):1;
+    units+=n.units;
+    if(n.type==='slide')maiSlidePrepare(n);
+  });
   notes.sort(function(a,b){return a.t-b.t;});
+  return {notes:notes,errors:errors,units:units,bpm:bpm};
+}
+/* slide path geometry in disc-normalised coords (ring r=0.88).
+   Direction semantics ported from MajdataPlay
+   SimaiSlideTranslator.cs (GPL-3.0): '>' turns clockwise
+   when the start key is on the upper half (keys 7,8,1,2),
+   counter-clockwise otherwise; '<' is the opposite;
+   p/pp counter-clockwise, q/qq clockwise (P=CCW, Q=CW).
+   Lane angles decrease clockwise, so CW = decreasing
+   math angle. */
+function maiLanePt(dir,r){
+  var a=maiLaneAng(dir);r=r==null?0.88:r;
+  return {x:Math.cos(a)*r,y:Math.sin(a)*r};
+}
+function maiSegPoints(seg){
+  var pts=[],k,N=48;
+  var A=maiLanePt(seg.from),B=maiLanePt(seg.to);
+  var a0=maiLaneAng(seg.from),a1=maiLaneAng(seg.to);
+  function arc(dirSign){
+    var d=a1-a0;
+    if(dirSign>0){while(d<=0)d+=Math.PI*2;while(d>Math.PI*2)d-=Math.PI*2;}
+    else{while(d>=0)d-=Math.PI*2;while(d<-Math.PI*2)d+=Math.PI*2;}
+    for(k=0;k<=N;k++){var a=a0+d*k/N;
+      pts.push({x:Math.cos(a)*0.88,y:Math.sin(a)*0.88});}
+  }
+  function line(p,q,n){
+    for(k=0;k<=n;k++)pts.push({x:p.x+(q.x-p.x)*k/n,
+      y:p.y+(q.y-p.y)*k/n});
+  }
+  function bez(p,c1,c2,q){
+    for(k=0;k<=N;k++){var t=k/N,u=1-t;
+      pts.push({x:u*u*u*p.x+3*u*u*t*c1.x+3*u*t*t*c2.x+t*t*t*q.x,
+        y:u*u*u*p.y+3*u*u*t*c1.y+3*u*t*t*c2.y+t*t*t*q.y});}
+  }
+  var sh=seg.shape;
+  if(sh==='-')line(A,B,N);
+  else if(sh==='^'){
+    var d=a1-a0;
+    while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;
+    arc(d>=0?1:-1);
+  }
+  else if(sh==='<'||sh==='>'){
+    var upper=(seg.from===6||seg.from===7||seg.from===0||seg.from===1);
+    var cw=(sh==='>')===upper;
+    if(seg.from===seg.to){ /* full circle */
+      for(k=0;k<=N;k++){var aa=a0+(cw?-1:1)*Math.PI*2*k/N;
+        pts.push({x:Math.cos(aa)*0.88,y:Math.sin(aa)*0.88});}
+    }else arc(cw?-1:1);
+  }
+  else if(sh==='v'){line(A,{x:0,y:0},N/2);
+    var tail=[];for(k=1;k<=N/2;k++)tail.push(
+      {x:B.x*k/(N/2),y:B.y*k/(N/2)});pts=pts.concat(tail);}
+  else if(sh==='V'){var Vp=maiLanePt(seg.via);
+    line(A,Vp,N/2);var t2=[];
+    for(k=1;k<=N/2;k++)t2.push({x:Vp.x+(B.x-Vp.x)*k/(N/2),
+      y:Vp.y+(B.y-Vp.y)*k/(N/2)});pts=pts.concat(t2);}
+  else if(sh==='s'||sh==='z'){
+    var px=-(B.y-A.y),py=(B.x-A.x),pl=Math.hypot(px,py)||1;
+    px/=pl;py/=pl;var sgn=sh==='s'?1:-1;
+    bez(A,{x:A.x*0.15+px*0.62*sgn,y:A.y*0.15+py*0.62*sgn},
+          {x:B.x*0.15-px*0.62*sgn,y:B.y*0.15-py*0.62*sgn},B);
+  }
+  else if(sh==='p'||sh==='q'||sh==='pp'||sh==='qq'){
+    var cw=(sh==='q'||sh==='qq');
+    var dd=a1-a0;
+    if(cw){while(dd>=0)dd-=Math.PI*2;}
+    else{while(dd<=0)dd+=Math.PI*2;}
+    var dip=(sh==='pp'||sh==='qq')?0.88:0.48;
+    for(k=0;k<=N;k++){var t2=k/N,a=a0+dd*t2;
+      var r=0.88-dip*Math.sin(Math.PI*t2);
+      pts.push({x:Math.cos(a)*r,y:Math.sin(a)*r});}
+  }
+  else if(sh==='w')line(A,B,N); /* fan handled in prepare */
+  return pts;
+}
+function maiSlidePrepare(n){
+  var paths=[];
+  if(n.segments.length===1&&n.segments[0].shape==='w'){
+    var seg=n.segments[0],A=maiLanePt(seg.from);
+    [-1,0,1].forEach(function(off){
+      var B=maiLanePt((seg.to+off+8)%8),pts=[];
+      for(var k=0;k<=48;k++){var t=k/48,u=1-t;
+        var cx=A.x*0.25,cy=A.y*0.25;
+        pts.push({x:u*u*A.x+2*u*t*cx+t*t*B.x,
+          y:u*u*A.y+2*u*t*cy+t*t*B.y});}
+      paths.push(pts);});
+  }else{
+    var all=[];
+    n.segments.forEach(function(seg,si){
+      var pts=maiSegPoints(seg);
+      if(si>0)pts=pts.slice(1);
+      all=all.concat(pts);});
+    paths.push(all);
+  }
+  n.paths=paths;
+  n.checkpoints=paths.map(function(pts){
+    var cps=[],acc=0,next=0.10;
+    for(var k=1;k<pts.length;k++){
+      acc+=Math.hypot(pts[k].x-pts[k-1].x,pts[k].y-pts[k-1].y);
+      if(acc>=next){cps.push({x:pts[k].x,y:pts[k].y,cleared:false});
+        next+=0.12;}}
+    var last=pts[pts.length-1];
+    if(!cps.length||Math.hypot(last.x-cps[cps.length-1].x,
+        last.y-cps[cps.length-1].y)>0.05)
+      cps.push({x:last.x,y:last.y,cleared:false});
+    return cps;});
+  n.cpTotal=n.checkpoints.reduce(function(a,c){return a+c.length;},0);
+  n.cpNext=n.checkpoints.map(function(){return 0;});
+  n.cpCleared=0;
+}
+function maiSlidePointAt(n,frac){
+  var pts=n.paths[Math.floor(n.paths.length/2)];
+  var total=0,lens=[0];
+  for(var k=1;k<pts.length;k++){
+    total+=Math.hypot(pts[k].x-pts[k-1].x,pts[k].y-pts[k-1].y);
+    lens.push(total);}
+  var target=Math.max(0,Math.min(1,frac))*total;
+  for(k=1;k<pts.length;k++)if(lens[k]>=target){
+    var seg=lens[k]-lens[k-1]||1,t=(target-lens[k-1])/seg;
+    return {x:pts[k-1].x+(pts[k].x-pts[k-1].x)*t,
+      y:pts[k-1].y+(pts[k].y-pts[k-1].y)*t};}
+  return pts[pts.length-1];
+}
+var maiChartCache=null;
+function maiChartBuild(){
+  if(!maiChartCache){
+    maiChartCache=maiParseSimai(MAI_SIMAI);
+    if(maiChartCache.errors.length)
+      console.warn('[miamia simai] parse errors',
+        maiChartCache.errors);
+  }
+  /* fresh mutable copy per play / spectator replay */
+  var notes=JSON.parse(JSON.stringify(maiChartCache.notes));
+  notes.forEach(function(n){
+    n.t+=MAI_SONG.offset;
+    if(n.slideStart!=null)n.slideStart+=MAI_SONG.offset;
+    if(n.slideEnd!=null)n.slideEnd+=MAI_SONG.offset;
+    if(n.type==='slide')maiSlidePrepare(n);});
   return notes;
 }
+function maiChartUnits(notes){
+  return notes.reduce(function(a,n){return a+(n.units||1);},0);
+}
+function maiNoteEnd(n){
+  if(n.type==='slide')return n.slideEnd;
+  if(n.dur)return n.t+n.dur;
+  return n.t;
+}
+
 function maiNoteXY(n){
-  if(n.type==='touch')return {x:n.x,y:n.y};
+  if(n.type==='touch'||n.type==='touchHold')
+    return {x:n.x,y:n.y};
   var a=maiLaneAng(n.dir);
   return {x:Math.cos(a)*0.88,y:Math.sin(a)*0.88};
 }
@@ -3254,15 +3720,37 @@ function maiSongAudio(){
   if(coinAudio.state==='suspended')coinAudio.resume();
   return coinAudio;
 }
-/* original composition: Am - F - C - G family progression,
-   A-minor pentatonic lead phrase, synth bass + drums */
-var MAI_CHORDS=[[110,261.63,329.63,440],[87.31,174.61,220,349.23],
-  [130.81,261.63,329.63,392],[98,196,246.94,392],
-  [82.41,164.81,246.94,329.63],[87.31,174.61,220,349.23],
-  [98,196,246.94,392],[110,261.63,329.63,440]];
-var MAI_LEAD=[0,-1,3,-1,5,-1,3,2, 0,-1,-1,3,5,7,5,3,
-              8,-1,7,5,3,-1,2,3, 5,-1,3,2,0,-1,-1,-1];
-var MAI_SCALE=[440,523.25,587.33,659.25,783.99,880,1046.5,1174.7,1318.5];
+/* ---- AudioClock: CRIMSON OVERDRIVE mp3 (original track,
+   BPM 200, first beat offset 0.25s; test chart uses the
+   front 31 bars, ~37s, then fades out) ---- */
+var maiAudioBuf=null,maiAudioLoading=false;
+function maiLoadAudio(){
+  if(maiAudioBuf||maiAudioLoading)return;
+  maiAudioLoading=true;
+  fetch(MAI_SONG.audio).then(function(r){return r.arrayBuffer();})
+   .then(function(ab){
+     var ctx=maiSongAudio();
+     return ctx.decodeAudioData(ab);})
+   .then(function(buf){maiAudioBuf=buf;maiAudioLoading=false;
+     if(maiSong&&!maiSong.src)maiStartAudioSrc(maiSong);})
+   .catch(function(e){maiAudioLoading=false;
+     console.warn('[miamia] audio load failed',e);});
+}
+function maiStartAudioSrc(s){
+  if(!maiAudioBuf||s.src)return;
+  var ctx=s.ctx,src=ctx.createBufferSource();
+  src.buffer=maiAudioBuf;
+  var g=ctx.createGain();g.gain.value=0.9;
+  var end=s.startTime+MAI_SONG.duration;
+  g.gain.setValueAtTime(0.9,Math.max(ctx.currentTime,end-1.2));
+  g.gain.linearRampToValueAtTime(0.0001,end);
+  src.connect(g);g.connect(s.master);
+  var when=Math.max(ctx.currentTime,s.startTime);
+  src.start(when,Math.max(0,when-s.startTime));
+  try{src.stop(end+0.1);}catch(e){}
+  s.src=src;
+}
+maiLoadAudio();
 function maiTone(ctx,dest,freq,t,dur,type,vol,slideTo){
   var o=ctx.createOscillator(),g=ctx.createGain();
   o.type=type;o.frequency.setValueAtTime(freq,t);
@@ -3272,57 +3760,19 @@ function maiTone(ctx,dest,freq,t,dur,type,vol,slideTo){
   g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
   o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+0.05);
 }
-function maiNoise(ctx,dest,t,dur,vol,filterFreq,type){
-  var len=Math.max(1,(dur*ctx.sampleRate)|0);
-  var buf=ctx.createBuffer(1,len,ctx.sampleRate);
-  var d=buf.getChannelData(0);
-  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
-  var src=ctx.createBufferSource();src.buffer=buf;
-  var f=ctx.createBiquadFilter();f.type=type||'highpass';
-  f.frequency.value=filterFreq;
-  var g=ctx.createGain();g.gain.setValueAtTime(vol,t);
-  g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
-  src.connect(f);f.connect(g);g.connect(dest);src.start(t);
-}
-function maiScheduleStep(s,step){
-  var ctx=s.ctx,beat=MAI_SONG.beat,stepDur=beat/4;
-  var t=s.startTime+step*stepDur;
-  var bar=(step/16)|0,st=step%16;
-  var chord=MAI_CHORDS[((bar/2)|0)%MAI_CHORDS.length];
-  var chorus=bar>=20;
-  if(st%4===0)maiTone(ctx,s.master,150,t,0.16,'sine',0.55,48); /* kick */
-  if(st===4||st===12)maiNoise(ctx,s.master,t,0.14,0.20,1400,'bandpass'); /* snare */
-  if(st%2===0)maiNoise(ctx,s.master,t,0.04,st%4===2?0.10:0.05,7000); /* hat */
-  if(st%2===0){ /* bass eighth notes, root / octave */
-    var bf=chord[0]*(st%8===6?2:1);
-    maiTone(ctx,s.master,bf,t,stepDur*1.8,'sawtooth',0.11);
-    maiTone(ctx,s.master,bf/2,t,stepDur*1.8,'sine',0.16);}
-  if(bar>=1){ /* lead phrase, two-bar loop with variation */
-    var li=MAI_LEAD[(bar%2)*16+st];
-    if(li>=0){
-      var f=MAI_SCALE[li]*(chorus&&bar>=36?2:1);
-      maiTone(ctx,s.master,f,t,stepDur*1.9,'square',0.055);
-      maiTone(ctx,s.master,f*2,t,stepDur*1.2,'sine',0.028);}}
-  if(chorus&&st%2===1){ /* arp sparkle in the chorus */
-    var af=chord[1+(st>>1)%3]*2;
-    maiTone(ctx,s.master,af,t,stepDur*0.9,'triangle',0.035);}
-  if(st===0&&bar%2===0){ /* pad chord every two bars */
-    for(var i=1;i<4;i++)
-      maiTone(ctx,s.master,chord[i],t,beat*8,'triangle',0.022);}
-}
 function maiSongStart(o,side){
   maiSongStop(true);
   var ctx=maiSongAudio();
   var master=ctx.createGain();master.gain.value=0.85;
   var comp=ctx.createDynamicsCompressor();
   master.connect(comp);comp.connect(ctx.destination);
-  var notes=maiChartBuild();
-  /* presentation only: simultaneous notes get the yellow
-     "both" colour, as in MajdataPlay/maimai */
-  for(var bi=0;bi<notes.length;bi++)
-    notes[bi].both=(bi>0&&Math.abs(notes[bi].t-notes[bi-1].t)<0.001)||
-      (bi+1<notes.length&&Math.abs(notes[bi].t-notes[bi+1].t)<0.001);
+  var notes=maiChartBuild(); /* embedded simai (v0.10.7);
+     EACH notes already carry the yellow both flag */
   maiSong={o:o,side:side,ctx:ctx,master:master,notes:notes,
+    totalUnits:maiChartUnits(notes),
+    typeCounts:{hold:{perfect:0,great:0,good:0,miss:0},
+      slide:{perfect:0,great:0,good:0,miss:0},
+      touchHold:{perfect:0,great:0,good:0,miss:0}},
     effects:[],flash:[0,0,0,0,0,0,0,0],
     state:'count',startTime:ctx.currentTime+MAI_SONG.beat*4+0.15,
     step:0,timer:null,score:0,combo:0,maxCombo:0,
@@ -3333,14 +3783,7 @@ function maiSongStart(o,side){
   for(var i=0;i<4;i++)
     maiTone(ctx,master,i===3?1568:1046,
       maiSong.startTime-MAI_SONG.beat*(4-i),0.09,'sine',0.16);
-  maiSong.timer=setInterval(function(){
-    if(!maiSong)return;
-    var ahead=maiSong.ctx.currentTime+0.14;
-    var stepDur=MAI_SONG.beat/4,total=MAI_SONG.bars*16;
-    while(maiSong.step<total&&
-        maiSong.startTime+maiSong.step*stepDur<ahead){
-      maiScheduleStep(maiSong,maiSong.step);maiSong.step++;}
-  },27);
+  maiLoadAudio();maiStartAudioSrc(maiSong);
   /* dynamic picture on the played side's disc */
   if(o.screenMesh){
     var mesh=o.screenMesh.children.filter(function(m){
@@ -3358,7 +3801,9 @@ function maiSongStart(o,side){
   document.getElementById('maiResult').style.display='none';
   maiSongDraw();maiSongHud();
 }
+var maiPosOverride=null,maiAutoMode=null;
 function maiSongStop(silent){
+  maiPosOverride=null;maiAutoMode=null;maiPointers={};
   if(!maiSong){
     document.getElementById('maiHud').style.display='none';
     document.getElementById('maiResult').style.display='none';
@@ -3378,6 +3823,7 @@ function maiSongStop(silent){
   document.getElementById('maiFastLate').style.opacity='0';
 }
 function maiSongPos(){
+  if(maiPosOverride!=null)return maiPosOverride;
   return maiSong?maiSong.ctx.currentTime-maiSong.startTime:-99;
 }
 function maiSongAcc(){
@@ -3395,11 +3841,13 @@ function maiSongShowJudge(text,color,dt){
     fl.style.color=dt<0?'#37c8e8':'#ff5f7a';fl.style.opacity='1';
   }else fl.style.opacity='0';
 }
-function maiSongApplyJudge(kind,note,dt){
+function maiSongApplyJudge(kind,note,dt,part){
   var s=maiSong;s.counts[kind]++;s.judged++;
+  if(note&&s.typeCounts[note.type]&&part!=='head')
+    s.typeCounts[note.type][kind]++;
   var w={perfect:1,great:0.8,good:0.5,miss:0}[kind];
   s.weighted+=w;
-  s.score=Math.round(1000000*s.weighted/s.notes.length);
+  s.score=Math.round(1000000*s.weighted/(s.totalUnits||s.notes.length));
   if(kind==='miss'){s.combo=0;
     maiSongShowJudge('MISS','#9aa3b8',null);}
   else{s.combo++;s.maxCombo=Math.max(s.maxCombo,s.combo);
@@ -3411,25 +3859,27 @@ function maiSongApplyJudge(kind,note,dt){
     s.effects.push({x:256+xy.x*238,y:256-xy.y*238,
       t0:performance.now(),kind:kind,both:!!note.both});
     if(s.effects.length>24)s.effects.shift();
-    if(note.type==='tap')s.flash[note.dir]=performance.now();
+    if(note.dir!=null)s.flash[note.dir]=performance.now();
   }
   maiSongHud();
 }
 /* Click judgement: nearest note inside the timing window whose
    spot matches the tap (tap = direction sector near the ring,
    touch = inside its circle). Returns the judgement or ''. */
+/* ---- JudgeEngine ---- */
 function maiSongJudge(u,v){
   if(!maiSong||maiSong.state!=='playing')return '';
   var pos=maiSongPos(),best=null,bestCost=1e9;
   var tapAng=Math.atan2(v,u),tapRad=Math.hypot(u,v);
   for(var i=0;i<maiSong.notes.length;i++){
     var n=maiSong.notes[i];
-    if(n.judged)continue;
+    if(n.judged||n.headJudged)continue;
+    if(n.type==='slide')continue; /* start TAP is its own note */
     var dt=pos-n.t;
     if(dt>MAI_JUDGE.good)continue;
     if(dt<-MAI_JUDGE.good)break;
     var cost=Math.abs(dt);
-    if(n.type==='tap'){
+    if(n.type==='tap'||n.type==='hold'){
       var na=maiLaneAng(n.dir);
       var da=Math.abs(((tapAng-na+Math.PI*3)%(Math.PI*2))-Math.PI);
       if(da>0.55||tapRad<0.40)continue;
@@ -3445,8 +3895,138 @@ function maiSongJudge(u,v){
   var adt=Math.abs(pos-best.t);
   var kind=adt<=MAI_JUDGE.perfect?'perfect':
     adt<=MAI_JUDGE.great?'great':'good';
-  best.judged=kind;maiSongApplyJudge(kind,best,pos-best.t);
+  if((best.type==='hold'||best.type==='touchHold')&&best.dur>0){
+    best.headJudged=kind;best.heldTime=0;best.lastHeldPos=pos;
+    maiSongApplyJudge(kind,best,pos-best.t,'head');
+  }else{
+    best.judged=kind;maiSongApplyJudge(kind,best,pos-best.t);
+  }
   return kind;
+}
+/* ---- pointer tracking (v0.10.7 HOLD/SLIDE input) ----
+   pointerId -> {u,v,hand,downAt}; a pointer binds one hand on
+   down (nearer/idle, held hands penalised) and keeps it until
+   release, so the palm follows the slide/hold without swapping
+   hands. Desktop FP raycast and phone fullscreen share u/v. */
+var maiPointers={};
+function maiPointerList(){
+  return Object.keys(maiPointers).map(function(k){
+    return maiPointers[k];});
+}
+function maiHoldContains(n,u,v){
+  if(n.type==='touchHold')return Math.hypot(u-n.x,v-n.y)<=0.42;
+  var ang=Math.atan2(v,u),rad=Math.hypot(u,v);
+  var da=Math.abs(((ang-maiLaneAng(n.dir)+Math.PI*3)%
+    (Math.PI*2))-Math.PI);
+  return da<=0.55&&rad>=0.35&&rad<=1.20;
+}
+function maiSlideTrace(u,v){
+  if(!maiSong)return;
+  var pos=maiSongPos();
+  maiSong.notes.forEach(function(n){
+    if(n.type!=='slide'||n.judged||pos<n.t)return;
+    var radius=n.segments[0].shape==='w'?0.50:0.22;
+    n.checkpoints.forEach(function(cps,pi){
+      var guard=0;
+      while(n.cpNext[pi]<cps.length&&guard++<64){
+        var cp=cps[n.cpNext[pi]];
+        if(Math.hypot(u-cp.x,v-cp.y)<=radius){
+          cp.cleared=true;n.cpNext[pi]++;n.cpCleared++;
+        }else break;
+      }
+    });
+  });
+}
+function maiRatioKind(r){
+  return r>=0.90?'perfect':r>=0.70?'great':r>=0.50?'good':'miss';
+}
+function maiSongLongUpdate(pos,dtPos){
+  var s=maiSong;if(!s||s.state!=='playing')return;
+  var ptrs=maiPointerList();
+  s.notes.forEach(function(n){
+    if(n.type==='hold'||n.type==='touchHold'){
+      if(n.judged||n.dur<=0)return;
+      if(pos<n.t)return;
+      if(!n.headJudged&&pos-n.t>MAI_JUDGE.good){
+        n.headJudged='miss';n.heldTime=n.heldTime||0;
+        maiSongApplyJudge('miss',n,null,'head');}
+      var holding=ptrs.some(function(pt){
+        return maiHoldContains(n,pt.u,pt.v);});
+      n.holding=holding;
+      if(holding&&pos<=n.t+n.dur){
+        n.heldTime=(n.heldTime||0)+Math.max(0,dtPos);
+        n.lastHeldPos=pos;}
+      var ratio=Math.min(1,(n.heldTime||0)/n.dur);
+      n.holdRatio=ratio;
+      var earlyOut=!holding&&n.lastHeldPos!=null&&
+        pos-n.lastHeldPos>0.150&&pos<n.t+n.dur;
+      if(pos>=n.t+n.dur||earlyOut){
+        n.judged=maiRatioKind(ratio);
+        maiSongApplyJudge(n.judged,n,null,'tail');}
+    }else if(n.type==='slide'){
+      if(n.judged||pos<n.t)return;
+      ptrs.forEach(function(pt){maiSlideTrace(pt.u,pt.v);});
+      var ratio2=n.cpTotal?n.cpCleared/n.cpTotal:0;
+      n.slideRatio=ratio2;
+      if(ratio2>=1||pos>=n.slideEnd+MAI_JUDGE.good){
+        n.judged=maiRatioKind(ratio2);
+        maiSongApplyJudge(n.judged,n,null,'slide');}
+    }
+  });
+}
+/* verification auto-player (debug hook only): drives virtual
+   pointers through the same maiPointerDown/Move/Up path at the
+   exact note times. Modes: perfect / releaseHold / skipSlide. */
+function maiAutoUpdate(pos){
+  if(!maiAutoMode||!maiSong||maiSong.state!=='playing')return;
+  var s=maiSong;
+  s.notes.forEach(function(n,idx){
+    var id='auto'+idx;
+    if(n.type==='tap'||n.type==='touch'){
+      if(!n._autoDone&&pos>=n.t){
+        n._autoDone=true;
+        var xy=maiNoteXY(n);
+        /* slide-start tap: keep pointer down to trace */
+        var isStart=n.star&&s.notes.some(function(m){
+          return m.type==='slide'&&Math.abs(m.t-n.t)<0.001&&
+            m.dir===n.dir;});
+        maiPointerDown(id,xy.x,xy.y);
+        if(!isStart)maiPointerUp(id);
+        else n._autoSlidePtr=id;
+      }
+    }else if(n.type==='hold'||n.type==='touchHold'){
+      var xy2=maiNoteXY(n);
+      if(!n._autoDown&&pos>=n.t){
+        n._autoDown=true;maiPointerDown(id,xy2.x,xy2.y);}
+      var releaseAt=n.t+n.dur;
+      if(maiAutoMode==='releaseHold'&&!s._autoDropped){
+        releaseAt=n.t+0.20;}
+      if(n._autoDown&&!n._autoUp&&pos>=releaseAt){
+        n._autoUp=true;
+        if(maiAutoMode==='releaseHold')s._autoDropped=true;
+        maiPointerUp(id);}
+    }else if(n.type==='slide'){
+      var startTap=s.notes.filter(function(m){
+        return m.star&&Math.abs(m.t-n.t)<0.001&&m.dir===n.dir;})[0];
+      var pid=startTap&&startTap._autoSlidePtr;
+      if(!pid&&!n._autoDown&&pos>=n.t){
+        pid=id;n._autoDown=true;
+        var sp=maiSlidePointAt(n,0);
+        maiPointerDown(pid,sp.x,sp.y);}
+      if(pid&&!n._autoUp){
+        if(maiAutoMode==='skipSlide'&&!s._autoSkipped){
+          if(pos>=n.t+0.10){n._autoUp=true;s._autoSkipped=true;
+            maiPointerUp(pid);}}
+        else if(pos>=n.t){
+          var frac=n.dur>0?(pos-n.slideStart)/n.dur:1;
+          var pt=maiSlidePointAt(n,Math.max(0,Math.min(1,frac)));
+          maiPointerMove(pid,pt.x,pt.y);
+          if(pos>=n.slideEnd+0.02){n._autoUp=true;
+            maiPointerUp(pid);}
+        }
+      }
+    }
+  });
 }
 function maiSongHud(){
   if(!maiSong)return;
@@ -3455,6 +4035,7 @@ function maiSongHud(){
   document.getElementById('maiScore').textContent=
     ('0000000'+maiSong.score).slice(-7);
 }
+/* ---- NoteRenderer ---- */
 function maiSongDraw(song,posOverride){
   /* Presentation follows MajdataPlay/maimai (user reference
      2026-12-22): notes are born small at the centre and expand
@@ -3529,44 +4110,150 @@ function maiSongDraw(song,posOverride){
     g.arc(cx,cy,R*0.965,-Math.PI/2,
       -Math.PI/2+Math.PI*2*Math.min(1,pos/MAI_SONG.duration));
     g.stroke();}
-  /* notes: spawn at centre, expand outward accelerating */
+  /* notes: spawn at centre, expand outward accelerating.
+     v0.10.7: HOLD capsule along its lane, TOUCH HOLD hexagon
+     + shrinking ring, SLIDE arrows along the precomputed path
+     with a star travelling it (1-beat tame first), slide-start
+     TAP drawn as a star. EACH notes are yellow. */
   var approach=1.25,vis=[];
   for(i=0;i<s.notes.length;i++){
     var n=s.notes[i];
     if(n.judged)continue;
-    var remain=n.t-pos;
-    if(remain>approach)break;
-    if(remain<-MAI_JUDGE.good)continue;
+    if(n.t-pos>approach)break;
+    if(maiNoteEnd(n)<pos-MAI_JUDGE.good)continue;
     vis.push(n);}
+  function discPt(x,y){return [cx+x*R,cy-y*R];}
+  function drawStar(x,y,rad,col){
+    g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=2;
+    g.beginPath();
+    for(var k=0;k<10;k++){
+      var a=-Math.PI/2+k*Math.PI/5,r2=k%2?rad*0.48:rad;
+      var px=x+Math.cos(a)*r2,py=y+Math.sin(a)*r2;
+      if(k===0)g.moveTo(px,py);else g.lineTo(px,py);}
+    g.closePath();g.fill();g.stroke();
+  }
+  function drawHex(x,y,rad,col,fillFrac){
+    g.beginPath();
+    for(var k=0;k<6;k++){
+      var a=Math.PI/6+k*Math.PI/3;
+      var px=x+Math.cos(a)*rad,py=y+Math.sin(a)*rad;
+      if(k===0)g.moveTo(px,py);else g.lineTo(px,py);}
+    g.closePath();
+    g.fillStyle='rgba(8,10,26,.94)';g.fill();
+    if(fillFrac>0){g.save();g.clip();
+      g.fillStyle=col;g.globalAlpha*=0.55;
+      g.fillRect(x-rad,y+rad-2*rad*fillFrac,2*rad,2*rad*fillFrac);
+      g.restore();}
+    g.strokeStyle=col;g.lineWidth=4;g.stroke();
+    g.strokeStyle='#fff';g.lineWidth=1.6;g.stroke();
+  }
   for(var vi=vis.length-1;vi>=0;vi--){
     var nt=vis[vi],rm=nt.t-pos;
     var p=Math.min(1.12,Math.max(0,1-rm/approach));
     var pe=Math.pow(p,1.45);           /* outward acceleration */
-    var alpha=Math.min(1,p/0.10)*(rm<0?Math.max(0,1+rm/0.18):1);
+    var alpha=Math.min(1,p/0.10);
+    if(nt.type==='slide')alpha=Math.min(1,Math.max(0.25,p));
     g.save();g.globalAlpha=alpha;
+    var col=nt.both?'#ffd23e':'#ff4fa3';
     if(nt.type==='tap'){
       a=maiLaneAng(nt.dir);
       var rr=pe*ringR;
       var x=cx+Math.cos(a)*rr,y=cy-Math.sin(a)*rr;
       var rad=6+pe*22;
-      var col=nt.both?'#ffd23e':'#ff4fa3';
-      if(pe>0.78){g.shadowColor=col;g.shadowBlur=16;}
-      g.fillStyle=col;g.beginPath();g.arc(x,y,rad,0,7);g.fill();
-      g.shadowBlur=0;
-      g.fillStyle='rgba(8,10,26,.94)';g.beginPath();
-      g.arc(x,y,rad*0.60,0,7);g.fill();
-      g.strokeStyle='#fff';g.lineWidth=Math.max(1.5,rad*0.11);
-      g.beginPath();g.arc(x,y,rad,0,7);g.stroke();
-      g.beginPath();g.arc(x,y,rad*0.60,0,7);g.stroke();
-    }else{
+      if(nt.star){drawStar(x,y,rad*1.25,col);}
+      else{
+        if(pe>0.78){g.shadowColor=col;g.shadowBlur=16;}
+        g.fillStyle=col;g.beginPath();g.arc(x,y,rad,0,7);g.fill();
+        g.shadowBlur=0;
+        g.fillStyle='rgba(8,10,26,.94)';g.beginPath();
+        g.arc(x,y,rad*0.60,0,7);g.fill();
+        g.strokeStyle='#fff';g.lineWidth=Math.max(1.5,rad*0.11);
+        g.beginPath();g.arc(x,y,rad,0,7);g.stroke();
+        g.beginPath();g.arc(x,y,rad*0.60,0,7);g.stroke();
+      }
+    }else if(nt.type==='hold'){
+      a=maiLaneAng(nt.dir);
+      var headR=Math.min(pe,1)*ringR;
+      var tailRemain=(nt.t+nt.dur)-pos;
+      var tailP=Math.max(0,Math.min(1,1-tailRemain/approach));
+      var tailR=Math.pow(tailP,1.45)*ringR;
+      if(pos>nt.t)headR=ringR;
+      var hx=cx+Math.cos(a)*headR,hy=cy-Math.sin(a)*headR;
+      var tx2=cx+Math.cos(a)*tailR,ty2=cy-Math.sin(a)*tailR;
+      var active=pos>=nt.t&&pos<=nt.t+nt.dur;
+      g.lineCap='round';
+      g.strokeStyle=active&&nt.holding?'#7dffb0':col;
+      g.globalAlpha=alpha*(active&&!nt.holding&&nt.headJudged?0.45:0.9);
+      g.lineWidth=30;g.beginPath();
+      g.moveTo(tx2,ty2);g.lineTo(hx,hy);g.stroke();
+      g.strokeStyle='rgba(8,10,26,.88)';g.lineWidth=19;
+      g.beginPath();g.moveTo(tx2,ty2);g.lineTo(hx,hy);g.stroke();
+      if(active&&(nt.holdRatio||0)>0){
+        var fx=tx2+(hx-tx2)*nt.holdRatio,fy=ty2+(hy-ty2)*nt.holdRatio;
+        g.strokeStyle='#7dffb0';g.lineWidth=19;
+        g.beginPath();g.moveTo(tx2,ty2);g.lineTo(fx,fy);g.stroke();}
+      g.globalAlpha=alpha;
+      drawHex(hx,hy,24,col,active?(nt.holdRatio||0):0);
+    }else if(nt.type==='touchHold'){
+      var hp=discPt(nt.x,nt.y);
+      var active2=pos>=nt.t&&pos<=nt.t+nt.dur;
+      var shrink=active2?1-(pos-nt.t)/Math.max(0.01,nt.dur):
+        Math.max(0,1-pe);
+      g.strokeStyle='#2fb9ff';g.lineWidth=3;
+      g.beginPath();g.arc(hp[0],hp[1],30+shrink*46,0,7);g.stroke();
+      drawHex(hp[0],hp[1],30,nt.both?'#ffd23e':'#2fb9ff',
+        active2?(nt.holdRatio||0):0);
+      g.fillStyle='#fff';g.beginPath();
+      g.arc(hp[0],hp[1],4,0,7);g.fill();
+    }else if(nt.type==='slide'){
+      var scol=nt.both?'#ffd23e':'#ff4fa3';
+      var starFrac=nt.dur>0?(pos-nt.slideStart)/nt.dur:1;
+      var tameP=Math.max(0,Math.min(1,(pos-nt.t)/Math.max(0.01,nt.tame)));
+      nt.paths.forEach(function(pts,pi){
+        /* path ribbon */
+        g.strokeStyle='rgba(255,143,216,.28)';g.lineWidth=13;
+        g.lineJoin='round';g.lineCap='round';g.beginPath();
+        pts.forEach(function(pt,k){
+          var q=discPt(pt.x,pt.y);
+          if(k===0)g.moveTo(q[0],q[1]);else g.lineTo(q[0],q[1]);});
+        g.stroke();
+        /* arrows appear in order during the tame */
+        var acc=0,nextArrow=0.07,total=0;
+        for(var k2=1;k2<pts.length;k2++)
+          total+=Math.hypot(pts[k2].x-pts[k2-1].x,
+            pts[k2].y-pts[k2-1].y);
+        for(k2=1;k2<pts.length;k2++){
+          acc+=Math.hypot(pts[k2].x-pts[k2-1].x,
+            pts[k2].y-pts[k2-1].y);
+          if(acc<nextArrow)continue;
+          nextArrow+=0.14;
+          var fracA=acc/Math.max(0.01,total);
+          if(pos<nt.t&&fracA>p)continue;
+          if(pos>=nt.t&&pos<nt.slideStart&&fracA>tameP)continue;
+          var q2=discPt(pts[k2].x,pts[k2].y);
+          var dx=pts[k2].x-pts[k2-1].x,dy=-(pts[k2].y-pts[k2-1].y);
+          var dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;
+          var passed=starFrac>=fracA;
+          g.fillStyle=passed?'#7dffb0':scol;
+          g.beginPath();
+          g.moveTo(q2[0]+dx*13,q2[1]+dy*13);
+          g.lineTo(q2[0]-dx*9-dy*10,q2[1]-dy*9+dx*10);
+          g.lineTo(q2[0]-dx*9+dy*10,q2[1]-dy*9-dx*10);
+          g.closePath();g.fill();
+        }
+      });
+      var sp=maiSlidePointAt(nt,Math.max(0,Math.min(1,starFrac)));
+      var sq=discPt(sp.x,sp.y);
+      var pulse2=pos<nt.slideStart?
+        1+0.18*Math.sin(nowMs*0.02):1;
+      drawStar(sq[0],sq[1],27*pulse2,scol);
+    }else{ /* touch sensor */
       var tx=cx+nt.x*R,ty=cy-nt.y*R;
       var tcol=nt.both?'#ffd23e':'#2fb9ff';
-      /* target diamond */
       g.strokeStyle=tcol;g.lineWidth=2.5;g.beginPath();
       g.moveTo(tx,ty-30);g.lineTo(tx+30,ty);g.lineTo(tx,ty+30);
       g.lineTo(tx-30,ty);g.closePath();g.stroke();
       g.fillStyle='#fff';g.beginPath();g.arc(tx,ty,4,0,7);g.fill();
-      /* four triangles closing onto the point */
       var d=15+(1-pe)*58,sz=15+pe*9;
       g.fillStyle=tcol;g.strokeStyle='#fff';g.lineWidth=2;
       for(var k=0;k<4;k++){
@@ -3640,6 +4327,7 @@ function maiSongDraw(song,posOverride){
    score/combo; spectators rebuild the same deterministic
    chart locally and replay it on that side's disc, re-anchoring
    pos on every packet. Tap packets add the hit burst/flash. */
+/* ---- SpectateSync ---- */
 function maiRemoteEnsure(o,side){
   if(!o.maiRemote)o.maiRemote={};
   var rp=o.maiRemote[side];
@@ -3650,10 +4338,7 @@ function maiRemoteEnsure(o,side){
     return m.name===side;})[0];
   if(!mesh)return null;
   if(maiSong&&maiSong.mesh===mesh)return null; /* local side */
-  var notes=maiChartBuild();
-  for(var i=0;i<notes.length;i++)
-    notes[i].both=(i>0&&Math.abs(notes[i].t-notes[i-1].t)<0.001)||
-      (i+1<notes.length&&Math.abs(notes[i].t-notes[i+1].t)<0.001);
+  var notes=maiChartBuild(); /* same simai text both ends */
   rp={o:o,side:side,mesh:mesh,origMap:mesh.material.map,
     notes:notes,effects:[],flash:[0,0,0,0,0,0,0,0],
     state:'playing',pos:0,anchorPos:0,anchorAt:performance.now(),
@@ -3698,7 +4383,7 @@ function maiRemoteApply(msg,r){
   rp.score=song.sc|0;rp.combo=song.cb|0;
   rp.pos=rp.anchorPos;
   for(var i=0;i<rp.notes.length;i++)
-    if(!rp.notes[i].judged&&rp.notes[i].t<rp.pos-0.18)
+    if(!rp.notes[i].judged&&maiNoteEnd(rp.notes[i])<rp.pos-0.18)
       rp.notes[i].judged='miss';
 }
 function maiRemoteTapFx(r,mtu,mtv,hit){
@@ -3727,6 +4412,7 @@ function maiRemoteUpdate(now){
     });
   });
 }
+/* ---- ScoreResult ---- */
 function maiSongFinish(){
   var s=maiSong;if(!s)return;
   s.state='result';
@@ -3738,9 +4424,16 @@ function maiSongFinish(){
     ('0000000'+s.score).slice(-7);
   document.getElementById('maiResAcc').textContent=acc.toFixed(2)+'%';
   document.getElementById('maiResCombo').textContent=s.maxCombo;
-  document.getElementById('maiResCounts').textContent=
+  var tc=s.typeCounts||{};
+  function tcTxt(k,label){var c=tc[k];if(!c)return '';
+    return label+' P'+c.perfect+' G'+c.great+' g'+c.good+
+      ' M'+c.miss;}
+  document.getElementById('maiResCounts').innerHTML=
     'PERFECT '+s.counts.perfect+'　GREAT '+s.counts.great+
-    '　GOOD '+s.counts.good+'　MISS '+s.counts.miss;
+    '　GOOD '+s.counts.good+'　MISS '+s.counts.miss+
+    '<br><span style="font-size:12.5px;opacity:.85">'+
+    [tcTxt('hold','HOLD'),tcTxt('touchHold','TOUCH HOLD'),
+     tcTxt('slide','SLIDE')].filter(Boolean).join('　')+'</span>';
   document.getElementById('maiResult').style.display='flex';
   document.getElementById('maiCount').style.display='none';
   maiSongDraw();
@@ -3758,14 +4451,22 @@ function maiSongUpdate(){
     }
   }
   if(s.state==='playing'){
+    maiAutoUpdate(pos);
+    var dtPos=s._lastPos==null?0:Math.max(0,Math.min(0.1,pos-s._lastPos));
+    maiSongLongUpdate(pos,dtPos);
     for(var i=0;i<s.notes.length;i++){
       var n=s.notes[i];
       if(n.t-pos>0)break;
+      if(n.type==='slide'||n.type==='hold'||n.type==='touchHold')
+        continue;
       if(!n.judged&&pos-n.t>MAI_JUDGE.good){
         n.judged='miss';maiSongApplyJudge('miss',n,null);}
     }
-    if(pos>MAI_SONG.duration+0.6)maiSongFinish();
+    var lastEnd=s.notes.reduce(function(a,n){
+      return Math.max(a,maiNoteEnd(n));},MAI_SONG.duration);
+    if(pos>lastEnd+0.6)maiSongFinish();
   }
+  s._lastPos=pos;
   if(s.judgeText&&performance.now()-s.judgeAt>650){
     document.getElementById('maiJudge').style.opacity='0';
     document.getElementById('maiFastLate').style.opacity='0';
@@ -3925,7 +4626,8 @@ function maiPickHand(target){
     var hand=maiFP.hands[side];
     var pos=hand.anim?hand.pos:maiIdlePaw(side,basis,now);
     var score=pos.distanceTo(target);
-    if(hand.anim){
+    if(hand.held)score+=100; /* bound to a pointer: no swap */
+    else if(hand.anim){
       var el=hand.anim.elapsed||0;
       score+=el<210?10:0.35*(1-(el-210)/90);
     }
@@ -3933,26 +4635,95 @@ function maiPickHand(target){
   });
   return best;
 }
-function maiThrowHand(side,target,hit,u,v){
+function maiHandSync(side,phase){
+  var hand=maiFP.hands[side];
+  var tp=maiFP.taps[side];if(!tp)return;
+  tp.phase=phase;tp.down=hand.held?1:0;
+  maiFP.lastTap=tp;
+  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+}
+function maiHandDown(side,target,hit,u,v){
   var hand=maiFP.hands[side];
   hand.anim={elapsed:0,from:hand.pos.clone(),
     to:target.clone(),hit:!!hit,rung:false};
+  hand.held=true;hand.target=target.clone();
   maiFP.seq++;
   var w=[+target.x.toFixed(3),+target.y.toFixed(3),
     +target.z.toFixed(3)];
   maiFP.lastTap={s:side,u:+u.toFixed(3),v:+v.toFixed(3),
-    hit:hit?1:0,seq:maiFP.seq,w:w};
+    hit:hit?1:0,seq:maiFP.seq,w:w,down:1,phase:'down'};
   maiFP.taps[side]=maiFP.lastTap;
   localAvatar.maiTaps=localAvatar.maiTaps||{};
   localAvatar.maiTaps[side]={side:side,u:u,v:v,hit:hit?1:0,
-    target:target.clone(),since:performance.now()};
+    target:target.clone(),since:performance.now(),held:1,age:400};
   localAvatar.maiTap=localAvatar.maiTaps[side];
   localAvatar.maiCab=maiFP.o;localAvatar.maiSide=maiFP.side;
   if(typeof mpPublish==='function')mpPublish(mpStatePayload());
 }
-function maiTap(clientX,clientY){
-  if(!maiFP.active||!maiFP.o)return;
-  if(maiSong&&maiSong.state==='result')return;
+function maiHandMove(side,target,u,v){
+  var hand=maiFP.hands[side];
+  if(!hand.held)return;
+  hand.target=target.clone();
+  if(hand.anim)hand.anim.to=target.clone();
+  var tp=maiFP.taps[side];
+  if(tp){tp.u=+u.toFixed(3);tp.v=+v.toFixed(3);
+    tp.w=[+target.x.toFixed(3),+target.y.toFixed(3),
+      +target.z.toFixed(3)];}
+  var lt=localAvatar.maiTaps&&localAvatar.maiTaps[side];
+  if(lt){lt.u=u;lt.v=v;lt.target=target.clone();lt.held=1;}
+  /* throttled immediate packet; 10Hz state also carries the
+     held position so spectators see the palm slide, not jump */
+  var now=performance.now();
+  if(now-(hand._syncAt||0)>=50){
+    hand._syncAt=now;maiHandSync(side,'move');}
+}
+function maiHandUp(side){
+  var hand=maiFP.hands[side];
+  if(!hand.held)return;
+  hand.held=false;
+  if(hand.anim){hand.anim.elapsed=Math.max(hand.anim.elapsed,174);
+    hand.anim.from=hand.pos.clone();}
+  var lt=localAvatar.maiTaps&&localAvatar.maiTaps[side];
+  if(lt){lt.held=0;lt.age=665;}
+  maiHandSync(side,'up');
+}
+function maiThrowHand(side,target,hit,u,v){
+  maiHandDown(side,target,hit,u,v);maiHandUp(side);
+}
+/* ---- InputPanel ---- */
+function maiPointerDown(id,u,v,forcedHand){
+  if(!maiFP.active||!maiFP.o)return null;
+  if(maiSong&&maiSong.state==='result')return null;
+  u=Math.max(-1.15,Math.min(1.15,u));
+  v=Math.max(-1.15,Math.min(1.15,v));
+  var judged=maiSongJudge(u,v);
+  maiSlideTrace(u,v);
+  var hit=judged?true:(maiSong?false:Math.hypot(u,v)<=1.06);
+  var target=maiTargetFromNorm(maiFP.o,u,v,maiFP.side);
+  var side=(forcedHand==='L'||forcedHand==='R')?forcedHand:
+    maiPickHand(target);
+  maiPointers[id]={u:u,v:v,hand:side,downAt:performance.now()};
+  maiHandDown(side,target,hit,u,v);
+  return side;
+}
+function maiPointerMove(id,u,v){
+  var pt=maiPointers[id];if(!pt||!maiFP.o)return;
+  u=Math.max(-1.15,Math.min(1.15,u));
+  v=Math.max(-1.15,Math.min(1.15,v));
+  pt.u=u;pt.v=v;
+  maiSlideTrace(u,v);
+  maiHandMove(pt.hand,
+    maiTargetFromNorm(maiFP.o,u,v,maiFP.side),u,v);
+}
+function maiPointerUp(id){
+  var pt=maiPointers[id];if(!pt)return;
+  delete maiPointers[id];
+  /* only release the hand when no other pointer holds it */
+  var stillHeld=Object.keys(maiPointers).some(function(k){
+    return maiPointers[k].hand===pt.hand;});
+  if(!stillHeld)maiHandUp(pt.hand);
+}
+function maiClientToNorm(clientX,clientY){
   var ndc=new THREE.Vector2(
     (clientX/window.innerWidth)*2-1,
     -(clientY/window.innerHeight)*2+1);
@@ -3960,40 +4731,25 @@ function maiTap(clientX,clientY){
   rc.setFromCamera(ndc,camera);
   var g=maiScreenGeom(maiFP.o,maiFP.side);
   var denom=rc.ray.direction.dot(g.normal);
-  if(Math.abs(denom)<1e-6)return;
+  if(Math.abs(denom)<1e-6)return null;
   var t=g.origin.clone().sub(rc.ray.origin).dot(g.normal)/denom;
-  if(t<=0)return;
+  if(t<=0)return null;
   var point=rc.ray.origin.clone().addScaledVector(rc.ray.direction,t);
   var rel=point.sub(g.origin);
-  var latOff=rel.dot(g.lat),upOff=rel.dot(g.planeUp);
-  /* v0.10.5: no half split -- either hand can tap the whole
-     disc; the hand is chosen by maiPickHand below */
-  var relLat=latOff-g.centerLat;
-  var hit=Math.hypot(relLat,upOff)<=g.radius*1.06;
-  relLat=Math.max(-g.radius,Math.min(g.radius,relLat));
-  upOff=Math.max(-g.radius,Math.min(g.radius,upOff));
-  var judged=maiSongJudge(relLat/g.radius,upOff/g.radius);
-  hit=judged?true:(maiSong?false:hit);
-  var target=g.origin.clone()
-    .addScaledVector(g.lat,g.centerLat+relLat)
-    .addScaledVector(g.planeUp,upOff)
-    .addScaledVector(g.normal,0.035);
-  maiThrowHand(maiPickHand(target),target,hit,
-    relLat/g.radius,upOff/g.radius);
+  return {u:(rel.dot(g.lat)-g.centerLat)/g.radius,
+    v:rel.dot(g.planeUp)/g.radius};
+}
+function maiTap(clientX,clientY){
+  var uv=maiClientToNorm(clientX,clientY);
+  if(uv)maiPointerDown('tap'+performance.now(),uv.u,uv.v);
 }
 function maiTapNorm(side,u,v){
-  /* side 'L'/'R' forces that hand (verification); null/'auto'
-     uses the same either-hand allocation as real taps */
-  if(!maiFP.active||!maiFP.o)return null;
-  u=Math.max(-1,Math.min(1,u));v=Math.max(-1,Math.min(1,v));
-  var g=maiScreenGeom(maiFP.o,maiFP.side);
-  var hit=Math.hypot(u*g.radius,v*g.radius)<=g.radius*1.06;
-  var judged=maiSongJudge(u,v);
-  hit=judged?true:(maiSong?false:hit);
-  var target=maiTargetFromNorm(maiFP.o,u,v,maiFP.side);
-  if(side!=='L'&&side!=='R')side=maiPickHand(target);
-  maiThrowHand(side,target,hit,u,v);
-  return side;
+  /* verification tap: down+up through the pointer path */
+  var id='tapnorm'+performance.now()+Math.random();
+  var used=maiPointerDown(id,u,v,
+    (side==='L'||side==='R')?side:null);
+  maiPointerUp(id);
+  return used;
 }
 /* ---- touch fullscreen output (v0.10.5) ----
    On tablet/phone (coarse pointer) starting miamia XD outputs
@@ -4057,13 +4813,28 @@ function maiFullDraw(){
       pos/MAI_SONG.duration),6);
   }
 }
+function maiFullUV(e){
+  var gm=maiFullGeom();
+  return {u:(e.clientX-gm.cx)/gm.r,v:-(e.clientY-gm.cy)/gm.r};
+}
 maiFullCv.addEventListener('pointerdown',function(e){
   if(!maiFP.active)return;
   e.preventDefault();
-  var gm=maiFullGeom();
-  var u=(e.clientX-gm.cx)/gm.r,v=-(e.clientY-gm.cy)/gm.r;
-  maiTapNorm(null,u,v); /* either hand, whole disc */
+  try{maiFullCv.setPointerCapture(e.pointerId);}catch(err){}
+  var uv=maiFullUV(e);
+  maiPointerDown(e.pointerId,uv.u,uv.v);
 });
+maiFullCv.addEventListener('pointermove',function(e){
+  if(!maiFP.active||!maiPointers[e.pointerId])return;
+  e.preventDefault();
+  var uv=maiFullUV(e);
+  maiPointerMove(e.pointerId,uv.u,uv.v);
+});
+function maiFullPtrEnd(e){
+  if(maiPointers[e.pointerId])maiPointerUp(e.pointerId);
+}
+maiFullCv.addEventListener('pointerup',maiFullPtrEnd);
+maiFullCv.addEventListener('pointercancel',maiFullPtrEnd);
 window.addEventListener('resize',function(){maiFullDraw();});
 function enterMaimaiFP(o,side){
   if(!maiFP.arms)maiFP.arms={L:maiMakeArm(),R:maiMakeArm()};
@@ -4089,6 +4860,8 @@ function enterMaimaiFP(o,side){
   updateRidePrompt();
 }
 function exitMaimaiFP(){
+  maiPointers={};
+  maiFP.hands.L.held=false;maiFP.hands.R.held=false;
   maiSongStop(); /* mid-song exit: no result screen */
   maiFP.active=false;
   scene.visible=true; /* models back, no GLB reload */
@@ -4111,7 +4884,23 @@ function maiUpdateArms(now,dt){
       .addScaledVector(basis.fwd,0.10);
     var idle=maiIdlePaw(side,basis,now);
     var pawPos;
-    if(hand.anim){
+    if(hand.held&&hand.target){
+      /* palm pressed on the glass, following the pointer */
+      if(hand.anim)hand.anim.elapsed+=Math.min(dt||0.016,0.05)*1000;
+      var hp=hand.anim&&hand.anim.elapsed<126?
+        hand.anim.from.clone().lerp(hand.target,
+          1-Math.pow(1-hand.anim.elapsed/126,3)):
+        hand.target.clone();
+      if(hand.anim&&!hand.anim.rung&&hand.anim.elapsed>=110){
+        hand.anim.rung=true;
+        if(hand.anim.hit&&g){
+          maiSpawnRing(hand.target,g.normal);
+          coinTone(side==='L'?988:1175,0,0.07);
+          coinTone(side==='L'?1480:1760,0.03,0.10);
+        }else coinTone(520,0,0.05);
+      }
+      pawPos=hp;
+    }else if(hand.anim){
       /* frame-time progress: identical at 60fps, stretches
          gracefully instead of skipping on slow devices */
       hand.anim.elapsed+=Math.min(dt||0.016,0.05)*1000;
@@ -4435,7 +5224,7 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.6',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.7',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -4537,6 +5326,64 @@ window.__store1={version:'v0.10.6',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     rings:maiFP.rings.length};},
   maiTap:function(side,u,v){return maiTapNorm(side,u,v);},
   maiTapAuto:function(u,v){return maiTapNorm(null,u,v);},
+  maiPointerDown:function(id,u,v){return maiPointerDown(id,u,v);},
+  maiPointerMove:function(id,u,v){maiPointerMove(id,u,v);return true;},
+  maiPointerUp:function(id){maiPointerUp(id);return true;},
+  maiParseSimai:function(text){
+    var r=maiParseSimai(text);
+    return {notes:r.notes.length,units:r.units,errors:r.errors,
+      types:r.notes.reduce(function(a,n){a[n.type]=(a[n.type]||0)+1;
+        return a;},{}),
+      list:r.notes.map(function(n){return {t:+n.t.toFixed(3),
+        type:n.type,dir:n.dir,sensor:n.sensor,
+        dur:n.dur!=null?+n.dur.toFixed(3):null,
+        segments:n.segments?n.segments.map(function(sg){
+          return sg.shape+':'+(sg.from+1)+'>'+(sg.to+1);}):null};})};},
+  get maiChartInfo(){
+    var notes=maiChartBuild();
+    return {source:'simai-rebuild',notes:notes.length,
+      units:maiChartUnits(notes),
+      types:notes.reduce(function(a,n){a[n.type]=(a[n.type]||0)+1;
+        return a;},{}),
+      parseErrors:maiChartCache?maiChartCache.errors:[]};},
+  maiAutoPlay:function(mode){maiAutoMode=mode||null;return maiAutoMode;},
+  maiFreeze:function(pos){
+    maiPosOverride=(pos==null?null:+pos);
+    if(maiSong){maiSong.state='playing';maiSongDraw();maiFullDraw();}
+    return maiPosOverride;},
+  maiRestartSong:function(mode){
+    if(!maiFP.o)return false;
+    maiSongStart(maiFP.o,maiFP.side);
+    maiAutoMode=mode||null;return true;},
+  /* deterministic verification: step the song clock in 10ms
+     increments through the real update/judge/input path, so
+     headless frame rate cannot skew judgement timing */
+  maiStepAuto:function(mode){
+    if(!maiFP.o)return null;
+    maiSongStart(maiFP.o,maiFP.side);
+    maiAutoMode=mode||'perfect';
+    for(var pos=-1.6;pos<90&&maiSong&&
+        maiSong.state!=='result';pos+=0.01){
+      maiPosOverride=pos;maiSongUpdate();}
+    maiPosOverride=null;
+    var s=maiSong;
+    return {state:s.state,score:s.score,combo:s.combo,
+      maxCombo:s.maxCombo,acc:+maiSongAcc().toFixed(2),
+      judged:s.judged,units:s.totalUnits,counts:s.counts,
+      typeCounts:s.typeCounts};},
+  get maiNotes(){
+    if(!maiSong)return null;
+    return maiSong.notes.map(function(n){
+      var xy=maiNoteXY(n);
+      return {t:+n.t.toFixed(3),type:n.type,dir:n.dir,
+        sensor:n.sensor,u:+xy.x.toFixed(3),v:+xy.y.toFixed(3),
+        dur:n.dur||0,slideStart:n.slideStart||null,
+        slideEnd:n.slideEnd||null,judged:n.judged,
+        headJudged:n.headJudged||null,
+        holdRatio:n.holdRatio!=null?+n.holdRatio.toFixed(3):null,
+        slideRatio:n.slideRatio!=null?+n.slideRatio.toFixed(3):null,
+        shapes:n.segments?n.segments.map(function(sg){
+          return sg.shape;}).join(''):null};});},
   maiForceTouchFull:function(on){maiTouchForce=!!on;
     if(on&&maiFP.active)document.body.classList.add('maiTouchFull');
     if(!on)document.body.classList.remove('maiTouchFull');
@@ -4564,7 +5411,9 @@ window.__store1={version:'v0.10.6',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
           u:+xy.x.toFixed(3),v:+xy.y.toFixed(3)};break;}}
     return {state:maiSong.state,pos:+pos.toFixed(3),
       duration:+MAI_SONG.duration.toFixed(2),bpm:MAI_SONG.bpm,
-      notes:maiSong.notes.length,score:maiSong.score,
+      notes:maiSong.notes.length,units:maiSong.totalUnits,
+      judged:maiSong.judged,typeCounts:maiSong.typeCounts,
+      score:maiSong.score,
       combo:maiSong.combo,maxCombo:maiSong.maxCombo,
       acc:+maiSongAcc().toFixed(2),
       counts:Object.assign({},maiSong.counts),next:next};},
@@ -4578,7 +5427,7 @@ window.__store1={version:'v0.10.6',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名 NEON PUDDING、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創曲 NEON PUDDING、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
+console.log('[靜音堂一號店 v0.10.7 正式版（miamia XD simai HOLD/SLIDE 第一期）] 打掉重做：舊遊玩引擎/程序生成譜/舊曲整套丟棄不切回，判定環 outline 原圖不旋轉不動；測試譜面 CRIMSON OVERDRIVE 前段（BPM 200、offset 0.25s、124 拍約 37 秒、低密度依序展示 TAP 八方向/EACH/HOLD/TOUCH A–E/TOUCH HOLD/SLIDE 全形狀/連鎖/同起點多 SLIDE，正式譜等布蕾德）；玩法程式碼移植自 MajdataPlay（GPL-3.0，附 LICENSE 與 NOTICE 出處；< > 上下半規則與 p/pp 逆時針、q/qq 順時針照 SimaiSlideTranslator 對照修正）SimaiParser/ChartModel/AudioClock/InputPanel/NoteRenderer/JudgeEngine/ScoreResult/SpectateSync；simai 解析器支援 BPM/分割/EACH/同起點*/連鎖/SLIDE 全形狀 - ^ < > v s z p q pp qq V w/TOUCH A-E 感應區，錯誤回報行列；pointer 按住/移動/放開追蹤手綁定不換手、手掌跟著滑、旁觀逐手同步+骨架 IK 手掌貼屏滑動；HOLD/TOUCH HOLD 頭尾各一單位、持有比例 ≥90% Perfect/150ms 放開寬限，SLIDE 1 拍タメ+檢查點依序清除比例結算；BREAK/EX/花火修飾第二期未做・[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名舊曲、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創舊曲、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>
