@@ -33,6 +33,14 @@
   .emoteItem b{color:#ff9fd8;margin-right:7px}
   #rideBtn{position:fixed;z-index:22;left:50%;transform:translateX(-50%);bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:none;min-height:46px;padding:10px 22px;border-radius:999px;border:1.5px solid rgba(140,220,255,.7);background:rgba(8,20,34,.92);color:#dff3ff;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit}
   #rideBtn.pop{animation:coinPop .28s ease}
+  #coinBtn{position:fixed;z-index:22;left:50%;transform:translateX(-50%);bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:none;min-height:40px;padding:8px 18px;border-radius:999px;border:1.5px solid rgba(255,210,62,.8);background:rgba(34,26,4,.92);color:#ffe9a8;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+  body.maimaiFP #coinBtn{display:none!important}
+  #yuMenu{position:fixed;z-index:24;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,8,18,.45);font-family:inherit}
+  #yuMenuCard{background:rgba(10,14,36,.96);border:2px solid rgba(140,220,255,.75);border-radius:22px;padding:22px 28px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.65);width:min(92vw,460px);box-sizing:border-box;color:#fff}
+  #yuMenuTitle{font-size:24px;font-weight:900;letter-spacing:2px;color:#dff3ff;margin-bottom:6px}
+  #yuMenuSub{font-size:14px;color:#bcd6ea;margin-bottom:16px}
+  .yuOpt{display:block;width:100%;margin:8px 0;min-height:52px;padding:12px 18px;border-radius:999px;border:1.5px solid rgba(140,220,255,.8);background:rgba(8,20,34,.95);color:#dff3ff;font-size:17px;font-weight:900;cursor:pointer;font-family:inherit}
+  .yuOpt.primary{background:rgba(255,95,168,.85);border-color:#ff8fd8;color:#fff}
   @keyframes coinPop{40%{transform:translateX(-50%) scale(1.14)}}
   #coinFly{position:fixed;z-index:23;left:50%;bottom:calc(74px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:34px;pointer-events:none;opacity:0;transform:translateX(-50%)}
   #coinFly.fly{animation:coinFly .55s ease-out}
@@ -163,6 +171,11 @@
   <button class="emoteItem" type="button" data-emote="7"><b>7</b>坐下</button>
 </div>
 <button id="rideBtn" type="button"></button>
+<button id="coinBtn" type="button"></button>
+<div id="yuMenu"><div id="yuMenuCard">
+<div id="yuMenuTitle">Yu</div><div id="yuMenuSub">有什麼需要幫忙的嗎？</div>
+<div id="yuMenuOpts"></div>
+</div></div>
 <button id="viewBtn" type="button">視角</button>
 <div id="coinFly">🪙</div>
 <canvas id="maiFull"></canvas>
@@ -176,7 +189,7 @@
 <div id="maiResTitle">miamia XD ・ CRIMSON OVERDRIVE（測試譜面）・ RESULT</div>
 <div id="maiResGrade">S</div>
 <div id="maiResScore">0000000</div>
-<div id="maiResMeta">準確率 <span id="maiResAcc">100.00%</span>　最大連擊 <span id="maiResCombo">0</span></div>
+<div id="maiResMeta">達成率 <span id="maiResAcc">100.0000%</span>　最大連擊 <span id="maiResCombo">0</span></div>
 <div id="maiResCounts"></div>
 <button id="maiResLeave" type="button">離開（E）</button>
 </div></div>
@@ -213,7 +226,7 @@ window.addEventListener('error',function(e){errBox.style.display='block';errBox.
    approx 228.7坪. Floor rect is 98.1 x 98 plan units. */
 var SX=27/98.1, SZ=28/98;
 var WALL_H=4.0;               /* ceiling height, metres (v10: 天花板 4m) */
-var RADIUS_M=0.40;            /* player collision radius, metres (2.50m chibi; v0.10.6 0.46->0.40 so WC channels pass) */
+var RADIUS_M=0.46;            /* player collision radius, metres (2.50m chibi; v0.10.6 0.46->0.40 so WC channels pass) */
 var WALK_MS=3.36, FAST_MS=6.24;
 function X(px){return (px-50)*SX;}
 function Z(py){return (py-50)*SZ;}
@@ -712,6 +725,11 @@ function updateAutoDoor(dt){
     for(var id in mpRemotes){var r=mpRemotes[id];
       if(Math.hypot((r.tx-cx)*SX,(r.tz-cy)*SZ)<2.5){near=true;break;}}
   }
+  if(!near&&typeof catNpcs!=='undefined'){
+    for(var ni=0;ni<catNpcs.length;ni++){var nn=catNpcs[ni];
+      if(Math.hypot((nn.px-cx)*SX,(nn.py-cy)*SZ)<2.5){near=true;break;}}}
+  if(!near&&typeof catClerk!=='undefined'&&
+     Math.hypot((catClerk.px-cx)*SX,(catClerk.py-cy)*SZ)<2.5)near=true;
   autoDoor.target=near?1:0;
   var step=dt/0.75;   /* full travel in 0.75s */
   if(autoDoor.open<autoDoor.target)
@@ -816,6 +834,10 @@ function updateWCDoors(dt,now){
       if(!held&&typeof mpRemotes!=='undefined'){
         for(var id in mpRemotes){var r=mpRemotes[id];
           if(wcDoorwayBlocked(w,r.tx,r.tz,0.6)){held=true;break;}}}
+      if(!held&&typeof catNpcs!=='undefined'){
+        for(var ni2=0;ni2<catNpcs.length;ni2++){
+          if(wcDoorwayBlocked(w,catNpcs[ni2].px,catNpcs[ni2].py,0.6)){
+            held=true;break;}}}
       if(!held){
         var step=dt/0.7;
         w.amt=w.target>w.amt?Math.min(w.target,w.amt+step):
@@ -1111,7 +1133,7 @@ function drawObjectsMap(g,mx,my,scaleX,scale){
    room lights, blob shadow. Remote players use the same model
    with a tinted hoodie. Load failure shows in the map, no fake
    substitute. */
-var HERO_SCALE=1.0, /* catnanora native size: 1.944m tall, not scaled up */
+var HERO_SCALE=3.4/1.944, /* v0.10.14 user: except clerk Yu, height 3.4m, arms same width ratio: scale 1.749, fingertip width 1.70*1.749=2.97m; Yu stays 1.944m */
   heroTemplate=null, heroClips=[], heroLoadFailed=false;
 /* v0.10.12 cat body colours: one random colour per player,
    drawn once and kept for the room (synced in the state
@@ -1150,7 +1172,7 @@ function collectBones(root){
 function makeAvatar(pal){
   pal=pal||{};
   var group=new THREE.Group();
-  var blob=new THREE.Mesh(new THREE.CircleGeometry(0.57,28),
+  var blob=new THREE.Mesh(new THREE.CircleGeometry(0.95,28),
     new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.18,depthWrite:false}));
   blob.rotation.x=-Math.PI/2; blob.position.y=0.012; group.add(blob);
   var av={group:group,blob:blob,tint:pal.tint||null,model:null,bones:null,rest:null};
@@ -1255,60 +1277,379 @@ function catNpcSegmentClear(a,b){
 function makeCatNpcs(){
   if(catNpcs.length)return;
   var seeds=[2,5,7,9];
-  var starts=[[60,90],[78,88],[70,58],[36,90]];
+  var starts=[[42,112],[78,88],[70,58],[36,90]];
   for(var i=0;i<4;i++){
     var tint=CAT_COLORS[seeds[i]%CAT_COLORS.length];
     var av=makeAvatar({tint:tint});
     av.group.position.set(X(starts[i][0]),0,Z(starts[i][1]));
     scene.add(av.group);
     var bubble=mpTextSprite(384,160,1.5,0.62);
-    bubble.position.y=2.45;bubble.visible=false;av.group.add(bubble);
+    bubble.position.y=3.95;bubble.visible=false;av.group.add(bubble);
+    /* little phone with lit screen for stool activity */
+    var phone=new THREE.Group();
+    var pbody=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.30,0.02),
+      new THREE.MeshStandardMaterial({color:0x14161c,roughness:0.4}));
+    var pscr=new THREE.Mesh(new THREE.PlaneGeometry(0.14,0.27),
+      new THREE.MeshBasicMaterial({color:0xbfe6ff,toneMapped:false}));
+    pscr.position.z=-0.012;pscr.rotation.y=Math.PI;
+    phone.add(pbody);phone.add(pscr);
+    phone.position.set(0,1.55,0.72);phone.rotation.x=-0.55;phone.scale.setScalar(1.6);
+    phone.visible=false;av.group.add(phone);
     catNpcs.push({av:av,px:starts[i][0],py:starts[i][1],
       tx:starts[i][0],ty:starts[i][1],heading:0,phase:i*1.7,
-      state:'idle',timer:2+i*2.5,speed:1.15+ (i%3)*0.18,
-      colorIdx:seeds[i]%CAT_COLORS.length,bubble:bubble,
-      interactUntil:0,hopT:0,line:''});
+      state:i===0?'enter':'idle',timer:1+i*3,speed:2.0+(i%3)*0.2,
+      colorIdx:seeds[i]%CAT_COLORS.length,bubble:bubble,phone:phone,
+      interactUntil:0,hopT:0,line:'',actIdx:i,actsDone:0,
+      path:null,pathI:0,act:null,claim:null,baseY:0,hidden:false,
+      sub:null,subTimer:0,talkTimer:0});
   }
 }
 makeCatNpcs();
-function updateCatNpcs(dt,now,visible){
-  catNpcs.forEach(function(n){
-    n.timer-=dt;
-    var blend=0;
-    if(performance.now()<n.interactUntil){
-      /* interacting: stop, face the player, hop + bubble */
-      n.state='idle';n.timer=Math.max(n.timer,1.2);
-      n.heading=Math.atan2(player.px-n.px,-(player.py-n.py));
-      n.hopT+=dt;
-      if(n.bubble)n.bubble.visible=true;
-    }else if(n.bubble)n.bubble.visible=false;
-    if(n.state==='idle'){
-      if(n.timer<=0){
-        var opts=CAT_NPC_NODES.filter(function(nd){
-          return Math.hypot(nd[0]-n.px,nd[1]-n.py)>8&&
-            catNpcSegmentClear([n.px,n.py],nd);});
-        if(opts.length){
-          var nd=opts[Math.floor(Math.random()*opts.length)];
-          n.tx=nd[0];n.ty=nd[1];n.state='walk';
-        }else n.timer=2;
-      }
-    }else{
-      var dx=n.tx-n.px,dy=n.ty-n.py,d=Math.hypot(dx,dy);
-      if(d<0.6){n.state='idle';n.timer=3+Math.random()*5;}
-      else{
-        var step=n.speed*dt;
-        var nx=n.px+dx/d*step/SX*SX,ny=n.py+dy/d*step/SZ*SZ;
-        /* px/py are plan units; convert speed m/s to plan */
-        nx=n.px+(dx/d)*step/SX;ny=n.py+(dy/d)*step/SZ;
-        if(collides(nx,ny,0.35)){n.state='idle';n.timer=1.5;}
-        else{n.px=nx;n.py=ny;blend=1;
-          n.heading=Math.atan2(dx,-dy);
-          n.phase+=dt*n.speed*2.4;}
+/* ---- v0.10.14 passerby behaviour schedule ----
+   Cats come in from outside through the auto door, rotate
+   activities (play cabinets incl. real miamia, wash hands,
+   toilet, chat with Yu, sit on a stool with phone), then
+   leave again. Staggered rotation + claims so they do not
+   pile onto the same spot. Interacting pauses them. */
+var NPC_ACTS=['mai','cab','yu','stool','wash','cab','mai','wc'];
+var NPC_TALK=[['喵，Yu 今天生意好嗎？','還不錯喔，慢慢玩！'],
+  ['那台 miamia 好玩嗎？','超好玩，推薦你試試！'],
+  ['我剛打完一首！','厲害耶，要休息一下嗎？']];
+function npcClaimFree(key,self){
+  return !catNpcs.some(function(n){return n!==self&&n.claim===key;});
+}
+function npcSay(n,line,ms){
+  n.line=line;n.bubbleUntil=performance.now()+(ms||3600);
+  if(n.bubble){mpDrawBubble(n.bubble,line);n.bubble.visible=true;}
+}
+function npcGoTo(n,gx,gy,act){
+  var path=yuPathFind(n.px,n.py,gx,gy);
+  if(!path)return false;
+  n.path=path;n.pathI=1;n.act=act;n.state='walk';n.stuckT=0;
+  return true;
+}
+function npcPickActivity(n,force){
+  var kind=force||NPC_ACTS[n.actIdx%NPC_ACTS.length];
+  n.actIdx++;
+  var cabs=OBJECTS.map(function(o,i){return {o:o,i:i};})
+    .filter(function(e){return PLAY_TYPES[e.o.model];});
+  if(kind==='mai'||kind==='cab'){
+    var pool=cabs.filter(function(e){
+      var t=PLAY_TYPES[e.o.model];
+      return kind==='mai'?t==='maimai':t!=='maimai';});
+    /* rotate through cabinets deterministically-ish */
+    pool.sort(function(a,b){
+      return ((a.i+n.actIdx*3)%17)-((b.i+n.actIdx*3)%17);});
+    for(var k=0;k<pool.length;k++){
+      var e=pool[k],t2=PLAY_TYPES[e.o.model];
+      var sides=isSidedType(t2)?['L','R']:[null];
+      for(var si=0;si<sides.length;si++){
+        var side=sides[si],key='cab'+e.i+(side||'');
+        if(!npcClaimFree(key,n))continue;
+        if(playing&&playing.o===e.o&&playing.side===side)continue;
+        if(side&&maiSideTaken(e.o,side))continue;
+        var info=playStandInfo(e.o,side);
+        n.claim=key;
+        if(npcGoTo(n,info.nx,info.ny,
+          {kind:kind,o:e.o,i:e.i,side:side,type:t2,
+           heading:Math.atan2(-info.fx,info.fy)}))return true;
+        n.claim=null;
       }
     }
-    var hop=(performance.now()<n.interactUntil)?
-      Math.abs(Math.sin(n.hopT*7))*0.14:0;
-    n.av.group.position.set(X(n.px),hop,Z(n.py));
+    kind='yu';
+  }
+  if(kind==='wash'){
+    var vans=OBJECTS.map(function(o,i){return {o:o,i:i};})
+      .filter(function(e){return e.o.model==='bathroom-vanity-glb';});
+    for(var v=0;v<vans.length;v++){
+      var ve=vans[v],vkey='van'+ve.i;
+      if(!npcClaimFree(vkey,n))continue;
+      var rot=ve.o.rot*Math.PI/180;
+      var fx=-Math.sin(rot),fy=Math.cos(rot);
+      var def=MODELS[ve.o.model];
+      var dist=(def?def.d*ve.o.scale*SZ/2:0.35)+0.42;
+      n.claim=vkey;
+      if(npcGoTo(n,ve.o.px+fx*dist/SX,ve.o.py+fy*dist/SZ,
+        {kind:'wash',o:ve.o,heading:Math.atan2(-fx,fy)}))return true;
+      n.claim=null;
+    }
+    kind='stool';
+  }
+  if(kind==='stool'){
+    var stools=OBJECTS.map(function(o,i){return {o:o,i:i};})
+      .filter(function(e){return e.o.model==='plastic-stool-glb';});
+    for(var q=0;q<stools.length;q++){
+      var se=stools[(q+n.actIdx)%stools.length],skey='stool'+se.i;
+      if(!npcClaimFree(skey,n))continue;
+      if(sitting&&sitting.i===se.i)continue;
+      n.claim=skey;
+      if(npcGoTo(n,se.o.px,se.o.py,
+        {kind:'stool',o:se.o,heading:Math.PI}))return true;
+      n.claim=null;
+    }
+    kind='yu';
+  }
+  if(kind==='wc'){
+    for(var w=0;w<wcDoors.length;w++){
+      var wkey='wc'+w;
+      if(!npcClaimFree(wkey,n))continue;
+      var d=wcDoors[w].def;
+      var insideY=d.face==='N'?d.y+7:d.y-7;
+      var frontY=d.face==='N'?d.y-6:d.y+6;
+      n.claim=wkey;
+      if(npcGoTo(n,d.x,frontY,
+        {kind:'wc',door:w,inside:[d.x,insideY],front:[d.x,frontY],
+         heading:d.face==='N'?0:Math.PI}))return true;
+      n.claim=null;
+    }
+    kind='yu';
+  }
+  /* yu chat: stand in front of counter */
+  if(npcClaimFree('yu',n)){
+    n.claim='yu';
+    if(npcGoTo(n,43.5,76,{kind:'yu',heading:Math.PI/2}))return true;
+    n.claim=null;
+  }
+  n.state='idle';n.timer=2.5;return false;
+}
+function npcStartAct(n){
+  var act=n.act;if(!act){n.state='idle';n.timer=2;return;}
+  n.state='act';n.heading=act.heading!=null?act.heading:n.heading;
+  n.sub=null;n.talkTimer=0;
+  if(act.kind==='cab'){
+    n.timer=14+Math.random()*10;
+    n.av.play={type:act.type,since:performance.now()};
+    npcSay(n,'這台好玩！',3000);
+  }else if(act.kind==='mai'){
+    /* NPC plays miamia for real: own coins (does not touch
+       the player's banked credits), song select, live disc
+       replay + paw taps + distance music, then leaves. */
+    n.timer=999;n.sub='coin';n.subTimer=0;n.coinN=0;
+    npcSay(n,'投幣投幣♪',3000);
+  }else if(act.kind==='wash'){
+    n.timer=9+Math.random()*5;n.av.washPose=true;
+    npcSay(n,'洗手手～',3000);
+  }else if(act.kind==='stool'){
+    n.timer=16+Math.random()*12;
+    n.px=act.o.px;n.py=act.o.py;n.baseY=0.30;
+    n.av.sitPose=true;n.av.phonePose=true;n.phone.visible=true;
+    npcSay(n,'滑一下手機',3000);
+  }else if(act.kind==='yu'){
+    n.timer=13+Math.random()*6;n.talkIdx=
+      Math.floor(Math.random()*NPC_TALK.length);
+  }else if(act.kind==='wc'){
+    n.timer=999;n.sub='openIn';n.subTimer=0;
+  }
+}
+function npcEndAct(n){
+  var act=n.act;
+  if(act&&act.kind==='mai'&&act.o)
+    maiRemoteClear(act.o,act.side);
+  n.av.play=null;n.av.washPose=false;n.av.sitPose=false;
+  n.av.phonePose=false;n.phone.visible=false;
+  n.av.maiCab=null;n.av.maiTaps=null;n.baseY=0;n.hidden=false;
+  n.av.group.visible=true;
+  n.act=null;n.claim=null;n.actsDone++;
+  if(n.actsDone>=3){
+    n.actsDone=0;
+    if(npcGoTo(n,42,114,{kind:'exit'}))return;
+  }
+  n.state='idle';n.timer=1.5+Math.random()*2.5;
+}
+function npcWalkStep(n,dt){
+  var wp=n.path&&n.path[n.pathI];
+  if(!wp)return true;
+  var dx=wp[0]-n.px,dy=wp[1]-n.py;
+  var dM=Math.hypot(dx*SX,dy*SZ);
+  if(dM<0.14){n.pathI++;return n.pathI>=n.path.length;}
+  var step=Math.min(dM,n.speed*dt);
+  var nx=n.px+dx*step/dM,ny=n.py+dy*step/dM;
+  if(collides(nx,ny,0.32)&&!collides(n.px,n.py,0.32)){
+    /* auto door / WC door may still be opening: wait;
+       if already inside a footprint (stool/counter) walk out */
+    n.stuckT=(n.stuckT||0)+dt;
+    if(n.stuckT>6){n.stuckT=0;n.pathI++;}
+    return false;
+  }
+  n.stuckT=0;n.px=nx;n.py=ny;
+  n.heading=Math.atan2(dx,-dy);
+  n.phase+=dt*n.speed*2.4;
+  return false;
+}
+function npcMaiUpdate(n,dt){
+  var act=n.act,o=act.o,side=act.side;
+  n.subTimer+=dt;
+  if(n.sub==='coin'){
+    if(n.subTimer>=0.55){
+      n.subTimer=0;n.coinN++;coinSound(n.coinN>=3);
+      if(n.coinN>=3){n.sub='select';npcSay(n,'選歌中…',2600);}
+    }
+    return;
+  }
+  if(n.sub==='select'){
+    if(n.subTimer>=2.2){
+      var songIdx=Math.random()<0.65?0:1;
+      var diffIdx=songIdx===1?2:0;
+      var rp=maiRemoteEnsure(o,side);
+      if(!rp){npcEndAct(n);return;}
+      rp.npc=true;rp.songIdx=songIdx;rp.diffIdx=diffIdx;
+      rp.notes=maiChartBuild(MAI_SONGS[songIdx],diffIdx);
+      rp.state='playing';rp.anchorPos=-2.0;
+      rp.anchorAt=performance.now();rp.pos=-2.0;
+      rp.score=0;rp.combo=0;
+      act.rp=rp;act.songIdx=songIdx;
+      act.playDur=songIdx===0?42:48;
+      n.av.play={type:'maimai',since:performance.now()};
+      n.av.maiCab=o;n.av.maiSide=side;n.av.maiTaps={};
+      n.sub='play';n.subTimer=0;
+      npcSay(n,MAI_SONGS[songIdx].title,3600);
+    }
+    return;
+  }
+  if(n.sub==='play'){
+    var rp2=act.rp;
+    if(!rp2){npcEndAct(n);return;}
+    rp2.pos=rp2.anchorPos+(performance.now()-rp2.anchorAt)/1000;
+    rp2.combo=Math.min(999,Math.floor(Math.max(0,rp2.pos)*3));
+    rp2.score=Math.floor(Math.max(0,rp2.pos)*21000);
+    /* paw taps on due notes */
+    var taps={};
+    rp2.notes.forEach(function(note){
+      var age=rp2.pos-note.t;
+      if(age>=0&&age<0.30&&(note.type==='tap'||note.type==='touch'||
+         note.type==='hold'||note.type==='touchHold')){
+        var xy=maiNoteXY(note);
+        var sd=(xy.x<0?'L':'R');
+        taps[sd]={side:sd,u:xy.x/0.88,v:xy.y/0.88,hit:1,
+          target:maiTargetFromNorm(o,xy.x/0.88,xy.y/0.88,side),
+          since:performance.now()-age*1000,held:1,age:age*1000};
+        if(!note.judged)note.judged='perfect';
+      }});
+    n.av.maiTaps=taps;
+    if(rp2.pos>act.playDur){
+      rp2.state='result';
+      maiSpecStop('cab'+OBJECTS.indexOf(o)+side);
+      npcSay(n,'打完了！好玩♪',3600);
+      n.sub='result';n.subTimer=0;
+    }
+    return;
+  }
+  if(n.sub==='result'&&n.subTimer>=2.5)npcEndAct(n);
+}
+function npcWcUpdate(n,dt){
+  var act=n.act,w=wcDoors[act.door];
+  n.subTimer+=dt;
+  if(n.sub==='openIn'){
+    if(w.target===0&&!wcDoorwayBlocked(w,player.px,player.py,0.6))
+      toggleWCDoor(w);
+    if(w.amt>0.85){
+      n.sub='goIn';
+      var p=yuPathFind(n.px,n.py,act.inside[0],act.inside[1]);
+      n.path=p;n.pathI=1;
+    }
+    return;
+  }
+  if(n.sub==='goIn'){
+    if(npcWalkStep(n,dt)){n.sub='closeIn';n.subTimer=0;}
+    return;
+  }
+  if(n.sub==='closeIn'){
+    if(w.target===1&&!wcDoorwayBlocked(w,player.px,player.py,0.6))
+      toggleWCDoor(w);
+    if(w.amt<0.15){n.sub='inside';n.subTimer=0;n.hidden=true;
+      n.av.group.visible=false;}
+    if(n.subTimer>5){n.sub='inside';n.subTimer=0;n.hidden=true;
+      n.av.group.visible=false;}
+    return;
+  }
+  if(n.sub==='inside'){
+    if(n.subTimer>=9){
+      n.hidden=false;n.av.group.visible=true;
+      n.sub='openOut';n.subTimer=0;
+    }
+    return;
+  }
+  if(n.sub==='openOut'){
+    if(w.target===0&&!wcDoorwayBlocked(w,player.px,player.py,0.6))
+      toggleWCDoor(w);
+    if(w.amt>0.85){
+      n.sub='goOut';
+      var p2=yuPathFind(n.px,n.py,act.front[0],act.front[1]);
+      n.path=p2;n.pathI=1;
+    }
+    return;
+  }
+  if(n.sub==='goOut'){
+    if(npcWalkStep(n,dt)){n.sub='closeOut';n.subTimer=0;}
+    return;
+  }
+  if(n.sub==='closeOut'){
+    if(w.target===1&&!wcDoorwayBlocked(w,player.px,player.py,0.6))
+      toggleWCDoor(w);
+    if(w.amt<0.15||n.subTimer>5)npcEndAct(n);
+  }
+}
+function updateCatNpcs(dt,now,visible){
+  catNpcs.forEach(function(n){
+    var blend=0;
+    var interacting=performance.now()<n.interactUntil&&!n.hidden;
+    if(n.bubble)
+      n.bubble.visible=interacting||
+        performance.now()<(n.bubbleUntil||0);
+    if(interacting){
+      n.hopT+=dt;
+      if(n.state!=='act')
+        n.heading=Math.atan2(player.px-n.px,-(player.py-n.py));
+    }else if(n.state==='outside'){
+      n.timer-=dt;
+      if(n.timer<=0){
+        if(npcGoTo(n,42,92,{kind:'enter'}))n.state='walk';
+        else n.timer=3;
+      }
+    }else if(n.state==='enter'){
+      if(npcGoTo(n,42,92,{kind:'enter'}))n.state='walk';
+      else n.timer=2;
+    }else if(n.state==='idle'){
+      n.timer-=dt;
+      if(n.timer<=0)npcPickActivity(n);
+    }else if(n.state==='walk'){
+      blend=1;
+      if(npcWalkStep(n,dt)){
+        blend=0;
+        if(n.act&&n.act.kind==='exit'){
+          n.act=null;n.state='outside';
+          n.timer=10+Math.random()*14;
+          npcSay(n,'回家囉～',3000);
+        }else if(n.act&&n.act.kind==='enter'){
+          n.act=null;n.state='idle';n.timer=1;
+          npcSay(n,'來打機囉！',3000);
+        }else npcStartAct(n);
+      }
+    }else if(n.state==='act'){
+      var act=n.act;
+      if(act&&act.kind==='mai')npcMaiUpdate(n,dt);
+      else if(act&&act.kind==='wc'){blend=
+        (n.sub==='goIn'||n.sub==='goOut')?1:0;npcWcUpdate(n,dt);}
+      else{
+        n.timer-=dt;
+        if(act&&act.kind==='yu'){
+          n.talkTimer-=dt;
+          if(n.talkTimer<=0){
+            n.talkTimer=3.2;
+            var pair=NPC_TALK[n.talkIdx%NPC_TALK.length];
+            npcSay(n,pair[0],3000);
+            if(catClerk.mode==='idle')
+              setTimeout(function(){
+                if(catClerk.mode==='idle')yuSay(pair[1],3000);
+              },1500);
+            n.talkIdx++;
+          }
+        }
+        if(n.timer<=0)npcEndAct(n);
+      }
+    }
+    var hop=interacting?Math.abs(Math.sin(n.hopT*7))*0.14:0;
+    n.av.group.position.set(X(n.px),(n.baseY||0)+hop,Z(n.py));
     var targetRot=Math.PI-n.heading;
     var cur=n.av.group.rotation.y;
     var dd=(targetRot-cur)%(Math.PI*2);
@@ -1319,7 +1660,6 @@ function updateCatNpcs(dt,now,visible){
       animateAvatar(n.av,n.phase,blend,0,now,0);
   });
 }
-
 /* ============ CAT CLERK NPC (v0.10.12) ============
    User: 「可以，貓店員進正式版站櫃台」. cat-clerk.glb
    (uncompressed, 1.70m wide x 1.944m tall x 0.862m deep,
@@ -1339,7 +1679,10 @@ function updateCatNpcs(dt,now,visible){
    phone fullscreen already skips the whole scene. */
 var CAT_CLERK_PLAN={px:51.3,py:76.0};
 var catClerk={group:new THREE.Group(),model:null,bones:null,rest:null,
-  loaded:false,failed:false,waveEnv:0};
+  loaded:false,failed:false,waveEnv:0,
+  px:51.3,py:76.0,heading:-Math.PI/2,baseY:0.55,mode:'idle',
+  path:[],pathI:0,targetObj:null,pressCount:0,pressTimer:0,
+  walkPhase:0,remoteUntil:0,pressEnv:0};
 /* counter was stretched by the user (top ~1.9m), so Yu stands
    on a staff step behind it: torso + wave visible to customers */
 catClerk.group.position.set(X(CAT_CLERK_PLAN.px),0.55,Z(CAT_CLERK_PLAN.py));
@@ -1392,29 +1735,46 @@ function catAimArm(side,waveEnv,t){
       fo=catClerk.bones['Arm_'+side],
       ha=catClerk.bones['Hand_'+side];
   if(!up||!fo)return;
-  var sgn=side==='L'?1:-1; /* L arm points +Z world (south) */
+  var ry=catClerk.group.rotation.y;
+  var fwd=new THREE.Vector3(Math.sin(ry),0,Math.cos(ry));
+  var right=new THREE.Vector3().crossVectors(fwd,new THREE.Vector3(0,1,0));
+  var sideVec=right.clone().multiplyScalar(side==='L'?-1:1);
   up.getWorldPosition(_catV);
-  /* elbow target: down and slightly out/forward (west) */
-  _catT.set(_catV.x-0.06,_catV.y-0.40,_catV.z+sgn*0.16);
+  _catT.copy(_catV).addScaledVector(fwd,0.06)
+    .addScaledVector(sideVec,0.16);_catT.y-=0.40;
+  var pressing=(side==='R'&&catClerk.mode==='press'&&catClerk.slotPos);
+  if(pressing){
+    /* right hand reaches to the coin slot, bobbing per press */
+    var bob=Math.sin(Math.min(1,catClerk.pressEnv)*Math.PI)*0.07;
+    _catT.copy(_catV).lerp(catClerk.slotPos,0.45);
+    _catT.y-=0.10;
+    maiAimBone(up,fo,_catT.clone(),1);
+    catClerk.group.updateMatrixWorld(true);
+    if(ha){
+      _catT.copy(catClerk.slotPos).addScaledVector(fwd,-bob);
+      maiAimBone(fo,ha,_catT.clone(),1);
+      catClerk.group.updateMatrixWorld(true);
+    }
+    return;
+  }
   if(side==='R'&&waveEnv>0){
-    /* wave: right elbow up-out, blended by envelope */
-    _catT.x+=(-0.10+0.06)*waveEnv;
-    _catT.y+=0.78*waveEnv;
-    _catT.z-=0.14*waveEnv; /* further out to the north */
+    _catT.copy(_catV).addScaledVector(fwd,0.10)
+      .addScaledVector(sideVec,0.30);_catT.y+=0.38*waveEnv-0.02;
   }
   maiAimBone(up,fo,_catT.clone(),1);
   catClerk.group.updateMatrixWorld(true);
   if(ha){
     fo.getWorldPosition(_catV);
     if(side==='R'&&waveEnv>0){
-      /* forearm up, hand sways side to side */
-      _catT.set(_catV.x-0.05,_catV.y+0.34,
-        _catV.z-0.10+Math.sin(t*7.0)*0.13*waveEnv);
-      var down=new THREE.Vector3(_catV.x-0.10,_catV.y-0.34,
-        _catV.z+sgn*0.05);
+      _catT.copy(_catV).addScaledVector(fwd,0.05)
+        .addScaledVector(sideVec,0.10+Math.sin(t*7.0)*0.13*waveEnv);
+      _catT.y+=0.34;
+      var down=_catV.clone().addScaledVector(fwd,0.10)
+        .addScaledVector(sideVec,0.05);down.y-=0.34;
       _catT.lerpVectors(down,_catT,waveEnv);
     }else{
-      _catT.set(_catV.x-0.10,_catV.y-0.34,_catV.z+sgn*0.05);
+      _catT.copy(_catV).addScaledVector(fwd,0.10)
+        .addScaledVector(sideVec,0.05);_catT.y-=0.34;
     }
     maiAimBone(fo,ha,_catT.clone(),1);
     catClerk.group.updateMatrixWorld(true);
@@ -1426,7 +1786,7 @@ function updateCatClerk(nowMs){
   /* wave window: last 2.4s of every 12s, smooth envelope */
   var cyc=t%12,waveEnv=0;
   if(cyc>9.6)waveEnv=Math.min(1,(cyc-9.6)/0.45,(12-cyc)/0.45);
-  if(performance.now()<(catClerk.interactUntil||0))waveEnv=1;
+  if(performance.now()<(catClerk.interactUntil||0)&&catClerk.mode==='idle')waveEnv=1;
   if(catClerk.bubble)
     catClerk.bubble.visible=
       performance.now()<(catClerk.interactUntil||0);
@@ -1436,9 +1796,14 @@ function updateCatClerk(nowMs){
   /* breathing + gentle sway on the group (no bone-axis risk) */
   var br=Math.sin(t*1.7);
   catClerk.model.scale.set(1+br*0.006,1+br*0.010,1+br*0.006);
-  catClerk.group.position.y=0.55+Math.abs(Math.sin(t*1.7))*0.008;
-  catClerk.group.rotation.y=-Math.PI/2+Math.sin(t*0.45)*0.07;
-  catClerk.group.rotation.z=Math.sin(t*0.9)*0.012;
+  var walking=(catClerk.mode==='toCab'||catClerk.mode==='return');
+  catClerk.group.position.set(X(catClerk.px),
+    catClerk.baseY+(walking?Math.abs(Math.sin(catClerk.walkPhase))*0.05:
+      Math.abs(Math.sin(t*1.7))*0.008),Z(catClerk.py));
+  catClerk.group.rotation.y=Math.PI-catClerk.heading+
+    (catClerk.mode==='idle'?Math.sin(t*0.45)*0.07:0);
+  catClerk.group.rotation.z=walking?
+    Math.sin(catClerk.walkPhase)*0.05:Math.sin(t*0.9)*0.012;
   catClerk.group.updateMatrixWorld(true);
   catAimArm('L',0,t);
   catAimArm('R',waveEnv,t);
@@ -1663,6 +2028,15 @@ function animateAvatar(av,phase,blend,airK,now,y){
     bonePose(av,'forearm.R',0,0.30);
     bonePose(av,'spine',0.08,0);
     if(hips)hips.position.y=av.rest.__hipsY-0.38;
+  }
+  if(av.phonePose){ /* sitting, head down looking at phone */
+    var tapPh=Math.sin(t*6.3);
+    bonePose(av,'upper_arm.L',-0.72,0.22);
+    bonePose(av,'upper_arm.R',-0.72,-0.22);
+    bonePose(av,'forearm.L',0,-0.85);
+    bonePose(av,'forearm.R',0,0.85+tapPh*0.10);
+    bonePose(av,'spine',0.26,0);
+    bonePose(av,'head',0.42,0);
   }
   if(av.washPose){ /* washing hands: both paws forward scrubbing */
     var scrub=Math.sin(t*11);
@@ -1979,7 +2353,7 @@ var avatar=localAvatar.group; scene.add(avatar);
    heading/camYaw share one convention: 0 = facing north (-py),
    forward in plan coords = (sin(yaw), -cos(yaw)). */
 var player={px:42,py:88.5,heading:0,y:0,vy:0,grounded:true,speedSm:0,groundY:0}; /* spawn just inside the entrance */
-var camYaw=0,camPitch=0.34,camDist=5.6,camDistTarget=5.6,camDistAllowed=5.6;
+var camYaw=0,camPitch=0.34,camDist=8.2,camDistTarget=8.2,camDistAllowed=8.2;
 /* v0.10.8: V toggles first/third person (walking + miamia play;
    touch devices get the 視角 button). Typing in inputs is
    excluded by the keydown handler's INPUT/TEXTAREA guard. */
@@ -2128,6 +2502,7 @@ window.addEventListener('keydown',function(e){
       maiMenuOpen('select');
     else if(maiFPActive())stopPlay();else closeMap();}
   if(e.code==='KeyE'&&!e.repeat&&typeof interactE==='function')interactE();
+  if(e.code==='KeyF'&&!e.repeat&&typeof coinInsertNear==='function')coinInsertNear();
   if(e.code==='KeyV'&&!e.repeat)toggleView();
   /* v0.10.8 keyboard buttons (user mapping): 9 P ; . , J U 8
      = buttons 1..8 (lane 1 upper right, clockwise). Pressing
@@ -2590,10 +2965,10 @@ function mpDrawBubble(sp,msg){
   sp.userData.tex.needsUpdate=true;
 }
 var mpSelfName=mpTextSprite(320,80,1.35,0.34);
-mpSelfName.position.y=2.14;scene.add(mpSelfName);
+mpSelfName.position.y=3.62;scene.add(mpSelfName);
 mpDrawName(mpSelfName,mpNick,'#ff8fd8');
 var mpSelfBubble=mpTextSprite(384,160,1.8,0.75);
-mpSelfBubble.position.y=2.54;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
+mpSelfBubble.position.y=4.02;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
 var mpSelfBubbleUntil=0;
 function mpShowBubble(remote,msg){
   var sp=remote?remote.bubble:mpSelfBubble;
@@ -2627,9 +3002,16 @@ function mpStatePayload(){
         (maiSides(playing.o)[playing.side].credit||0):null,
       song:(playing.type==='maimai'&&typeof maiSong!=='undefined'&&maiSong)?
         {pos:+maiSongPos().toFixed(2),st:maiSong.state,
-         sc:maiSong.score,cb:maiSong.combo}:null}:null,
+         sc:maiSong.score,cb:maiSong.combo,
+         si:maiSong.songIdx,di:maiSong.diffIdx}:null}:null,
     tap:maiTapPayload(),doors:doorPayload(),sit:sitting?sitting.i:null,
     coins:coinPayload(),gt:+gameMinutes.toFixed(1),
+    yu:(typeof catClerk!=='undefined'&&catClerk.owner&&
+      catClerk.mode!=='idle')?{x:+catClerk.px.toFixed(2),
+      z:+catClerk.py.toFixed(2),f:+catClerk.heading.toFixed(2),
+      m:catClerk.mode,pr:catClerk.pressCount,
+      ti:catClerk.targetObj?OBJECTS.indexOf(catClerk.targetObj):-1,
+      by:+catClerk.baseY.toFixed(2)}:null,
     veh:riding?{id:riding.v.id,seat:riding.seat,
       x:+riding.v.px.toFixed(2),z:+riding.v.py.toFixed(2),
       f:+riding.v.heading.toFixed(3),sp:+riding.v.speed.toFixed(2),
@@ -2696,9 +3078,9 @@ function mpSpawnRemote(msg){
   av.group.position.set(X(msg.x||42),msg.y||0,Z(msg.z||88.5));
   av.group.rotation.y=Math.PI-(msg.f||0);
   scene.add(av.group);
-  var name=mpTextSprite(320,80,1.35,0.34);name.position.y=2.14;av.group.add(name);
+  var name=mpTextSprite(320,80,1.35,0.34);name.position.y=3.62;av.group.add(name);
   mpDrawName(name,msg.n||'小人','#8fd4ff');
-  var bubble=mpTextSprite(384,160,1.8,0.75);bubble.position.y=2.54;
+  var bubble=mpTextSprite(384,160,1.8,0.75);bubble.position.y=4.02;
   bubble.visible=false;av.group.add(bubble);
   var r={id:msg.id,nick:msg.n||'小人',av:av,name:name,bubble:bubble,bubbleUntil:0,
     px:msg.x||42,py:msg.z||88.5,y:msg.y||0,heading:msg.f||0,
@@ -2766,6 +3148,20 @@ function mpOnMessage(msg){
     }else r.av.play=null;
     r.av.sitPose=(msg.sit!=null);
     mpApplyCoins(msg,r); /* v0.9.3 投幣進度/螢幕亮起同步 */
+    if(msg.yu&&typeof catClerk!=='undefined'&&!catClerk.owner){
+      var ym=msg.yu;
+      if(ym.m==='press'&&catClerk.mode==='press'&&
+         ym.pr!==catClerk.pressCount)coinSound(false);
+      catClerk.px=ym.x;catClerk.py=ym.z;catClerk.heading=ym.f;
+      catClerk.mode=ym.m;catClerk.pressCount=ym.pr||0;
+      catClerk.baseY=(ym.by!=null?ym.by:0);
+      catClerk.walkPhase+=0.28;
+      catClerk.pressEnv=0.4;
+      catClerk.targetObj=(ym.ti>=0)?OBJECTS[ym.ti]:null;
+      if(catClerk.targetObj)
+        catClerk.slotPos=yuSlotPos(catClerk.targetObj);
+      catClerk.remoteUntil=performance.now()+1600;
+    }
     maiRemoteApply(msg,r); /* v0.10.5 旁觀實時譜面重演 */
     applyDoorState(msg.doors); /* v0.9.5 廁所門開關同步 */
     /* v0.10.6 palm tap sync: per-hand state (handSide + u/v +
@@ -2851,8 +3247,8 @@ function mpAnimateRemote(r,t,dt){
 function mpTick(t,dt){
   if(typeof maiRemoteUpdate==='function')maiRemoteUpdate(performance.now());
   if(maiFPActive()){mpSelfName.visible=false;mpSelfBubble.visible=false;}
-  mpSelfName.position.set(X(player.px),player.y+2.14,Z(player.py));
-  mpSelfBubble.position.set(X(player.px),player.y+3.12,Z(player.py));
+  mpSelfName.position.set(X(player.px),player.y+3.62,Z(player.py));
+  mpSelfBubble.position.set(X(player.px),player.y+4.02,Z(player.py));
   if(mpSelfBubble.visible){var sb=mpSelfBubbleUntil-performance.now();
     if(sb<=0)mpSelfBubble.visible=false;
     else mpSelfBubble.material.opacity=Math.min(1,sb/600);}
@@ -3032,7 +3428,7 @@ function enterVehicle(v,seat){
   localAvatar.sit=v.id;localAvatar.sitSeat=seat;localAvatar.emoteId=0;
   localAvatar.group.scale.setScalar(v.id==='car'?0.50:0.85);
   player.grounded=true;player.y=v.seats[seat].y;
-  camYaw=v.heading;camDistTarget=(v.id==='car'?8.5:6.5);camPos=null;
+  camYaw=v.heading;camDistTarget=(v.id==='car'?10.5:8.5);camPos=null;
   if(typeof mpPublish==='function')mpPublish(mpStatePayload());
 }
 function exitVehicle(){
@@ -3050,7 +3446,7 @@ function exitVehicle(){
     if(!collides(nx,ny)){player.px=nx;player.py=ny;break;}
   }
   riding=null;localAvatar.sit=null;localAvatar.group.scale.setScalar(1);player.y=0;player.groundY=0;player.grounded=true;
-  camDistTarget=4.4;camPos=null;
+  camDistTarget=8.2;camPos=null;
   if(typeof mpPublish==='function')mpPublish(mpStatePayload());
 }
 function toggleRide(){
@@ -3092,13 +3488,13 @@ var playing=null; /* {o:object,type} */
    chubeat 4x4 buttons 1.82m; dod'u 9 keys 1.58m.
    gap = metres from footprint front edge to player centre
    (collision radius 0.34, so 0.36 is the closest stand). */
-var PLAY_CTRL={ /* gaps widened for the 2.50m character (radius 0.46) */
-  maimai:{gap:0.40,lat:0},chunithm:{gap:0.59,lat:0},
-  taiko:{gap:0.64,lat:0},sdvx:{gap:0.57,lat:0},
+var PLAY_CTRL={ /* gaps widened for the 3.4m cat (radius 0.46) */
+  maimai:{gap:0.72,lat:0},chunithm:{gap:0.85,lat:0},
+  taiko:{gap:0.90,lat:0},sdvx:{gap:0.83,lat:0},
   ddr:{pad:0.45,lat:0},dancewalk:{dist:0.85,lat:0},
-  'motadora-drum':{gap:0.55,lat:-0.22},
-  'motadora-guitar':{gap:0.59,lat:-0.62},
-  chubeat:{gap:0.55,lat:0},dodu:{gap:0.55,lat:0}};
+  'motadora-drum':{gap:0.82,lat:-0.22},
+  'motadora-guitar':{gap:0.85,lat:-0.62},
+  chubeat:{gap:0.82,lat:0},dodu:{gap:0.82,lat:0}};
 /* maimai is a twin-screen cabinet: one player per round
    screen (v0.9.6). side 'L'/'R' picks that screen's stand,
    coin slot, lit picture and first-person view; the two
@@ -3315,15 +3711,35 @@ function coinFlyAnim(){
   rideBtn.classList.remove('pop');void rideBtn.offsetWidth;
   rideBtn.classList.add('pop');
 }
+/* v0.10.14: miamia banked credits. 10元x3 = 1道, the whole
+   cabinet stores up to 9道 (either side spends 1道 = 3 songs).
+   Partial coins toward the next道 are kept too. */
+var MAI_BANK_MAX=9;
+function maiBank(o){return o.bank||0;}
+function maiAddBank(o,n){
+  o.bank=Math.max(0,Math.min(MAI_BANK_MAX,(o.bank||0)+n));
+  o.bankOwner='self';return o.bank;}
 function insertCoin(o,side){
   var price=coinPrice(o);
+  if(PLAY_TYPES[o.model]==='maimai'&&side){
+    var stm=maiSides(o)[side];
+    if(maiSideTaken(o,side))return;
+    if(maiBank(o)>=MAI_BANK_MAX){updateRidePrompt();return;}
+    o.bankCoins=(o.bankCoins||0)+1;o.bankOwner='self';
+    stm.owner='self';
+    var full=false;
+    if(o.bankCoins>=3){o.bankCoins=0;maiAddBank(o,1);full=true;}
+    coinSound(full);coinFlyAnim();
+    refreshCoinScreen(o);updateRidePrompt();
+    if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+    return;
+  }
   if(isSidedType(PLAY_TYPES[o.model])&&side){
     var st=maiSides(o)[side];
     if(st.ready||maiSideTaken(o,side))return;
     st.coins=Math.min(price,(st.coins||0)+1);
     st.owner='self';
-    if(st.coins>=price&&!st.ready){st.ready=true;
-      if(PLAY_TYPES[o.model]==='maimai')st.credit=3;/* 1道=3首 */}
+    if(st.coins>=price&&!st.ready)st.ready=true;
     coinSound(st.ready);coinFlyAnim();
     refreshCoinScreen(o);updateRidePrompt();
     if(typeof mpPublish==='function')mpPublish(mpStatePayload());
@@ -3345,7 +3761,13 @@ function coinPayload(){
       ['L','R'].forEach(function(side){
         var st=maiSides(o)[side];
         if(st.owner==='self'&&((st.coins||0)>0||st.ready))
-          out.push([i,st.coins||0,st.ready?1:0,side]);});
+          out.push([i,st.coins||0,st.ready?1:0,side,
+            PLAY_TYPES[o.model]==='maimai'?maiBank(o):0,
+            PLAY_TYPES[o.model]==='maimai'?(o.bankCoins||0):0]);});
+      if(PLAY_TYPES[o.model]==='maimai'&&o.bankOwner==='self'&&
+         (maiBank(o)>0||(o.bankCoins||0)>0)&&
+         !out.some(function(e){return e[0]===i;}))
+        out.push([i,0,0,'L',maiBank(o),o.bankCoins||0]);
     }else if(o.coinOwner==='self'&&((o.coins||0)>0||o.ready))
       out.push([i,o.coins||0,o.ready?1:0]);});
   return out;
@@ -3367,7 +3789,12 @@ function mpApplyCoins(msg,r){
         if(st.owner==='self')return;
         st.owner=msg.id;
         st.coins=Math.max(0,Math.min(4,e[1]|0));
-        st.ready=!!e[2];seen[i+side]=1;});
+        st.ready=!!e[2];seen[i+side]=1;
+        if(PLAY_TYPES[o.model]==='maimai'&&e[4]!=null&&
+           o.bankOwner!=='self'){
+          o.bank=Math.max(0,Math.min(9,e[4]|0));
+          o.bankCoins=Math.max(0,Math.min(2,e[5]|0));
+          o.bankOwner=msg.id;}});
       refreshCoinScreen(o);return;
     }
     if(o.coinOwner==='self')return;
@@ -3381,6 +3808,8 @@ function mpApplyCoins(msg,r){
         var st=maiSides(o)[side];
         if(st.owner===msg.id&&!seen[i+side]){
           st.owner=null;st.coins=0;st.ready=false;changed=true;}});
+      if(o.bankOwner===msg.id&&!seen[i+'L']&&!seen[i+'R']){
+        o.bank=0;o.bankCoins=0;o.bankOwner=null;changed=true;}
       if(changed)refreshCoinScreen(o);
     }else if(o.coinOwner===msg.id&&!seen[i]){
       o.coinOwner=null;o.coins=0;o.ready=false;
@@ -3588,6 +4017,7 @@ function refreshCoinScreen(o){
     ['L','R'].forEach(function(side){
       var st=maiSides(o)[side];
       sideOn[side]=!!(st.ready||st.remotePlay||
+        (PLAY_TYPES[o.model]==='maimai'&&maiBank(o)>0)||
         (playing&&playing.o===o&&playing.side===side));});
     on=sideOn.L||sideOn.R;
   }else on=!!(o.ready||o.remotePlay||(playing&&playing.o===o));
@@ -3743,7 +4173,18 @@ function maiSubDraw(o){
 var MAI_SONG={title:'CRIMSON OVERDRIVE（測試譜面）',bpm:200,bars:31,offset:0.25,audio:'assets/crimson-overdrive.mp3'};
 MAI_SONG.beat=60/MAI_SONG.bpm;
 MAI_SONG.duration=MAI_SONG.offset+MAI_SONG.bars*4*MAI_SONG.beat;
-var MAI_JUDGE={perfect:0.05,great:0.10,good:0.18};
+/* v0.10.14 maimai DX judgement spec (ms): five grades
+   CRITICAL PERFECT / PERFECT / GREAT / GOOD / MISS.
+   Tap/Hold CP +-16.67, Perfect to +-50, Great +-100,
+   Good +-150. Touch CP +-150, Perfect +-200, Great +-250,
+   Good +-300 (sensor radius kept). Slide start CP
+   +-233.33, Perfect +-266.67, Great +-300, Good +-333.33;
+   slide body settles by checkpoint ratio + window.
+   EX: Perfect grade anywhere inside the Good window
+   (CP still if inside CP). A/B timing kept. */
+var MAI_JUDGE={critical:0.01667,perfect:0.05,great:0.10,good:0.15};
+var MAI_JUDGE_SLIDE_START={critical:0.23333,perfect:0.26667,
+  great:0.30,good:0.33333};
 /* v0.10.11 user: "touch的判定要變寬" — TOUCH / TOUCH HOLD head
    windows one grade wider than TAP (MajdataPlay touch windows
    are likewise far wider than tap: perfect 9f vs 3f), late
@@ -3752,11 +4193,77 @@ var MAI_JUDGE={perfect:0.05,great:0.10,good:0.18};
    so neighbours are not stolen. TOUCH HOLD hold radius same
    0.52, release grace 150 -> 250ms, tail Perfect ratio
    0.90 -> 0.85. Judgement ring untouched. */
-var MAI_JUDGE_TOUCH={perfect:0.10,great:0.18,good:0.26,early:0.18};
+var MAI_JUDGE_TOUCH={critical:0.150,perfect:0.200,great:0.250,good:0.300,early:0.300};
 var MAI_TOUCH_RADIUS=0.52;
 function maiJudgeWindow(n){
+  if(n.slideStartTap)return MAI_JUDGE_SLIDE_START;
   return (n.type==='touch'||n.type==='touchHold')?
     MAI_JUDGE_TOUCH:MAI_JUDGE;}
+function maiJudgeKind(n,dt){
+  var win=maiJudgeWindow(n),adt=Math.abs(dt);
+  if(adt<=win.critical)return 'critical';
+  if(n.ex&&adt<=win.good)return 'perfect';
+  if(adt<=win.perfect)return 'perfect';
+  if(adt<=win.great)return 'great';
+  if(adt<=win.good)return 'good';
+  return 'miss';
+}
+function maiNoteWeight(n,part){
+  if(n.break){
+    if(n.type==='hold'||n.type==='touchHold')return 2.5;
+    return 5; /* Break weight 5 */
+  }
+  if(part==='slide'||n.type==='slide')return 3;
+  return 1; /* tap/touch 1, hold head+tail 1+1=2 */
+}
+/* Break base fraction of its 5 weight: Perfect 5,
+   HighGreat 4, MidGreat 3, LowGreat 2.5, Good 2, Miss 0.
+   Great thirds by deviation inside the Great window. */
+function maiBreakBaseFrac(kind,note,dt){
+  if(kind==='critical'||kind==='perfect')return 1;
+  if(kind==='good')return 0.4;
+  if(kind==='miss')return 0;
+  if(kind==='great'){
+    if(dt==null)return 0.6;
+    var win=maiJudgeWindow(note),adt=Math.abs(dt);
+    var span=win.great-win.perfect;
+    if(adt<=win.perfect+span/3)return 0.8;  /* 4/5 */
+    if(adt<=win.perfect+span*2/3)return 0.6; /* 3/5 */
+    return 0.5; /* 2.5/5 */
+  }
+  return 0;
+}
+/* Break bonus point (1% pool, 1 point per Break):
+   CP 1, HighPerfect 0.75, LowPerfect 0.5, Great 0.4,
+   Good 0.3, Miss 0. High/Low Perfect split at the
+   midpoint of the Perfect window. */
+function maiBreakBonusPoint(kind,note,dt){
+  if(kind==='critical')return 1;
+  if(kind==='perfect'){
+    if(dt==null)return 0.75;
+    var win=maiJudgeWindow(note);
+    return Math.abs(dt)<=(win.critical+win.perfect)/2?0.75:0.5;
+  }
+  if(kind==='great')return 0.4;
+  if(kind==='good')return 0.3;
+  return 0;
+}
+function maiGrade(acc){
+  if(acc>=100.5)return 'SSS+';
+  if(acc>=100)return 'SSS';
+  if(acc>=99.5)return 'SS+';
+  if(acc>=99)return 'SS';
+  if(acc>=98)return 'S+';
+  if(acc>=97)return 'S';
+  if(acc>=94)return 'AAA';
+  if(acc>=90)return 'AA';
+  if(acc>=80)return 'A';
+  if(acc>=75)return 'BBB';
+  if(acc>=70)return 'BB';
+  if(acc>=60)return 'B';
+  if(acc>=50)return 'C';
+  return 'D';
+}
 var maiSong=null;
 /* Judgement ring rebuilt around the user's outline
    (2026-12-22, "按照我的判定環造"): 980x980 white-on-
@@ -4262,6 +4769,10 @@ function maiChartBuild(song,diffIdx){
     if(n.slideStart!=null)n.slideStart+=song.offset+timA;
     if(n.slideEnd!=null)n.slideEnd+=song.offset+timA;
     if(n.type==='slide')maiSlidePrepare(n);});
+  notes.forEach(function(n){
+    if(n.star&&notes.some(function(m){return m.type==='slide'&&
+      Math.abs(m.t-n.t)<0.001&&m.dir===n.dir;}))
+      n.slideStartTap=true;});
   return notes;
 }
 function maiCurSong(){
@@ -4355,16 +4866,21 @@ function maiSongStart(o,side,songIdx,diffIdx){
   maiSong={o:o,side:side,ctx:ctx,master:master,notes:notes,
     song:song,songIdx:maiSongIdx,diffIdx:maiDiffIdx,
     breakTotal:notes.reduce(function(a,n){
-      return a+(n.break?(n.units||1):0);},0),
+      return a+(n.break?1:0);},0),
     breakPerfect:0,breakJudged:0,
     totalUnits:maiChartUnits(notes),
-    typeCounts:{hold:{perfect:0,great:0,good:0,miss:0},
-      slide:{perfect:0,great:0,good:0,miss:0},
-      touchHold:{perfect:0,great:0,good:0,miss:0}},
+    totalWeight:notes.reduce(function(a,n){
+      return a+(n.break?5:n.type==='slide'?3:
+        (n.type==='hold'||n.type==='touchHold')?2:1);},0),
+    breakBonusPoints:0,
+    judgedWeight:0,
+    typeCounts:{hold:{critical:0,perfect:0,great:0,good:0,miss:0},
+      slide:{critical:0,perfect:0,great:0,good:0,miss:0},
+      touchHold:{critical:0,perfect:0,great:0,good:0,miss:0}},
     effects:[],flash:[0,0,0,0,0,0,0,0],
     state:'count',startTime:ctx.currentTime+MAI_SONG.beat*4+0.15,
     step:0,timer:null,score:0,combo:0,maxCombo:0,
-    counts:{perfect:0,great:0,good:0,miss:0},
+    counts:{critical:0,perfect:0,great:0,good:0,miss:0},
     judged:0,weighted:0,judgeText:'',judgeAt:0,mesh:null,origMap:null,
     cv:null,tex:null};
   /* count-in clicks on the four beats before the song */
@@ -4414,8 +4930,11 @@ function maiSongPos(){
   return maiSong?maiSong.ctx.currentTime-maiSong.startTime:-99;
 }
 function maiSongAcc(){
-  if(!maiSong||!maiSong.judged)return 100;
-  return maiSong.weighted/maiSong.judged*100;
+  if(!maiSong||!maiSong.judgedWeight)return 100;
+  var base=maiSong.weighted/maiSong.judgedWeight*100;
+  var bonus=maiSong.breakTotal?
+    (maiSong.breakBonusPoints||0)/maiSong.breakTotal:0;
+  return base+bonus; /* max 101.0000 with Breaks, else 100 */
 }
 function maiSongShowJudge(text,color,dt){
   maiSong.judgeText=text;maiSong.judgeAt=performance.now();
@@ -4423,7 +4942,7 @@ function maiSongShowJudge(text,color,dt){
   el.textContent=text;el.style.color=color;el.style.opacity='1';
   el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');
   var fl=document.getElementById('maiFastLate');
-  if(dt!=null&&Math.abs(dt)>MAI_JUDGE.perfect){
+  if(dt!=null&&Math.abs(dt)>MAI_JUDGE.critical){
     fl.textContent=(dt<0?'FAST ':'LATE ')+Math.round(Math.abs(dt)*1000)+'ms';
     fl.style.color=dt<0?'#37c8e8':'#ff5f7a';fl.style.opacity='1';
   }else fl.style.opacity='0';
@@ -4432,20 +4951,28 @@ function maiSongApplyJudge(kind,note,dt,part){
   var s=maiSong;s.counts[kind]++;s.judged++;
   if(note&&s.typeCounts[note.type]&&part!=='head')
     s.typeCounts[note.type][kind]++;
-  var w={perfect:1,great:0.8,good:0.5,miss:0}[kind];
-  s.weighted+=w;
-  /* BREAK: full weight + bonus pool 10000 split over break
-     units (perfect only), max score 1010000 */
-  if(note&&note.break){
+  var w={critical:1,perfect:1,great:0.8,good:0.5,miss:0}[kind];
+  if(note&&note.break)w=maiBreakBaseFrac(kind,note,dt);
+  var unitW=note?maiNoteWeight(note,part):1;
+  s.weighted+=w*unitW;s.judgedWeight+=unitW;
+  /* Break bonus 1%: 1 point per Break note (head only for
+     holds), achievement cap 101.0000%, score cap 1010000.
+     No-Break charts: base 100% only, no bonus pool. */
+  if(note&&note.break&&part!=='tail'){
     s.breakJudged=(s.breakJudged||0)+1;
-    if(kind==='perfect')s.breakPerfect=(s.breakPerfect||0)+1;}
-  s.score=Math.round(1000000*s.weighted/(s.totalUnits||s.notes.length)+
-    (s.breakTotal?10000*(s.breakPerfect||0)/s.breakTotal:0));
+    s.breakBonusPoints=(s.breakBonusPoints||0)+
+      maiBreakBonusPoint(kind,note,dt);
+    if(kind==='perfect'||kind==='critical')
+      s.breakPerfect=(s.breakPerfect||0)+1;}
+  s.score=Math.round(1000000*s.weighted/(s.totalWeight||s.totalUnits||s.notes.length)+
+    (s.breakTotal?10000*(s.breakBonusPoints||0)/s.breakTotal:0));
   if(kind==='miss'){s.combo=0;
     maiSongShowJudge('MISS','#9aa3b8',null);}
   else{s.combo++;s.maxCombo=Math.max(s.maxCombo,s.combo);
-    maiSongShowJudge(kind.toUpperCase(),
-      (note&&note.break&&kind==='perfect')?'#ff8c1a':
+    maiSongShowJudge(kind==='critical'?'CRITICAL PERFECT':
+        kind.toUpperCase(),
+      (note&&note.break&&(kind==='perfect'||kind==='critical'))?'#ff8c1a':
+      kind==='critical'?'#fff3a0':
       kind==='perfect'?'#ffd23e':kind==='great'?'#5fe08a':'#37c8e8',dt);}
   /* hit burst at the note's spot + button-ring flash */
   if(note){
@@ -4487,10 +5014,7 @@ function maiSongJudge(u,v){
     if(cost<bestCost){bestCost=cost;best=n;}
   }
   if(!best)return '';
-  var adt=Math.abs(pos-best.t);
-  var bwin=maiJudgeWindow(best);
-  var kind=adt<=bwin.perfect?'perfect':
-    adt<=bwin.great?'great':'good';
+  var kind=maiJudgeKind(best,pos-best.t);
   if((best.type==='hold'||best.type==='touchHold')&&best.dur>0){
     best.headJudged=kind;best.heldTime=0;best.lastHeldPos=pos;
     maiSongApplyJudge(kind,best,pos-best.t,'head');
@@ -4534,7 +5058,8 @@ function maiSlideTrace(u,v){
   });
 }
 function maiRatioKind(r){
-  return r>=0.90?'perfect':r>=0.70?'great':r>=0.50?'good':'miss';
+  return r>=0.99?'critical':r>=0.90?'perfect':
+    r>=0.70?'great':r>=0.50?'good':'miss';
 }
 function maiSongLongUpdate(pos,dtPos){
   pos=maiJudgePos(pos); /* B shifts hold/slide judge interval */
@@ -4559,7 +5084,7 @@ function maiSongLongUpdate(pos,dtPos){
       var earlyOut=!holding&&n.lastHeldPos!=null&&
         pos-n.lastHeldPos>grace&&pos<n.t+n.dur;
       if(pos>=n.t+n.dur||earlyOut){
-        n.judged=(n.type==='touchHold'&&ratio>=0.85)?
+        n.judged=(n.type==='touchHold'&&ratio>=0.85&&ratio<0.99)?
           'perfect':maiRatioKind(ratio);
         maiSongApplyJudge(n.judged,n,null,'tail');}
     }else if(n.type==='slide'){
@@ -4567,7 +5092,7 @@ function maiSongLongUpdate(pos,dtPos){
       ptrs.forEach(function(pt){maiSlideTrace(pt.u,pt.v);});
       var ratio2=n.cpTotal?n.cpCleared/n.cpTotal:0;
       n.slideRatio=ratio2;
-      if(ratio2>=1||pos>=n.slideEnd+MAI_JUDGE.good){
+      if(ratio2>=1||pos>=n.slideEnd+MAI_JUDGE_SLIDE_START.good){
         n.judged=maiRatioKind(ratio2);
         maiSongApplyJudge(n.judged,n,null,'slide');}
     }
@@ -4631,7 +5156,7 @@ function maiAutoUpdate(pos){
 function maiSongHud(){
   if(!maiSong)return;
   document.getElementById('maiAcc').textContent=
-    maiSongAcc().toFixed(2)+'%';
+    maiSongAcc().toFixed(4)+'%';
   document.getElementById('maiScore').textContent=
     ('0000000'+maiSong.score).slice(-7);
   document.getElementById('maiCombo').textContent=
@@ -4908,8 +5433,8 @@ function maiSongDraw(song,posOverride){
   for(var vi=vis.length-1;vi>=0;vi--){
     var nt=vis[vi],rm=nt.t-pos,approach=approachFor(nt);
     var p=Math.min(1.12,Math.max(0,1-rm/approach));
-    var pe=Math.pow(Math.min(1,p),1.45); /* outward acceleration */
-    var alpha=Math.min(1,p/0.10);
+    var pe=Math.pow(Math.min(1,p),1.60); /* born centre, accelerating expansion (reference-video/MajdataPlay alignment; approach 1.25s/speed) */
+    var alpha=Math.min(1,p/0.06);
     if(nt.type==='slide')alpha=Math.min(1,Math.max(0.25,p));
     g.save();g.globalAlpha=alpha;
     var isEach=nt.both&&s.notes.some(function(m){
@@ -4924,9 +5449,9 @@ function maiSongDraw(song,posOverride){
         Math.abs(m.t-nt.t)<0.001&&m.dir===nt.dir;}).length>1;
     if(nt.type==='tap'){
       a=maiLaneAng(nt.dir);
-      var rr=pe*ringR;
+      var rr=(0.035+0.965*pe)*ringR; /* birth radius 3.5% of ring */
       var x=cx+Math.cos(a)*rr,y=cy-Math.sin(a)*rr;
-      var rad=6+pe*22;
+      var rad=4+pe*24;
       if(nt.star){ /* slide-start / $ star TAP, slowly turning */
         if(!drawStarSkin(x,y,rad*1.45,nt,isEach,nowMs*0.0016))
           drawStar(x,y,rad*1.30,col,nowMs*0.0016);}
@@ -4942,10 +5467,10 @@ function maiSongDraw(song,posOverride){
       }
     }else if(nt.type==='hold'){
       a=maiLaneAng(nt.dir);
-      var headR=Math.min(pe,1)*ringR;
+      var headR=(0.035+0.965*Math.min(pe,1))*ringR;
       var tailRemain=(nt.t+nt.dur)-pos;
       var tailP=Math.max(0,Math.min(1,1-tailRemain/approach));
-      var tailR=Math.pow(tailP,1.45)*ringR;
+      var tailR=(0.035+0.965*Math.pow(tailP,1.60))*ringR;
       var active=pos>=nt.t&&pos<=nt.t+nt.dur;
       if(active)headR=ringR;
       var hx=cx+Math.cos(a)*headR,hy=cy-Math.sin(a)*headR;
@@ -5064,7 +5589,7 @@ function maiSongDraw(song,posOverride){
         }else{
         /* slide track: skin arrows along arc length
            (slide.png tip points left; rotate tip to travel) */
-        var spacing=0.13;
+        var spacing=0.115; /* slide arrows: tighter spacing */
         for(var dArc=spacing*0.55;dArc<total;dArc+=spacing){
           var fracA=dArc/total;
           if(pos<nt.t&&fracA>p)continue;
@@ -5083,7 +5608,7 @@ function maiSongDraw(song,posOverride){
           var sname=nt.break?'slide_break':
             (isEach?'slide_each':'slide');
           if(skinImg(sname)){
-            drawSkin(sname,q2[0],q2[1],30,40,
+            drawSkin(sname,q2[0],q2[1],34,44,
               Math.atan2(dy,dx)-Math.PI,cleared?0.16:1);
           }else{
             g.save();g.globalAlpha=alpha*(cleared?0.16:1);
@@ -5133,9 +5658,9 @@ function maiSongDraw(song,posOverride){
             drawStar(wq[0],wq[1],22,col,nowMs*0.0022);});
       }else if(pos>=nt.slideStart&&pos<=nt.slideEnd){
         for(var tr=1;tr<=5;tr++){
-          var tf=starFrac-tr*0.022;if(tf<0)continue;
+          var tf=starFrac-tr*0.016; /* star trail tighter */if(tf<0)continue;
           var tp=maiSlidePointAt(nt,tf),tq=discPt(tp.x,tp.y);
-          if(!drawStarSkin(tq[0],tq[1],26-tr*3,nt,isEach,
+          if(!drawStarSkin(tq[0],tq[1],28-tr*3,nt,isEach,
               nowMs*0.0022,0.30-tr*0.045)){
             g.save();g.globalAlpha=alpha*(0.30-tr*0.045);
             g.fillStyle=scol;g.beginPath();
@@ -5227,9 +5752,81 @@ function maiRemoteClear(o,side){
     if(rp.mesh&&rp.origMap){rp.mesh.material.map=rp.origMap;
       rp.mesh.material.needsUpdate=true;}
     if(rp.tex)rp.tex.dispose();
+    maiSpecStop('cab'+OBJECTS.indexOf(o)+sd);
     delete o.maiRemote[sd];});
   refreshCoinScreen(o);
 }
+
+/* ---- v0.10.14 spectator / NPC cabinet music ----
+   Music comes out of the cabinet screen: spectators (and
+   anyone near an NPC playing miamia) hear the same song,
+   started at the synced position, gain by distance to the
+   cabinet, both sides mix. Only plays after the browser
+   audio context is unlocked by a user gesture. */
+var maiSpecSources={};
+function maiSpecGainFor(distM){
+  if(distM>26)return 0;
+  return Math.max(0,0.9*Math.exp(-distM/9));
+}
+function maiSpecStop(key){
+  var e=maiSpecSources[key];if(!e)return;
+  delete maiSpecSources[key];
+  try{e.gain.gain.setTargetAtTime(0,coinAudio.currentTime,0.05);}catch(err){}
+  try{e.src.stop(coinAudio.currentTime+0.25);}catch(err){}
+}
+function maiSpecStart(key,o,songIdx,pos){
+  var song=(typeof MAI_SONGS!=='undefined'&&MAI_SONGS[songIdx])||MAI_SONG;
+  if(!coinAudio||coinAudio.state!=='running')return false;
+  var buf=maiAudioBufs[song.audio];
+  if(!buf){maiLoadAudio(song.audio);
+    maiSpecSources[key]={pending:true,o:o,songIdx:songIdx,
+      wantPos:pos,lastSeen:performance.now(),gainVal:0,dist:0};
+    return false;}
+  maiSpecStop(key);
+  var ctx=coinAudio,src=ctx.createBufferSource();src.buffer=buf;
+  var g=ctx.createGain();g.gain.value=0;
+  src.connect(g);g.connect(ctx.destination);
+  var now=ctx.currentTime;
+  if(pos<0){src.start(now-pos,0);}
+  else src.start(now,Math.min(pos,buf.duration-0.1));
+  maiSpecSources[key]={src:src,gain:g,o:o,songIdx:songIdx,
+    startCtx:pos<0?now-pos:now,startPos:pos<0?0:pos,
+    lastSeen:performance.now(),gainVal:0,dist:0};
+  return true;
+}
+function maiSpecEnsure(key,o,songIdx,pos,state){
+  if(state==='result'){maiSpecStop(key);return;}
+  var e=maiSpecSources[key];
+  if(!e||e.songIdx!==songIdx){maiSpecStart(key,o,songIdx,pos);return;}
+  e.lastSeen=performance.now();e.o=o;
+  if(e.pending){e.wantPos=pos;
+    var song=(typeof MAI_SONGS!=='undefined'&&MAI_SONGS[songIdx])||MAI_SONG;
+    if(maiAudioBufs[song.audio])maiSpecStart(key,o,songIdx,pos);
+    return;}
+  if(!coinAudio)return;
+  var curPos=e.startPos+(coinAudio.currentTime-e.startCtx);
+  if(Math.abs(curPos-pos)>0.35)maiSpecStart(key,o,songIdx,pos);
+}
+function maiSpecUpdate(){
+  if(!coinAudio)return;
+  var now=performance.now();
+  Object.keys(maiSpecSources).forEach(function(key){
+    var e=maiSpecSources[key];
+    if(now-e.lastSeen>2500){maiSpecStop(key);return;}
+    if(e.pending||!e.gain)return;
+    var d=distM(player.px,player.py,e.o.px,e.o.py);
+    e.dist=d;e.gainVal=maiSpecGainFor(d);
+    /* local player on same cabinet hears own full mix already */
+    if(playing&&playing.o===e.o)e.gainVal=0;
+    e.gain.gain.setTargetAtTime(e.gainVal,coinAudio.currentTime,0.12);
+  });
+}
+/* unlock audio on first gesture (autoplay policy) */
+['pointerdown','keydown'].forEach(function(evName){
+  window.addEventListener(evName,function(){
+    if(coinAudio&&coinAudio.state==='suspended')coinAudio.resume();
+  },{passive:true});});
+
 function maiRemoteApply(msg,r){
   var pc=(msg.play&&isFinite(msg.play.i))?OBJECTS[msg.play.i|0]:null;
   var pside=(msg.play&&(msg.play.side==='L'||msg.play.side==='R'))?
@@ -5245,6 +5842,9 @@ function maiRemoteApply(msg,r){
   r.maiReplayCab=pc;r.maiReplaySide=pside;
   r.av.maiCab=pc;r.av.maiSide=pside;
   rp.state=(song.st==='count'||song.st==='result')?song.st:'playing';
+  rp.songIdx=(song.si|0)||0;rp.diffIdx=(song.di|0)||0;
+  maiSpecEnsure('cab'+OBJECTS.indexOf(pc)+pside,pc,rp.songIdx,
+    isFinite(song.pos)?+song.pos:0,rp.state);
   rp.anchorPos=isFinite(song.pos)?+song.pos:0;
   rp.anchorAt=performance.now();
   rp.score=song.sc|0;rp.combo=song.cb|0;
@@ -5275,9 +5875,12 @@ function maiRemoteUpdate(now){
         rp.anchorPos+(now-rp.anchorAt)/1000:rp.anchorPos;
       if(now-rp.lastDraw>=33){
         rp.lastDraw=now;maiSongDraw(rp,rp.pos);}
+      if(rp.npc)maiSpecEnsure('cab'+OBJECTS.indexOf(o)+side,o,
+        rp.songIdx||0,rp.pos,rp.state);
       maiSubDraw(o);
     });
   });
+  maiSpecUpdate();
 }
 /* ---- ScoreResult ---- */
 function maiSongFinish(){
@@ -5291,21 +5894,27 @@ function maiSongFinish(){
       _st.credit>0?('下一首（剩 '+_st.credit+' 首）'):'離開（E）';}
   if(s.timer)clearInterval(s.timer);
   var acc=maiSongAcc();
-  var grade=acc>=95?'S':acc>=90?'A':acc>=80?'B':acc>=70?'C':'D';
+  var grade=maiGrade(acc);
+  var apPlus=s.counts.miss===0&&s.counts.good===0&&
+    s.counts.great===0&&s.counts.perfect===0;
+  var ap=!apPlus&&s.counts.miss===0&&s.counts.good===0&&
+    s.counts.great===0;
+  if(apPlus)grade+=' AP+';else if(ap)grade+=' AP';
   document.getElementById('maiResTitle').textContent=
     'miamia XD ・ '+s.song.title+
     (s.song.diffs?' Lv'+s.song.diffs[s.diffIdx].lv:'')+' ・ RESULT';
   document.getElementById('maiResGrade').textContent=grade;
   document.getElementById('maiResScore').textContent=
     ('0000000'+s.score).slice(-7);
-  document.getElementById('maiResAcc').textContent=acc.toFixed(2)+'%';
+  document.getElementById('maiResAcc').textContent=acc.toFixed(4)+'%';
   document.getElementById('maiResCombo').textContent=s.maxCombo;
   var tc=s.typeCounts||{};
   function tcTxt(k,label){var c=tc[k];if(!c)return '';
-    return label+' P'+c.perfect+' G'+c.great+' g'+c.good+
-      ' M'+c.miss;}
+    return label+' CP'+(c.critical||0)+' P'+c.perfect+' G'+c.great+
+      ' g'+c.good+' M'+c.miss;}
   document.getElementById('maiResCounts').innerHTML=
-    'PERFECT '+s.counts.perfect+'　GREAT '+s.counts.great+
+    'CRITICAL PERFECT '+(s.counts.critical||0)+'　PERFECT '+
+    s.counts.perfect+'　GREAT '+s.counts.great+
     '　GOOD '+s.counts.good+'　MISS '+s.counts.miss+
     '<br><span style="font-size:12.5px;opacity:.85">'+
     [tcTxt('hold','HOLD'),tcTxt('touchHold','TOUCH HOLD'),
@@ -5845,7 +6454,8 @@ function maiCurSide(){
 function maiMenuRender(){
   var st=maiCurSide();if(!st)return;
   document.getElementById('maiMenuCredit').textContent=
-    '1 道・剩 '+st.credit+' 首（'+maiSideLabel(maiFP.side)+'）';
+    '1 道・剩 '+st.credit+' 首（'+maiSideLabel(maiFP.side)+
+    '）・機台存道 '+(maiFP.o?maiBank(maiFP.o):0)+'/9';
   document.getElementById('maiMenuTitle').textContent=
     maiMenuPhase==='confirm'?'確認':'選歌';
   document.getElementById('maiSelectView').style.display=
@@ -6113,7 +6723,7 @@ function updateMaimaiFP(dt,now){
   var o=maiFP.o,g=maiScreenGeom(o,maiFP.side);
   /* head-height camera behind the side stand, that side's disc
      framed (the other disc sits at the frame edge) */
-  var fpPos=new THREE.Vector3(X(player.px),1.72+player.y,Z(player.py)) /* cat eye height, disc still framed */
+  var fpPos=new THREE.Vector3(X(player.px),2.05+player.y,Z(player.py)) /* mai FP eye: 3.4m cat, kept disc-framed */
     .addScaledVector(g.front,0.55);
   var fpLook=g.origin.clone().addScaledVector(g.lat,g.centerLat)
     .addScaledVector(g.planeUp,-0.10);
@@ -6182,6 +6792,7 @@ function nearInteract(){
     if(dist<bd){bd=dist;best={kind:kind,obj:obj,dist:dist,
       label:label};}}
   catNpcs.forEach(function(n){
+    if(n.hidden)return;
     var d=distM(player.px,player.py,n.px,n.py);
     if(d<2.4)consider('cat',n,d,'與路人貓互動（E）');});
   var yd=distM(player.px,player.py,CAT_CLERK_PLAN.px,CAT_CLERK_PLAN.py);
@@ -6210,17 +6821,21 @@ function doInteract(it){
     return true;
   }
   if(it.kind==='yu'){
-    catClerk.interactUntil=performance.now()+6200;
-    catClerk.line=YU_LINES[Math.floor(Math.random()*YU_LINES.length)];
-    if(catClerk.bubble){mpDrawBubble(catClerk.bubble,catClerk.line);
-      catClerk.bubble.visible=true;}
+    if(catClerk.mode!=='idle'){
+      catClerk.line='等我一下喔～';
+      catClerk.interactUntil=performance.now()+3000;
+      if(catClerk.bubble){mpDrawBubble(catClerk.bubble,catClerk.line);
+        catClerk.bubble.visible=true;}
+      return true;
+    }
+    openYuMenu();
     return true;
   }
   if(it.kind==='stool'){
     var o=it.obj.o;
     sitting={o:o,i:it.obj.i};
     player.px=o.px;player.py=o.py;
-    player.y=0.18;player.groundY=0.18;player.vy=0;
+    player.y=0.30;player.groundY=0.30;player.vy=0;
     player.heading=Math.PI; /* face south, out into the room */
     camYaw=player.heading;camPos=null;
     localAvatar.sitPose=true;localAvatar.emoteId=0;
@@ -6244,6 +6859,223 @@ function doInteract(it){
   }
   return false;
 }
+
+/* ---- v0.10.14 Yu dialogue + 幫我按六道 ----
+   Option A chat (old random line + wave), option B: pick one
+   of the 3 miamia cabinets, Yu walks out from behind the
+   counter (A* on the plan grid, collision-aware), stands at
+   the cabinet centre, right hand to the coin slot, presses
+   once per second x6 (coin sound, bank +1道 each, stops
+   early at 9道), then walks back to the counter. The acting
+   client simulates and broadcasts Yu pos/mode/press count in
+   the 10Hz state packet; other clients mirror it. */
+function yuSay(line,ms){
+  catClerk.line=line;
+  catClerk.interactUntil=performance.now()+(ms||5000);
+  if(catClerk.bubble){mpDrawBubble(catClerk.bubble,line);
+    catClerk.bubble.visible=true;}
+}
+function openYuMenu(){
+  var menu=document.getElementById('yuMenu');
+  var opts=document.getElementById('yuMenuOpts');
+  document.getElementById('yuMenuSub').textContent=
+    '有什麼需要幫忙的嗎？';
+  opts.innerHTML='';
+  function add(label,cls,fn){
+    var b=document.createElement('button');
+    b.type='button';b.className='yuOpt'+(cls?' '+cls:'');
+    b.textContent=label;b.addEventListener('click',fn);
+    opts.appendChild(b);return b;}
+  add('A・聊天','',function(){
+    closeYuMenu();
+    catClerk.interactUntil=performance.now()+6200;
+    yuSay(YU_LINES[Math.floor(Math.random()*YU_LINES.length)],6200);
+  });
+  add('B・幫我按六道','primary',function(){
+    document.getElementById('yuMenuSub').textContent=
+      '要按哪一台 miamia XD？（每下 1 道，共 6 下）';
+    opts.innerHTML='';
+    var mais=OBJECTS.filter(function(o){
+      return PLAY_TYPES[o.model]==='maimai';});
+    var names=['西側機台','南側左機台','南側右機台'];
+    mais.forEach(function(o,i){
+      add((names[i]||('機台 '+(i+1)))+'（存道 '+maiBank(o)+'/9）','',
+        function(){closeYuMenu();startYuCoinTask(o);});
+    });
+    add('取消','',closeYuMenu);
+  });
+  add('離開','',closeYuMenu);
+  menu.style.display='flex';
+}
+function closeYuMenu(){
+  document.getElementById('yuMenu').style.display='none';}
+function yuPathFind(sx,sy,gx,gy){
+  var step=2,min=2,max=98,maxY=132;
+  function key(x,y){return x+','+y;}
+  function cell(v){return Math.round(v/step)*step;}
+  var start=[cell(sx),cell(sy)],goal=[cell(gx),cell(gy)];
+  function passable(x,y){
+    if(x<min||x>max||y<min||y>maxY)return false;
+    if((x===start[0]&&y===start[1])||(x===goal[0]&&y===goal[1]))
+      return true;
+    /* staff pocket behind the counter: allow leaving it */
+    if(Math.hypot(x-CAT_CLERK_PLAN.px,y-CAT_CLERK_PLAN.py)<12&&
+       Math.hypot(sx-CAT_CLERK_PLAN.px,sy-CAT_CLERK_PLAN.py)<12)
+      return true;
+    return !collides(x,y,0.32);
+  }
+  var open=[start],came={},gs={},closed={};gs[key(start[0],start[1])]=0;
+  var dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  var found=false,guard=0;
+  while(open.length&&guard++<9000){
+    var bi=0,bh=1e18;
+    for(var i=0;i<open.length;i++){
+      var h=(gs[key(open[i][0],open[i][1])]||0)+
+        Math.hypot(open[i][0]-goal[0],open[i][1]-goal[1]);
+      if(h<bh){bh=h;bi=i;}}
+    var cur=open.splice(bi,1)[0];
+    if(closed[key(cur[0],cur[1])])continue;
+    closed[key(cur[0],cur[1])]=1;
+    if(cur[0]===goal[0]&&cur[1]===goal[1]){found=true;break;}
+    for(var d=0;d<dirs.length;d++){
+      var nx=cur[0]+dirs[d][0]*step,ny=cur[1]+dirs[d][1]*step;
+      if(!passable(nx,ny))continue;
+      if(dirs[d][0]&&dirs[d][1]&&
+         (!passable(cur[0]+dirs[d][0]*step,cur[1])||
+          !passable(cur[0],cur[1]+dirs[d][1]*step)))continue;
+      var ng=(gs[key(cur[0],cur[1])]||0)+
+        Math.hypot(dirs[d][0],dirs[d][1])*step;
+      var k=key(nx,ny);
+      if(gs[k]==null||ng<gs[k]){
+        gs[k]=ng;came[k]=cur;open.push([nx,ny]);}
+    }
+  }
+  if(!found)return null;
+  var path=[],cur2=goal;
+  while(cur2){path.unshift(cur2);
+    if(cur2[0]===start[0]&&cur2[1]===start[1])break;
+    cur2=came[key(cur2[0],cur2[1])];}
+  /* smooth: skip waypoints with a clear segment */
+  function segClear(a,b){
+    var n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/1.5));
+    for(var i=1;i<n;i++){
+      var t=i/n,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;
+      if(Math.hypot(x-CAT_CLERK_PLAN.px,y-CAT_CLERK_PLAN.py)<12)
+        continue;
+      if(collides(x,y,0.32))return false;}
+    return true;
+  }
+  var smooth=[path[0]],anchor=0;
+  for(var j=2;j<path.length;j++){
+    if(!segClear(path[anchor],path[j])){
+      smooth.push(path[j-1]);anchor=j-1;}}
+  if(path.length>1)smooth.push(path[path.length-1]);
+  smooth.push([gx,gy]);
+  return smooth;
+}
+function yuSlotPos(o){
+  var rot=o.rot*Math.PI/180;
+  var front=new THREE.Vector3(-Math.sin(rot),0,Math.cos(rot));
+  var def=MODELS[o.model];
+  var halfD=def?def.d*o.scale*SZ/2:0.8;
+  return new THREE.Vector3(X(o.px),1.05,Z(o.py))
+    .addScaledVector(front,halfD+0.04);
+}
+function startYuCoinTask(o){
+  if(catClerk.mode!=='idle')return false;
+  var info=playStandInfo(o,null);
+  var path=yuPathFind(catClerk.px,catClerk.py,info.nx,info.ny);
+  if(!path){yuSay('我走不過去耶…',4000);return false;}
+  catClerk.mode='toCab';catClerk.owner=true;
+  catClerk.targetObj=o;catClerk.path=path;catClerk.pathI=1;
+  catClerk.pressCount=0;catClerk.pressTimer=0;
+  catClerk.slotPos=yuSlotPos(o);
+  yuSay('好喔，我去幫你按六道！',4500);
+  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  return true;
+}
+function yuPressOnce(){
+  var o=catClerk.targetObj;if(!o)return;
+  if(maiBank(o)>=MAI_BANK_MAX){
+    yuSay('存滿 9 道了！',4500);yuStartReturn();return;}
+  maiAddBank(o,1);catClerk.pressCount++;
+  coinSound(maiBank(o)>=MAI_BANK_MAX);
+  yuSay('按道 '+catClerk.pressCount+'/6・存道 '+maiBank(o)+'/9',2600);
+  refreshCoinScreen(o);updateRidePrompt();
+  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(catClerk.pressCount>=6||maiBank(o)>=MAI_BANK_MAX){
+    if(maiBank(o)>=MAI_BANK_MAX&&catClerk.pressCount<6)
+      yuSay('存滿 9 道了！',4500);
+    catClerk.pressTimer=-0.8; /* brief pause, then return */
+  }
+}
+function yuStartReturn(){
+  var path=yuPathFind(catClerk.px,catClerk.py,
+    CAT_CLERK_PLAN.px,CAT_CLERK_PLAN.py);
+  catClerk.mode='return';catClerk.path=path||[[CAT_CLERK_PLAN.px,
+    CAT_CLERK_PLAN.py]];catClerk.pathI=1;
+  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+}
+function updateYuTask(dt){
+  if(catClerk.remoteUntil>performance.now()&&!catClerk.owner)return;
+  if(catClerk.mode==='idle'){catClerk.owner=false;return;}
+  if(!catClerk.owner){
+    /* remote mirror expired without updates: snap home */
+    catClerk.mode='idle';catClerk.px=CAT_CLERK_PLAN.px;
+    catClerk.py=CAT_CLERK_PLAN.py;catClerk.heading=-Math.PI/2;
+    catClerk.baseY=0.55;return;
+  }
+  var homeD=distM(catClerk.px,catClerk.py,
+    CAT_CLERK_PLAN.px,CAT_CLERK_PLAN.py);
+  var targetBaseY=(catClerk.mode==='return'&&homeD<1.2)?0.55:0;
+  catClerk.baseY+=(targetBaseY-catClerk.baseY)*Math.min(1,dt*2.5);
+  if(catClerk.mode==='press'){
+    var o=catClerk.targetObj;
+    if(o){var rot=o.rot*Math.PI/180;
+      catClerk.heading=Math.atan2(Math.sin(rot),-Math.cos(rot));}
+    catClerk.pressTimer+=dt;
+    catClerk.pressEnv=Math.min(1,catClerk.pressEnv+dt*2.2);
+    if(catClerk.pressTimer>=1){
+      if(catClerk.pressCount>=6||maiBank(o)>=MAI_BANK_MAX){
+        yuStartReturn();return;}
+      catClerk.pressTimer=0;catClerk.pressEnv=0;
+      yuPressOnce();
+    }
+    return;
+  }
+  /* walking along path */
+  var wp=catClerk.path[catClerk.pathI];
+  if(!wp){
+    if(catClerk.mode==='toCab'){
+      catClerk.mode='press';catClerk.pressTimer=0.35;
+      catClerk.pressEnv=1;
+      yuSay('開始按囉！',3000);
+    }else{
+      catClerk.mode='idle';catClerk.owner=false;
+      catClerk.px=CAT_CLERK_PLAN.px;catClerk.py=CAT_CLERK_PLAN.py;
+      catClerk.heading=-Math.PI/2;catClerk.baseY=0.55;
+      yuSay('按好了，慢慢玩喔！',4500);
+    }
+    if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+    return;
+  }
+  var dx=wp[0]-catClerk.px,dy=wp[1]-catClerk.py;
+  var dM=Math.hypot(dx*SX,dy*SZ);
+  var speed=2.6; /* Yu m/s, brisk staff pace */
+  if(dM<0.12){catClerk.pathI++;return;}
+  var step=Math.min(dM,speed*dt);
+  catClerk.px+=dx*step/dM;catClerk.py+=dy*step/dM;
+  catClerk.heading=Math.atan2(dx,-dy);
+  catClerk.walkPhase+=dt*speed*2.6;
+}
+function coinInsertNear(){
+  if(playing||riding)return;
+  var n=nearCabinetInfo();
+  if(n&&PLAY_TYPES[n.o.model]==='maimai')insertCoin(n.o,n.side);
+}
+document.getElementById('coinBtn').addEventListener('click',
+  function(){coinInsertNear();});
+
 function standUp(){
   if(!sitting)return;
   sitting=null;localAvatar.sitPose=false;
@@ -6332,6 +7164,16 @@ function togglePlay(){
       updateRidePrompt();return;
     }
     var st=maiSides(o)[side];
+    if(PLAY_TYPES[o.model]==='maimai'){
+      if(st.ready&&(st.credit||0)>0)startPlay(o,side);
+      else if(maiBank(o)>0){
+        o.bank--;st.credit=3;st.ready=true;st.coins=3;
+        st.owner='self';o.bankOwner='self';
+        coinSound(true);refreshCoinScreen(o);
+        startPlay(o,side);
+      }else insertCoin(o,side);
+      return;
+    }
     if(st.ready)startPlay(o,side);else insertCoin(o,side);
     return;
   }
@@ -6436,10 +7278,21 @@ function updateRidePrompt(){
           var other=n.side==='L'?'R':'L';
           rideBtn.textContent=maiSideTaken(cab,other)?
             '左右邊都有人玩':lbl+'有人玩，換'+maiSideLabel(other)+'（E）';
+        }else if(PLAY_TYPES[cab.model]==='maimai'){
+          if(st.ready&&(st.credit||0)>0)
+            rideBtn.textContent='▶ 選歌（'+lbl+'・剩 '+(st.credit||0)+
+              ' 首・存道 '+maiBank(cab)+'/9）（E）';
+          else if(maiBank(cab)>0)
+            rideBtn.textContent='▶ '+lbl+'開始 1 道（存道 '+
+              maiBank(cab)+'/9）（E）';
+          else{
+            var dotsM='';
+            for(var cm=0;cm<3;cm++)
+              dotsM+=(cm<(cab.bankCoins||0)?'●':'○');
+            rideBtn.textContent='🪙 '+lbl+'投幣 10元 '+dotsM+' '+
+              (cab.bankCoins||0)+'/3＝1道・存道 '+maiBank(cab)+'/9（E）';}
         }else if(st.ready)
-          rideBtn.textContent=PLAY_TYPES[cab.model]==='maimai'?
-            '▶ 選歌（'+lbl+'・剩 '+(st.credit||0)+' 首）（E）':
-            '▶ '+lbl+'開始遊玩（E）';
+          rideBtn.textContent='▶ '+lbl+'開始遊玩（E）';
         else{
           var price2=coinPrice(cab),dots2='';
           for(var cj=0;cj<price2;cj++)
@@ -6455,6 +7308,16 @@ function updateRidePrompt(){
           (cab.coins||0)+'/'+price+'（E）';}}
     else rideBtn.style.display='none';
   }
+  /* v0.10.14 secondary coin button: keep banking while a道 is
+     ready to start (E starts, F / this button inserts) */
+  var cb=document.getElementById('coinBtn');
+  var nc2=(!playing&&!riding&&!sitting)?nearCabinetInfo():null;
+  if(cb&&nc2&&PLAY_TYPES[nc2.o.model]==='maimai'&&
+     maiBank(nc2.o)<MAI_BANK_MAX&&
+     (maiBank(nc2.o)>0||(maiSides(nc2.o)[nc2.side].credit||0)>0)){
+    cb.style.display='block';
+    cb.textContent='🪙 投幣存道 '+maiBank(nc2.o)+'/9（F）';
+  }else if(cb)cb.style.display='none';
 }
 
 /* ============ MAIN LOOP ============ */
@@ -6486,7 +7349,8 @@ function frame(now){
           ms.toFixed(2)+' ms'+(NO_COLLIDE?' · nocollide':'');
         _fpsAcc=0;_fpsN=0;}}
   }
-  var dt=Math.min(0.05,(now-prev)/1000);prev=now;
+  var rawDt=Math.min(0.5,(now-prev)/1000);
+  var dt=Math.min(0.05,rawDt);prev=now; /* NPC/Yu schedule uses real dt */
   var f=0,r=0;
   if(keys.KeyW||keys.ArrowUp)f+=1;
   if(keys.KeyS||keys.ArrowDown)f-=1;
@@ -6536,8 +7400,9 @@ function frame(now){
   var modelsGone=(typeof maiModelsRemoved==='function'&&maiModelsRemoved());
   if(!modelsGone)
     animateAvatar(localAvatar,walkPhase,moveBlend,airK,now,Math.max(0,player.y-player.groundY));
+  updateYuTask(rawDt);
   if(!modelsGone)updateCatClerk(Date.now());
-  updateCatNpcs(dt,now,!modelsGone&&
+  updateCatNpcs(rawDt,now,!modelsGone&&
     !(typeof maiSoloActive==='function'&&maiSoloActive()));
   avatar.rotation.y=Math.PI-player.heading+(localAvatar.emoteRot||0);
   /* follow camera: free zoom (wheel/pinch, smoothed) + anti-clip.
@@ -6549,16 +7414,16 @@ function frame(now){
   var maiCam=updateMaimaiFP(dt,now);
   if(!maiCam&&walkFirstPerson){
     /* V: first-person walking, eye at 2.20m facing camYaw */
-    camera.position.set(X(player.px),1.72+player.y,Z(player.py));
+    camera.position.set(X(player.px),3.00+player.y,Z(player.py));
     camera.lookAt(X(player.px)+fx*4,
-      1.72+player.y-(camPitch-0.30)*4,Z(player.py)+fz*4);
+      3.00+player.y-(camPitch-0.30)*4,Z(player.py)+fz*4);
     if(localAvatar.model)localAvatar.model.visible=false;
     mpSelfName.visible=false;mpSelfBubble.visible=false;
     camPos=camera.position.clone();
   }else if(!maiCam){
   camDist+=(camDistTarget-camDist)*Math.min(1,dt*7);
   var horiz=Math.cos(camPitch),vert=Math.sin(camPitch);
-  var tx=X(player.px),tz=Z(player.py),ty=riding?1.90:1.55+player.y*0.65;
+  var tx=X(player.px),tz=Z(player.py),ty=riding?2.30:2.60+player.y*0.65;
   if(riding){tx=X(riding.v.px);tz=Z(riding.v.py);}
   var dirx=-fx*horiz,diry=vert,dirz=-fz*horiz;
   var allowed=cameraAllowedDist(tx,ty,tz,dirx,diry,dirz,camDist);
@@ -6586,11 +7451,11 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.13',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.14',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
-  get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get catClerk(){return {loaded:catClerk.loaded,failed:catClerk.failed,visible:catClerk.group.visible,waveEnv:+catClerk.waveEnv.toFixed(2),px:CAT_CLERK_PLAN.px,py:CAT_CLERK_PLAN.py};},get heroLoaded(){return !!heroTemplate;},get storefrontLoaded(){return storefrontLoaded;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
+  get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get catClerk(){return {loaded:catClerk.loaded,failed:catClerk.failed,visible:catClerk.group.visible,waveEnv:+catClerk.waveEnv.toFixed(2),px:+catClerk.px.toFixed(2),py:+catClerk.py.toFixed(2),mode:catClerk.mode,pressCount:catClerk.pressCount,line:catClerk.line||''};},yuMenu:openYuMenu,yuPathProbe:function(x1,y1,x2,y2){var p=yuPathFind(x1,y1,x2,y2);return p?p.length:null;},startYuCoinTask:function(i){return startYuCoinTask(OBJECTS[i]);},maiBank:function(i){return maiBank(OBJECTS[i]);},get heroLoaded(){return !!heroTemplate;},get storefrontLoaded(){return storefrontLoaded;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
   setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist){camDist=dist;camDistTarget=dist;}camPos=null;},
   teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;player.groundY=platformHeightAt(px,py);if(player.grounded)player.y=player.groundY;camPos=null;},
   collides:collides,get noCollide(){return NO_COLLIDE;},obbCount:function(){return maiObbCache().length;},vehicles:VEHICLES,vehCollides:function(id,px,py,h){var v=VEHICLES.filter(function(x){return x.id===id;})[0];return vehicleCollides(v,px,py,h);},get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},
@@ -6773,7 +7638,11 @@ window.__store1={version:'v0.10.13',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   get maiDisc(){return maiSong&&maiSong.cv?maiSong.cv.toDataURL():null;},
   get maiOutlineReady(){return maiOutlineReady;},
   get maiSkinReady(){return MAI_SKIN_READY+'/'+MAI_SKIN_TOTAL;},
-  get maiJudgeWindows(){return {tap:MAI_JUDGE,touch:MAI_JUDGE_TOUCH,touchRadius:MAI_TOUCH_RADIUS};},
+  get maiJudgeWindows(){return {tap:MAI_JUDGE,touch:MAI_JUDGE_TOUCH,slideStart:MAI_JUDGE_SLIDE_START,touchRadius:MAI_TOUCH_RADIUS};},maiJudgeKindProbe:function(type,dtMs,ex,slideStart){return maiJudgeKind({type:type,ex:!!ex,slideStartTap:!!slideStart},dtMs/1000);},
+  maiGradeProbe:maiGrade,
+  maiBreakProbe:function(kind,dtMs){var n={type:'tap',break:true};
+    return {base:maiBreakBaseFrac(kind,n,dtMs/1000),
+      bonus:maiBreakBonusPoint(kind,n,dtMs/1000)};},
   get maiTiming(){return {A:maiSettings.timingA,B:maiSettings.timingB,
     aMs:Math.round(maiTimingSec('timingA')*1000),
     bMs:Math.round(maiTimingSec('timingB')*1000)};},
@@ -6808,7 +7677,7 @@ window.__store1={version:'v0.10.13',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     return PLAY_TYPES[x.model]==='maimai'&&x.subCv;})[0];
     return o?o.subCv.toDataURL():null;},
   get maiLaneDeg(){var o=[];for(var i=0;i<8;i++)o.push(+(maiLaneAng(i)*180/Math.PI).toFixed(1));return o;},
-  get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.944*HERO_SCALE).toFixed(3);},get catColorIdx(){return localCatColorIdx;},get interactState(){var it=nearInteract();return {near:it?it.kind+':'+it.label:null,sitting:sitting?sitting.i:null,washing:!!washing,yuLine:catClerk.line||'',yuUntil:catClerk.interactUntil||0};},get catNpcs(){return catNpcs.map(function(n){return {px:+n.px.toFixed(1),py:+n.py.toFixed(1),state:n.state,colorIdx:n.colorIdx,line:n.line||'',visible:n.av.group.visible,loaded:!!n.av.model};});},get playerRadiusM(){return RADIUS_M;},
+  get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.944*HERO_SCALE).toFixed(3);},get catColorIdx(){return localCatColorIdx;},get interactState(){var it=nearInteract();return {near:it?it.kind+':'+it.label:null,sitting:sitting?sitting.i:null,washing:!!washing,yuLine:catClerk.line||'',yuUntil:catClerk.interactUntil||0};},get catNpcs(){return catNpcs.map(function(n){return {px:+n.px.toFixed(1),py:+n.py.toFixed(1),state:n.state,act:n.act?n.act.kind:null,sub:n.sub||null,claim:n.claim,colorIdx:n.colorIdx,line:n.line||'',visible:n.av.group.visible,loaded:!!n.av.model,phone:!!n.av.phonePose};});},npcForce:function(i,kind){var n=catNpcs[i];if(!n)return false;npcEndAct(n);n.actsDone=0;return npcPickActivity(n,kind);},get specAudio(){return Object.keys(maiSpecSources).map(function(k){var e=maiSpecSources[k];return {key:k,pending:!!e.pending,songIdx:e.songIdx,gain:+(e.gainVal||0).toFixed(3),dist:+(e.dist||0).toFixed(2),pos:e.startPos!=null&&coinAudio?+(e.startPos+(coinAudio.currentTime-e.startCtx)).toFixed(2):null};});},specGainFor:maiSpecGainFor,get playerRadiusM(){return RADIUS_M;},
   get maiSong(){if(!maiSong)return null;
     var pos=maiSongPos(),next=null;
     for(var i=0;i<maiSong.notes.length;i++){
@@ -6835,7 +7704,7 @@ window.__store1={version:'v0.10.13',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.13 正式版（miamia XD 設定追加調判定 JUDGMENT TIMING A/B，使用者原話「設定追加 調判定」：確認畫面 TAP/TOUCH 速度同區追加 A（音/譜面同步，FAST 多往 -、LATE 多往 +，譜面時間軸與音符呈現整體平移）與 B（目壓/判定手感，只移判定中心不動音樂與音符），顯示 -5.0~+5.0 步進 0.1、1.0=20ms（範圍 ±100ms）、localStorage 保存預設 0、附重置；FAST/LATE 顯示反映調整後偏移並附 ms；判定環不動）]・[靜音堂一號店 v0.10.12 正式版（選歌清單新增使用者上傳 114.zip：Space Harrier Main Theme [Reborn]（佐野 信義、BPM125、first=0、115.5秒、demo_seek59/len16、四難度 lv6.0/8.3/11.7/13.6、封面 bg.png、確認畫面選難度預設最高/保存上次＋速度設定、預覽 demo 段、BREAK 橘色呈現＋判定計分 bonus 到 1010000、結算 BREAK 計數；測試譜保留、1道3首照舊）；互動：每隻路人貓可互動（走近 E/觸控按鈕、停下轉向玩家揮手跳一下＋頭上隨機台詞）、塑膠椅凳 3 張可坐（坐姿對位、E/移動起身、多人同步坐姿）、洗手台 2 座可洗手（站前雙手搓洗＋水花水聲幾秒）、店員 Yu 可互動（揮手＋歡迎光臨等隨機台詞、可重複）；DDR（dance dance evolution）與太鼓（大鼓の達入）比照 miamia 左右分邊（使用者原話「DDR和太鼓都跟MAI一樣控制器是分成左右兩邊的」）：站哪邊投哪邊、只亮該邊螢幕半邊、兩人可同時玩不同邊、結束只重置該邊、多人同步帶邊別、站位對應該邊踏板/鼓位；主角換路人貓（使用者原話「主角也是路人貓 但是和路人一樣身體顏色會變化」確認「每位玩家隨機一種顏色」）：catnanora.glb 未壓縮 250KB/1,062 三角、全寬 1.70m 高 1.944m 深 0.806m、22 骨伸長手、原尺寸不放大（取代 2.50m 關節人偶，mannequin.glb 移出套件）；每位玩家進房抽一種身體顏色房內固定、多人封包同步顏色、材質乘色染身體（臉部深色貼圖乘色後仍深色）、遠端同模型同色，貓店員維持白色；路人貓 NPC 4 隻店裡走動/待機、每隻隨機色（種子固定各端一致）、不擋動線，電腦 solo 遊玩一併移除結束恢復；動作對位貓骨架（Apperarm/Arm/Hand、Upperleg/Leg/Reg、Spine/chest/Head）idle/walk/run/jump/動作選單/機台遊玩/騎乘程序驅動，T-pose 手臂先瞄準放下，miamia 拍屏 IK 以貓手末端貼命中點、第一人稱手臂同玩家顏色；尺寸調整：名牌 2.72→2.14m、聊天 3.12→2.54m、相機目標高 1.85→1.55m、預設距離 7.0→5.6m、第一人稱眼高 2.20→1.72m，碰撞半徑維持 0.40m、遊玩站位不變（貓手長搆得到）；貓店員就是 Yu（使用者定案）：櫃台後站貓店員、名牌顯示 Yu（玩家名牌風格）照舊待機揮手；貓店員 NPC 進正式版站櫃台 進正式版站櫃台（使用者原話「可以，貓店員進正式版站櫃台」）：cat-clerk.glb 未壓縮、全寬 1.70m 高 1.944m 深 0.862m、22 骨無 clips，固定站在實木櫃台後員工區面向顧客（入口側），各端同位置不需同步；待機程序動作呼吸/輕晃/每 12 秒揮手一次（Date.now 相位各端一致），手臂以骨架瞄準放下不 T-pose；不加碰撞不擋動線、不互動；電腦 solo 遊玩移除模型時一併隱藏、結束恢復，手機全螢幕照舊全場景不渲染；載入失敗地圖內顯示不放替代模型）]・[靜音堂一號店 v0.10.11 正式版（修正 TOUCH HOLD 與 wifi slide skin 樣式，語意對照 MajdataPlay TouchHoldDrop/WifiDrop 與 prefab：touchhold_0–3 是四扇（紅 NE／黃 SE／綠 SW／青 NW）非進度階段，接近時四扇收攏到位填滿菱形四象限，按住顯示 touchhold_border、放開 touchhold_off，菱形以自頂順時針 radial mask 依持有進度揭示；wifi_0–10 是 11 個 bar 依 Slide_Wifi prefab 位置疊成的扇形（水平翻轉、100px/u、依起點 lane 旋轉），非單臂動畫幀，清除時 bar 依序隱藏，星星改三顆直飛三個終點 lane；TOUCH 判定放寬（使用者原話「touch的判定要變寬」：TOUCH/TOUCH HOLD 頭 Perfect 50→100ms、Great 100→180ms、Good 180→260ms（早打上限 180ms）、感應半徑 0.42→0.52（最近感應區優先不誤判相鄰）、TOUCH HOLD 按住半徑同步 0.52、放開寬限 150→250ms、尾端 Perfect 持有比例 90%→85%；TAP/HOLD/SLIDE 窗不變）；電腦遊玩只剩 miamia 機台（使用者原話「電腦遊玩時 把除了maimai以外的所有模型移除 不然好卡 遊戲結束再移回來」：電腦第一/三人稱遊玩期間只渲染正在玩的機台＋圓屏/副螢幕＋玩家角色＋腕端手臂，其餘模型不渲染不卸載、結束恢復、多人封包照常；手機平板照舊全場景不渲染）；判定環不動）]・[靜音堂一號店 v0.10.10 正式版（行動裝置五指觸控：pointerId 逐指追蹤判定/HOLD/SLIDE 並行、手掌同步前兩指其餘只判定、放單指不影響其他；關節人偶最終版無手掌無腕環前臂全灰圓潤、腕端貼屏；miamia XD 音符樣式換使用者提供 Skins.zip skin 圖檔：TOUCH 三角/border/point/just、TOUCH HOLD 階段三角+菱形 border/off、SLIDE 軌跡箭頭、星星 each/break/double/ex、w 扇形 wifi_0-10 依展開切換；TAP/HOLD 無 skin 維持向量；判定/譜面/判定環不動）]・[靜音堂一號店 v0.10.9 正式版（miamia XD TOUCH/SLIDE 樣式重做＋畫面精簡（移除遊玩背景格網、圓心 READY/倒數/連擊大字與圓屏底部曲名，連擊移左側 HUD、歌曲資訊移右側，提示精簡）：TOUCH 藍三角對角收攏到位、TOUCH HOLD 三角+中央圓環形進度按住填滿發光/放開變暗、SLIDE 連續雙 chevron 軌跡指向行進方向已清除淡出、星星滑動拖尾、TAP/HOLD/EACH 一致；判定/譜面/判定環不動；碰撞 OBB 預計算+包圍圓粗篩、?nocollide=1 關模型碰撞+FPS overlay；玩家角色換關節人偶 mannequin（1.70m 縮放至 2.50m、無 clips 程序動作、黑手掌貼屏））]・[靜音堂一號店 v0.10.8 正式版（miamia XD 畫面高清＋1道3首選歌：圓屏 512→2048、副螢幕/投幣畫面 x2、全螢幕 DPR 上限 3、判定環同位置向量重繪、投滿幣=1道可玩3首、選歌→確認（TAP/TOUCH 速度可調保存）→遊玩→結算回選歌、離開保留剩餘首數（中途棄歌扣1首）、V 切換第一/三人稱（走動與遊玩皆可，觸控有視角按鈕）、鍵盤 9P;.,JU8 對應 1–8 號按鈕（按住 HOLD、多鍵 EACH、手掌動作與旁觀同步））]・[靜音堂一號店 v0.10.7 正式版（miamia XD simai HOLD/SLIDE 第一期）] 打掉重做：舊遊玩引擎/程序生成譜/舊曲整套丟棄不切回，判定環 outline 原圖不旋轉不動；測試譜面 CRIMSON OVERDRIVE 前段（BPM 200、offset 0.25s、124 拍約 37 秒、低密度依序展示 TAP 八方向/EACH/HOLD/TOUCH A–E/TOUCH HOLD/SLIDE 全形狀/連鎖/同起點多 SLIDE，正式譜等布蕾德）；玩法程式碼移植自 MajdataPlay（GPL-3.0，附 LICENSE 與 NOTICE 出處；< > 上下半規則與 p/pp 逆時針、q/qq 順時針照 SimaiSlideTranslator 對照修正）SimaiParser/ChartModel/AudioClock/InputPanel/NoteRenderer/JudgeEngine/ScoreResult/SpectateSync；simai 解析器支援 BPM/分割/EACH/同起點*/連鎖/SLIDE 全形狀 - ^ < > v s z p q pp qq V w/TOUCH A-E 感應區，錯誤回報行列；pointer 按住/移動/放開追蹤手綁定不換手、手掌跟著滑、旁觀逐手同步+骨架 IK 手掌貼屏滑動；HOLD/TOUCH HOLD 頭尾各一單位、持有比例 ≥90% Perfect/150ms 放開寬限，SLIDE 1 拍タメ+檢查點依序清除比例結算；BREAK/EX/花火修飾第二期未做・[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名舊曲、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創舊曲、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
+console.log('[靜音堂一號店 v0.10.14 正式版（投幣存道＋Yu 按六道，使用者原話「新增遊戲內容 投幣10*3=1道(機台最多可以存九道 店員新增對話選項 選項B:幫我按六道」：miamia 整台存道上限 9 道、10元x3=1道、任一邊開始扣 1 道玩 3 首、E 開始/F 或投幣鈕繼續存道、離開保留；Yu 互動改對話選單 A 聊天 B 幫我按六道，選機台後 Yu 走出櫃台 A* 繞行到機台中間、右手伸投幣孔每秒按 1 下共 6 下（音效、每下存道+1、滿 9 提前停）、走回櫃台；多人同步 Yu 位置/模式/按數與存道；路人貓行為排程：店外走進自動門、輪替玩機台（含真正玩 miamia：自備道投幣不扣玩家存道、選歌、圓屏實時重演＋貓手拍屏＋距離音樂、結算離開、不佔玩家邊）/洗手/上廁所（開關門不夾玩家）/和 Yu 說話（泡泡輪替）/坐椅凳玩手機（坐姿低頭＋發光手機），活動錯開不擠同一處，再走出店外；旁觀音樂：多人旁觀 miamia 依同步歌曲/進度在本機播同一首、音量依距機台衰減、雙邊混音、結束停止、需音訊解鎖；音符呈現照使用者參考影片方向對齊 MajdataPlay（影片抓取 429 無法存取）：中心誕生半徑環 3.5%、擴散曲線 p^1.60 加速、approach 1.25 秒/速度、TAP/HOLD/TOUCH/SLIDE 起點一致、SLIDE 箭頭間距 0.115 大小 34x44、星星拖尾間距 0.016、wifi 扇形淡入節奏照舊；判定環與五檔判定不變；身高：除店員 Yu 維持 1.944m 外，玩家貓與路人貓改 3.4m（等比 1.749 倍、手臂全寬 2.97m），名牌/相機/眼高/站位/碰撞半徑 0.46 同步調整；判定規格 maimai DX 五檔 CP/PERFECT/GREAT/GOOD/MISS ms 計算 A/B 保留：Tap/Hold CP±16.67 Perfect±50 Great±100 Good±150、EX 窗內 Perfect 級、Touch CP±150 Perfect±200 Great±250 Good±300 感應半徑保留、Slide 起點 CP±233.33 窗較寬結算依檢查點比例分檔、計分 CP 同 Perfect 權重 Tap/Touch1 Hold2 Slide3、GREAT 非 Break0.8x Break 依偏離 0.9/0.8、GOOD 非 Break0.5x Break0.4x、MISS 斷 Combo、BREAK bonus 滿分 1010000、判定字分 CP/PERFECT FAST/LATE 附 ms；計分達成率上限 101.0000%＝基礎 100＋Break 1、權重 Tap/Touch1 Hold2 Slide3 Break5、非 Break Great0.8 Good0.5、Break 基礎 Perfect5 HighGreat4 MidGreat3 LowGreat2.5 Good2、Break 分 CP1 HighPerfect0.75 LowPerfect0.5 Great0.4 Good0.3（無 Break 譜基礎 100% 無 bonus）、評級 SSS+100.5 SSS100 SS+99.5 SS99 S+98 S97 AAA94 AA90 A80 BBB75 BB70 B60 C50 D、結算達成率 4 位小數＋評級＋各判定數含 CP＋MaxCombo＋AP/AP+）]・[靜音堂一號店 v0.10.13 正式版（miamia XD 設定追加調判定 JUDGMENT TIMING A/B，使用者原話「設定追加 調判定」：確認畫面 TAP/TOUCH 速度同區追加 A（音/譜面同步，FAST 多往 -、LATE 多往 +，譜面時間軸與音符呈現整體平移）與 B（目壓/判定手感，只移判定中心不動音樂與音符），顯示 -5.0~+5.0 步進 0.1、1.0=20ms（範圍 ±100ms）、localStorage 保存預設 0、附重置；FAST/LATE 顯示反映調整後偏移並附 ms；判定環不動）]・[靜音堂一號店 v0.10.12 正式版（選歌清單新增使用者上傳 114.zip：Space Harrier Main Theme [Reborn]（佐野 信義、BPM125、first=0、115.5秒、demo_seek59/len16、四難度 lv6.0/8.3/11.7/13.6、封面 bg.png、確認畫面選難度預設最高/保存上次＋速度設定、預覽 demo 段、BREAK 橘色呈現＋判定計分 bonus 到 1010000、結算 BREAK 計數；測試譜保留、1道3首照舊）；互動：每隻路人貓可互動（走近 E/觸控按鈕、停下轉向玩家揮手跳一下＋頭上隨機台詞）、塑膠椅凳 3 張可坐（坐姿對位、E/移動起身、多人同步坐姿）、洗手台 2 座可洗手（站前雙手搓洗＋水花水聲幾秒）、店員 Yu 可互動（揮手＋歡迎光臨等隨機台詞、可重複）；DDR（dance dance evolution）與太鼓（大鼓の達入）比照 miamia 左右分邊（使用者原話「DDR和太鼓都跟MAI一樣控制器是分成左右兩邊的」）：站哪邊投哪邊、只亮該邊螢幕半邊、兩人可同時玩不同邊、結束只重置該邊、多人同步帶邊別、站位對應該邊踏板/鼓位；主角換路人貓（使用者原話「主角也是路人貓 但是和路人一樣身體顏色會變化」確認「每位玩家隨機一種顏色」）：catnanora.glb 未壓縮 250KB/1,062 三角、全寬 1.70m 高 1.944m 深 0.806m、22 骨伸長手、原尺寸不放大（取代 2.50m 關節人偶，mannequin.glb 移出套件）；每位玩家進房抽一種身體顏色房內固定、多人封包同步顏色、材質乘色染身體（臉部深色貼圖乘色後仍深色）、遠端同模型同色，貓店員維持白色；路人貓 NPC 4 隻店裡走動/待機、每隻隨機色（種子固定各端一致）、不擋動線，電腦 solo 遊玩一併移除結束恢復；動作對位貓骨架（Apperarm/Arm/Hand、Upperleg/Leg/Reg、Spine/chest/Head）idle/walk/run/jump/動作選單/機台遊玩/騎乘程序驅動，T-pose 手臂先瞄準放下，miamia 拍屏 IK 以貓手末端貼命中點、第一人稱手臂同玩家顏色；尺寸調整：名牌 2.72→2.14m、聊天 3.12→2.54m、相機目標高 1.85→1.55m、預設距離 7.0→5.6m、第一人稱眼高 2.20→1.72m，碰撞半徑維持 0.40m、遊玩站位不變（貓手長搆得到）；貓店員就是 Yu（使用者定案）：櫃台後站貓店員、名牌顯示 Yu（玩家名牌風格）照舊待機揮手；貓店員 NPC 進正式版站櫃台 進正式版站櫃台（使用者原話「可以，貓店員進正式版站櫃台」）：cat-clerk.glb 未壓縮、全寬 1.70m 高 1.944m 深 0.862m、22 骨無 clips，固定站在實木櫃台後員工區面向顧客（入口側），各端同位置不需同步；待機程序動作呼吸/輕晃/每 12 秒揮手一次（Date.now 相位各端一致），手臂以骨架瞄準放下不 T-pose；不加碰撞不擋動線、不互動；電腦 solo 遊玩移除模型時一併隱藏、結束恢復，手機全螢幕照舊全場景不渲染；載入失敗地圖內顯示不放替代模型）]・[靜音堂一號店 v0.10.11 正式版（修正 TOUCH HOLD 與 wifi slide skin 樣式，語意對照 MajdataPlay TouchHoldDrop/WifiDrop 與 prefab：touchhold_0–3 是四扇（紅 NE／黃 SE／綠 SW／青 NW）非進度階段，接近時四扇收攏到位填滿菱形四象限，按住顯示 touchhold_border、放開 touchhold_off，菱形以自頂順時針 radial mask 依持有進度揭示；wifi_0–10 是 11 個 bar 依 Slide_Wifi prefab 位置疊成的扇形（水平翻轉、100px/u、依起點 lane 旋轉），非單臂動畫幀，清除時 bar 依序隱藏，星星改三顆直飛三個終點 lane；TOUCH 判定放寬（使用者原話「touch的判定要變寬」：TOUCH/TOUCH HOLD 頭 Perfect 50→100ms、Great 100→180ms、Good 180→260ms（早打上限 180ms）、感應半徑 0.42→0.52（最近感應區優先不誤判相鄰）、TOUCH HOLD 按住半徑同步 0.52、放開寬限 150→250ms、尾端 Perfect 持有比例 90%→85%；TAP/HOLD/SLIDE 窗不變）；電腦遊玩只剩 miamia 機台（使用者原話「電腦遊玩時 把除了maimai以外的所有模型移除 不然好卡 遊戲結束再移回來」：電腦第一/三人稱遊玩期間只渲染正在玩的機台＋圓屏/副螢幕＋玩家角色＋腕端手臂，其餘模型不渲染不卸載、結束恢復、多人封包照常；手機平板照舊全場景不渲染）；判定環不動）]・[靜音堂一號店 v0.10.10 正式版（行動裝置五指觸控：pointerId 逐指追蹤判定/HOLD/SLIDE 並行、手掌同步前兩指其餘只判定、放單指不影響其他；關節人偶最終版無手掌無腕環前臂全灰圓潤、腕端貼屏；miamia XD 音符樣式換使用者提供 Skins.zip skin 圖檔：TOUCH 三角/border/point/just、TOUCH HOLD 階段三角+菱形 border/off、SLIDE 軌跡箭頭、星星 each/break/double/ex、w 扇形 wifi_0-10 依展開切換；TAP/HOLD 無 skin 維持向量；判定/譜面/判定環不動）]・[靜音堂一號店 v0.10.9 正式版（miamia XD TOUCH/SLIDE 樣式重做＋畫面精簡（移除遊玩背景格網、圓心 READY/倒數/連擊大字與圓屏底部曲名，連擊移左側 HUD、歌曲資訊移右側，提示精簡）：TOUCH 藍三角對角收攏到位、TOUCH HOLD 三角+中央圓環形進度按住填滿發光/放開變暗、SLIDE 連續雙 chevron 軌跡指向行進方向已清除淡出、星星滑動拖尾、TAP/HOLD/EACH 一致；判定/譜面/判定環不動；碰撞 OBB 預計算+包圍圓粗篩、?nocollide=1 關模型碰撞+FPS overlay；玩家角色換關節人偶 mannequin（1.70m 縮放至 2.50m、無 clips 程序動作、黑手掌貼屏））]・[靜音堂一號店 v0.10.8 正式版（miamia XD 畫面高清＋1道3首選歌：圓屏 512→2048、副螢幕/投幣畫面 x2、全螢幕 DPR 上限 3、判定環同位置向量重繪、投滿幣=1道可玩3首、選歌→確認（TAP/TOUCH 速度可調保存）→遊玩→結算回選歌、離開保留剩餘首數（中途棄歌扣1首）、V 切換第一/三人稱（走動與遊玩皆可，觸控有視角按鈕）、鍵盤 9P;.,JU8 對應 1–8 號按鈕（按住 HOLD、多鍵 EACH、手掌動作與旁觀同步））]・[靜音堂一號店 v0.10.7 正式版（miamia XD simai HOLD/SLIDE 第一期）] 打掉重做：舊遊玩引擎/程序生成譜/舊曲整套丟棄不切回，判定環 outline 原圖不旋轉不動；測試譜面 CRIMSON OVERDRIVE 前段（BPM 200、offset 0.25s、124 拍約 37 秒、低密度依序展示 TAP 八方向/EACH/HOLD/TOUCH A–E/TOUCH HOLD/SLIDE 全形狀/連鎖/同起點多 SLIDE，正式譜等布蕾德）；玩法程式碼移植自 MajdataPlay（GPL-3.0，附 LICENSE 與 NOTICE 出處；< > 上下半規則與 p/pp 逆時針、q/qq 順時針照 SimaiSlideTranslator 對照修正）SimaiParser/ChartModel/AudioClock/InputPanel/NoteRenderer/JudgeEngine/ScoreResult/SpectateSync；simai 解析器支援 BPM/分割/EACH/同起點*/連鎖/SLIDE 全形狀 - ^ < > v s z p q pp qq V w/TOUCH A-E 感應區，錯誤回報行列；pointer 按住/移動/放開追蹤手綁定不換手、手掌跟著滑、旁觀逐手同步+骨架 IK 手掌貼屏滑動；HOLD/TOUCH HOLD 頭尾各一單位、持有比例 ≥90% Perfect/150ms 放開寬限，SLIDE 1 拍タメ+檢查點依序清除比例結算；BREAK/EX/花火修飾第二期未做・[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名舊曲、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創舊曲、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>
