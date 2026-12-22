@@ -19,7 +19,6 @@
   #clockBox{position:absolute;z-index:5;right:12px;top:calc(12px + env(safe-area-inset-top,0px));background:rgba(8,12,26,.88);border:1.5px solid rgba(140,200,255,.45);border-radius:14px;padding:9px 13px;text-align:center;backdrop-filter:blur(6px);box-shadow:0 8px 26px rgba(0,0,0,.5)}
   #clockTime{font-size:26px;font-weight:800;letter-spacing:1px;line-height:1.1}
   #clockPhase{font-size:12.5px;color:#ffd7ec;margin:1px 0 6px}
-  #clockBox button{min-height:32px;padding:4px 12px;font-size:13px;margin:0 2px}
   #mapTools{position:absolute;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;justify-content:center;flex-direction:column;pointer-events:none}
   #fullmap button{pointer-events:auto;min-height:40px;padding:8px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:#26282f;color:#fff;font-size:15px;cursor:pointer}
   #fullmap .legend{font-size:12px;color:#cfd3da;text-align:center;line-height:1.7;text-shadow:0 1px 4px #000}
@@ -65,7 +64,7 @@
 <div id="fullmap">
   <canvas id="fullmapCanvas" width="760" height="760"></canvas>
   <div id="mapLoad"></div>
-  <div id="clockBox"><div id="clockTime">10:00</div><div id="clockPhase">☀ 上午</div><button id="clockPause" type="button" aria-label="暫停時間">❚❚</button><button id="clockSpeed" type="button" aria-label="時間速度">速度 ×1</button></div>
+  <div id="clockBox"><div id="clockTime">10:00</div><div id="clockPhase">☀ 上午</div></div>
   <div id="mapTools">
   <div class="legend">
     <span class="sw" style="background:#d63a2f"></span>實心牆
@@ -316,7 +315,7 @@ slab.rotation.x=-Math.PI/2; slab.position.y=-0.02; scene.add(slab);
 /* ============ DAY/NIGHT CYCLE (v0.8) ============
    One game day = ~10 real minutes at x1. Time display lives
    only in the fullscreen map. Player carries no light. */
-var gameMinutes=600, daySpeed=1, dayPaused=false, timeSynced=false;
+var gameMinutes=600, timeSynced=false; /* fixed speed (v0.9: no pause/fast-forward) */
 var DN_KEYS=[ /* hour, sky, sunI, sunCol, hemiI, night01 */
  [0,0x0b1026,0,0x8fb4ff,0.10,1],[4.5,0x0d142e,0,0x8fb4ff,0.10,1],
  [6,0x51648c,0.08,0xffb37a,0.16,0.75],[7,0xf2a56b,0.35,0xffc38a,0.24,0.25],
@@ -363,107 +362,114 @@ function applyDayNight(){
     clockEl.p.textContent=dnPhase(h);}
 }
 function updateDayNight(dt){
-  if(!dayPaused)gameMinutes=(gameMinutes+dt*2.4*daySpeed)%1440;
+  gameMinutes=(gameMinutes+dt*2.4)%1440; /* one game day = ~10 real minutes */
   applyDayNight();
 }
-document.getElementById('clockPause').addEventListener('click',function(){
-  dayPaused=!dayPaused;this.textContent=dayPaused?'▶':'❚❚';});
-document.getElementById('clockSpeed').addEventListener('click',function(){
-  daySpeed=daySpeed===1?4:(daySpeed===4?16:1);
-  this.textContent='速度 ×'+daySpeed;});
 applyDayNight();
 
 var VEHICLES=[];
-function vehMat(c,r,m){return new THREE.MeshStandardMaterial({color:c,roughness:r==null?.45:r,metalness:m==null?.25:m});}
+/* Vehicles (v0.9): Blender GLB models, uncompressed.
+   Car = hatchback-car.glb (4.36 long x 1.81 wide body x 1.46 high,
+   steering wheel local (-0.38,0.99,0.65), front seats x=+-0.38 z=0,
+   wheels wheel_FL/FR/RL/RR at (+-0.78,0.33,1.35/-1.27)).
+   Bike = retro-scooter.glb (1.76 long, grips (+-0.31,1.09,0.43),
+   handlebar_assembly origin (0,0.92,0.52), wheels z=+-0.60 r=0.24).
+   Both: origin on the ground at body centre, front = +Z local
+   (same convention as before, group.rotation.y=PI-heading).
+   seatPlanPos lat = -localX, fwd = localZ, so the driver
+   (local x=-0.38) is lat +0.38. */
+function loadVehicleModel(v,file,onReady){
+  fetch(file).then(function(r){
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return r.arrayBuffer();
+  }).then(function(buf){
+    return new Promise(function(resolve,reject){
+      new THREE.GLTFLoader().parse(buf,'',resolve,reject);
+    });
+  }).then(function(gltf){
+    var inner=gltf.scene;
+    inner.traverse(function(m){
+      if(m.isMesh){m.castShadow=false;m.receiveShadow=false;
+        var mats=Array.isArray(m.material)?m.material:[m.material];
+        mats.forEach(function(mat){
+          if(mat&&mat.transparent)mat.depthWrite=false;});}
+    });
+    v.group.add(inner);
+    onReady(inner);
+    syncVehicleMesh(v);
+  }).catch(function(err){
+    var el=document.getElementById('mapLoad');
+    el.className='err';el.style.display='block';
+    el.textContent=v.label+'模型載入失敗（'+file+'）'+
+      ((err&&err.message)||err)+'。沒有放替代模型，重新整理可再試。';
+  });
+}
+/* Wrap a wheel node in a pivot at its axle: pivot.rotation.y steers,
+   pivot.rotation.x rolls (axle = local X). */
+function wheelPivot(parent,wheel){
+  var pivot=new THREE.Group();
+  pivot.rotation.order='YXZ';
+  wheel.updateWorldMatrix(true,false);
+  var wp=new THREE.Vector3();wheel.getWorldPosition(wp);
+  parent.updateWorldMatrix(true,false);
+  var lp=parent.worldToLocal(wp.clone());
+  pivot.position.copy(lp);
+  parent.add(pivot);
+  pivot.attach(wheel);
+  return pivot;
+}
 function buildCar(){
-  var g=new THREE.Group();
-  var body=vehMat(0xd63a4e,.32,.35),dark=vehMat(0x1c1e22,.6,.2),
-      glassM=new THREE.MeshPhysicalMaterial({color:0x223844,roughness:.08,metalness:.4}),
-      chrome=vehMat(0xd8dce0,.25,.8),tire=vehMat(0x141518,.9,0);
-  box(0,0.52,0,1.78,0.62,4.35,body,g);                 /* lower body */
-  box(0,0.86,1.55,1.7,0.22,1.15,body,g);               /* hood slope block */
-  box(0,1.06,-0.25,1.62,0.58,2.15,glassM,g);           /* cabin glass */
-  box(0,1.38,-0.25,1.66,0.09,2.25,body,g);             /* roof */
-  box(0,0.34,2.2,1.82,0.3,0.14,dark,g);                /* front bumper */
-  box(0,0.34,-2.2,1.82,0.3,0.14,dark,g);
-  box(-0.58,0.68,2.19,0.42,0.16,0.06,MAT.led,g);       /* headlights */
-  box(0.58,0.68,2.19,0.42,0.16,0.06,MAT.led,g);
-  var tail=new THREE.MeshStandardMaterial({color:0xaa1122,emissive:0x660011,emissiveIntensity:.8});
-  box(-0.58,0.7,-2.19,0.42,0.14,0.06,tail,g);
-  box(0.58,0.7,-2.19,0.42,0.14,0.06,tail,g);
-  box(0,0.55,2.19,0.8,0.2,0.05,dark,g);                /* grille */
-  box(-0.95,1.02,0.72,0.08,0.16,0.3,body,g);           /* mirrors */
-  box(0.95,1.02,0.72,0.08,0.16,0.3,body,g);
-  /* seats visible through glass */
-  var seatM=vehMat(0x333a44,.85,0);
-  [[-0.42,0.25],[0.42,0.25]].forEach(function(sp){
-    box(sp[0],0.62,sp[1],0.62,0.16,0.6,seatM,g);
-    box(sp[0],0.95,sp[1]-0.32,0.62,0.62,0.14,seatM,g);
-  });
-  box(0,0.95,0.95,1.55,0.28,0.4,dark,g);               /* dashboard */
-  var steerWheel=new THREE.Group();                    /* steering wheel */
-  steerWheel.position.set(-0.42,0.98,0.72);steerWheel.rotation.x=-0.42;g.add(steerWheel);
-  var rim=new THREE.Mesh(new THREE.TorusGeometry(0.21,0.028,10,28),dark);
-  steerWheel.add(rim);
-  box(0,0,0,0.4,0.045,0.04,dark,steerWheel);
-  box(0,-0.1,0,0.045,0.2,0.04,dark,steerWheel);
-  box(0,0,0.01,0.11,0.11,0.05,chrome,steerWheel);
-  var wheelGeo=new THREE.CylinderGeometry(0.34,0.34,0.24,20);
-  var wheels=[];
-  [[-0.82,1.42],[0.82,1.42],[-0.82,-1.42],[0.82,-1.42]].forEach(function(wp){
-    var w=new THREE.Mesh(wheelGeo,tire);
-    w.rotation.z=Math.PI/2;w.position.set(wp[0],0.34,wp[1]);g.add(w);wheels.push(w);
-    var hub=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.17,0.26,12),chrome);
-    hub.rotation.z=Math.PI/2;hub.position.copy(w.position);g.add(hub);
-  });
-  scene.add(g);
-  return {id:'car',label:'汽車',group:g,wheels:wheels,px:66,py:112,heading:Math.PI/2,
-    speed:0,steer:0,maxSpeed:9.5,radius:1.05,sampleOff:1.45,
-    steerWheel:steerWheel,seats:{driver:{lat:-0.30,fwd:0.25,y:0.42},passenger:{lat:0.30,fwd:0.25,y:0.42}},
+  var g=new THREE.Group();scene.add(g);
+  var v={id:'car',label:'汽車',group:g,wheels:[],frontWheels:[],px:66,py:112,heading:Math.PI/2,
+    speed:0,steer:0,maxSpeed:9.5,radius:0.92,sampleOff:1.55,wheelR:0.33,
+    steerWheel:null,steerRest:null,
+    seats:{driver:{lat:0.38,fwd:0.15,y:0.46},passenger:{lat:-0.38,fwd:0.15,y:0.46}},
     driverId:null,passengerId:null,lastSync:0};
+  loadVehicleModel(v,'assets/hatchback-car.glb',function(inner){
+    ['wheel_FL','wheel_FR','wheel_RL','wheel_RR'].forEach(function(name){
+      var w=inner.getObjectByName(name);if(!w)return;
+      var p=wheelPivot(g,w);v.wheels.push(p);
+      if(name==='wheel_FL'||name==='wheel_FR')v.frontWheels.push(p);
+    });
+    var sw=inner.getObjectByName('SteeringWheel');
+    if(sw){v.steerWheel=sw;v.steerRest=sw.quaternion.clone();}
+  });
+  return v;
 }
 function buildBike(){
-  var g=new THREE.Group();
-  var body=vehMat(0x2456c8,.3,.35),dark=vehMat(0x1c1e22,.6,.3),
-      chrome=vehMat(0xd8dce0,.25,.8),tire=vehMat(0x141518,.9,0),
-      seatM=vehMat(0x22252a,.85,0);
-  var wheelGeo=new THREE.CylinderGeometry(0.33,0.33,0.13,20);
-  var wheels=[];
-  [0.78,-0.78].forEach(function(wz){
-    var w=new THREE.Mesh(wheelGeo,tire);
-    w.rotation.z=Math.PI/2;w.position.set(0,0.33,wz);g.add(w);wheels.push(w);
-    var hub=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.13,0.15,10),chrome);
-    hub.rotation.z=Math.PI/2;hub.position.copy(w.position);g.add(hub);
-  });
-  box(0,0.52,0.05,0.34,0.34,1.05,dark,g);              /* engine/frame */
-  var tank=box(0,0.82,0.28,0.42,0.3,0.72,body,g);tank.rotation.x=0.1;
-  box(0,0.78,-0.42,0.4,0.14,0.85,seatM,g);             /* long seat (rider+passenger) */
-  box(0,0.62,-0.95,0.36,0.1,0.3,body,g);               /* tail */
-  var frontG=new THREE.Group();                        /* steering assembly */
-  frontG.position.set(0,0.33,0.78);g.add(frontG);
-  var fork=box(0,0.39,-0.06,0.09,0.95,0.09,chrome,frontG);fork.rotation.x=0.42;
-  box(0,0.75,-0.26,0.62,0.06,0.06,dark,frontG);        /* handlebar */
-  box(-0.34,0.87,-0.28,0.16,0.1,0.04,dark,frontG);     /* mirrors */
-  box(0.34,0.87,-0.28,0.16,0.1,0.04,dark,frontG);
-  box(0,0.59,0,0.3,0.24,0.1,MAT.led,frontG);           /* headlight */
-  var shield=new THREE.Mesh(new THREE.BoxGeometry(0.44,0.5,0.03),
-    new THREE.MeshPhysicalMaterial({color:0xbfe0ea,transparent:true,opacity:.35,roughness:.1,depthWrite:false}));
-  shield.position.set(0,0.79,-0.12);shield.rotation.x=0.35;frontG.add(shield);
-  box(0.24,0.34,-0.35,0.1,0.12,0.8,chrome,g);          /* exhaust */
-  scene.add(g);
-  return {id:'bike',label:'機車',group:g,wheels:wheels,px:30,py:110,heading:Math.PI/2,
-    speed:0,steer:0,maxSpeed:11.5,radius:0.5,sampleOff:0.75,
-    frontG:frontG,seats:{driver:{lat:0,fwd:-0.18,y:0.62},passenger:{lat:0,fwd:-0.72,y:0.66}},
+  var g=new THREE.Group();scene.add(g);
+  var v={id:'bike',label:'機車',group:g,wheels:[],frontWheels:[],px:30,py:110,heading:Math.PI/2,
+    speed:0,steer:0,maxSpeed:11.5,radius:0.38,sampleOff:0.72,wheelR:0.24,
+    frontG:null,
+    seats:{driver:{lat:0,fwd:-0.15,y:0.40},passenger:{lat:0,fwd:-0.58,y:0.46}},
     driverId:null,passengerId:null,lastSync:0};
+  loadVehicleModel(v,'assets/retro-scooter.glb',function(inner){
+    var asm=inner.getObjectByName('handlebar_assembly');
+    var wf=inner.getObjectByName('wheel_front');
+    var wr=inner.getObjectByName('wheel_rear');
+    if(asm&&wf){
+      /* front wheel steers with the handlebar assembly */
+      asm.attach(wf);
+      v.wheels.push(wheelPivot(asm,wf));
+      v.frontG=asm;
+    }else if(wf)v.wheels.push(wheelPivot(g,wf));
+    if(wr)v.wheels.push(wheelPivot(g,wr));
+  });
+  return v;
 }
 VEHICLES.push(buildCar(),buildBike());
 function vehById(id){for(var i=0;i<VEHICLES.length;i++)if(VEHICLES[i].id===id)return VEHICLES[i];return null;}
+var _steerQ=new THREE.Quaternion(),_zAxis=new THREE.Vector3(0,0,1);
 function syncVehicleMesh(v){
   v.group.position.set(X(v.px),0,Z(v.py));
   v.group.rotation.y=Math.PI-v.heading;
   v.group.rotation.z=(v.id==='bike')?-(v.steer||0)*Math.min(1,Math.abs(v.speed)/6)*0.35:0;
   if(v.frontG)v.frontG.rotation.y=-(v.steer||0)*0.45;
-  if(v.steerWheel)v.steerWheel.rotation.z=-(v.steer||0)*1.9;
+  v.frontWheels.forEach(function(p){p.rotation.y=-(v.steer||0)*0.50;});
+  if(v.steerWheel&&v.steerRest){
+    _steerQ.setFromAxisAngle(_zAxis,-(v.steer||0)*1.9);
+    v.steerWheel.quaternion.copy(v.steerRest).multiply(_steerQ);
+  }
 }
 VEHICLES.forEach(syncVehicleMesh);
 
@@ -888,12 +894,13 @@ function loadHero(){
   });
 }
 loadHero();
-var _q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),
-    _ax=new THREE.Vector3(1,0,0),_az=new THREE.Vector3(0,0,1);
-function bonePose(av,name,rx,rz){
+var _q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_q3=new THREE.Quaternion(),
+    _ax=new THREE.Vector3(1,0,0),_ay=new THREE.Vector3(0,1,0),_az=new THREE.Vector3(0,0,1);
+function bonePose(av,name,rx,rz,ry){
   var k=name.replace(/[^A-Za-z0-9_]/g,'');
   var b=av.bones&&av.bones[k]; if(!b)return;
   b.quaternion.copy(av.rest[k]);
+  if(ry){_q3.setFromAxisAngle(_ay,ry);b.quaternion.multiply(_q3);}
   if(rx){_q1.setFromAxisAngle(_ax,rx);b.quaternion.multiply(_q1);}
   if(rz){_q2.setFromAxisAngle(_az,rz);b.quaternion.multiply(_q2);}
 }
@@ -997,36 +1004,36 @@ function animateAvatar(av,phase,blend,airK,now,y){
     var P; /* target pose angles */
     if(av.sit==='bike'&&av.sitSeat!=='passenger'){
       /* 跨坐扶把：雙手朝把手、雙腳踩踏板、微前傾 */
-      P={uaL:[-1.18,1.48+d.steer*0.20],uaR:[-1.18,1.48-d.steer*0.20],
+      P={uaL:[-0.82,1.35+d.steer*0.20],uaR:[-0.82,1.35-d.steer*0.20],
          faL:0.05,faR:0.05,
          thL:[-1.12,0.44],thR:[-1.12,-0.44],shL:1.02,shR:1.02,
          sp:[0.30+pitch,lean],hd:[-0.14-pitch*0.6,-lean*0.55],
-         hip:[0,lean*0.8],hipY:-0.15+vib};
+         hip:[0,lean*0.8],hipY:-0.15+vib,ryL:-1.30,ryR:1.30};
     }else if(av.sit==='bike'){
       /* 後座：扶駕駛腰側、跟著側傾 */
-      P={uaL:[-1.18,0.95],uaR:[-1.18,0.95],faL:-0.30,faR:-0.30,
+      P={uaL:[-0.78,1.10],uaR:[-0.78,1.10],faL:-0.30,faR:-0.30,
          thL:[-1.08,0.46],thR:[-1.08,-0.46],shL:1.08,shR:1.08,
          sp:[0.20+pitch,lean],hd:[-0.08-pitch*0.6,-lean*0.55],
-         hip:[0,lean*0.8],hipY:-0.15+vib};
+         hip:[0,lean*0.8],hipY:-0.15+vib,ryL:-1.05,ryR:1.05};
     }else if(av.sitSeat!=='passenger'){
       /* 汽車駕駛：雙手握方向盤，轉向時手臂跟著轉 */
-      P={uaL:[-1.18,1.34+d.steer*0.34],uaR:[-1.18,1.34-d.steer*0.34],
+      P={uaL:[-0.52,1.30+d.steer*0.30],uaR:[-0.52,1.30-d.steer*0.30],
          faL:-0.08+d.steer*0.22,faR:-0.08-d.steer*0.22,
          thL:[-1.28,0.10],thR:[-1.28,-0.10],shL:1.22,shR:1.22,
          sp:[0.07+pitch*0.8,d.steer*spd*0.06],hd:[-0.03,d.steer*0.22],
-         hip:[0,0],hipY:-0.17};
+         hip:[0,0],hipY:-0.17,ryL:-1.28,ryR:1.28};
     }else{
       /* 汽車乘客：手放腿上 */
-      P={uaL:[-1.18,0.55],uaR:[-1.18,0.55],faL:-0.50,faR:-0.50,
+      P={uaL:[-0.95,0.80],uaR:[-0.95,0.80],faL:-0.50,faR:-0.50,
          thL:[-1.28,0.10],thR:[-1.28,-0.10],shL:1.22,shR:1.22,
          sp:[0.09+pitch*0.8,d.steer*spd*0.06],hd:[-0.03,Math.sin(t*0.6)*0.10],
-         hip:[0,0],hipY:-0.17};
+         hip:[0,0],hipY:-0.17,ryL:-0.75,ryR:0.75};
     }
     var k=av.sitBlend;
     var M=function(base,target){return base+(target-base)*k;};
-    bonePose(av,'upper_arm.L',M(lower,P.uaL[0]),M(swing*0.55,P.uaL[1]));
+    bonePose(av,'upper_arm.L',M(lower,P.uaL[0]),M(swing*0.55,-P.uaL[1]));
     bonePose(av,'upper_arm.R',M(lower,P.uaR[0]),M(-swing*0.55,P.uaR[1]));
-    bonePose(av,'forearm.L',0,M(-0.25,P.faL));
+    bonePose(av,'forearm.L',0,M(-0.25,-P.faL));
     bonePose(av,'forearm.R',0,M(-0.25,P.faR));
     bonePose(av,'thigh.L',M(-swing*0.62,P.thL[0]),M(0,P.thL[1]));
     bonePose(av,'thigh.R',M(swing*0.62,P.thR[0]),M(0,P.thR[1]));
@@ -1045,7 +1052,7 @@ function animateAvatar(av,phase,blend,airK,now,y){
   av.playBlend=(av.playBlend||0)+
     Math.max(-1,Math.min(1,playTarget-(av.playBlend||0)))*Math.min(1,dtn/240);
   if(av.playBlend>0.001&&av.play){
-    var BPM={maimai:152,chunithm:148,taiko:160,sdvx:168,ddr:150,
+    var BPM={maimai:152,chunithm:148,taiko:160,sdvx:168,ddr:150,dancewalk:146,
       'motadora-drum':156,'motadora-guitar':144,chubeat:150,dodu:172};
     var bpm=BPM[av.play.type]||150;
     var bt=(now-av.play.since)/1000*bpm/60;      /* beats */
@@ -1057,26 +1064,28 @@ function animateAvatar(av,phase,blend,airK,now,y){
     var alt=(bi%2===0)?1:-1;
     var sway=Math.sin(bt*Math.PI);                /* per-beat sway */
     var bounce=Math.abs(Math.sin(bt*Math.PI));
-    var P={uaL:[-1.18,1.2],uaR:[-1.18,1.2],faL:-0.25,faR:-0.25,
+    var P={uaL:[-0.2,1.2],uaR:[-0.2,1.2],faL:-0.25,faR:-0.25,
       thL:[0,0.06],thR:[0,-0.06],shL:0.12,shR:0.12,
-      sp:[0.14,sway*0.05],hd:[-0.06,sway*0.06],hipY:bounce*0.02};
+      sp:[0.14,sway*0.05],hd:[-0.06,sway*0.06],hipY:bounce*0.02,ryL:-1.25,ryR:1.25};
     var ty=av.play.type;
     if(ty==='maimai'){
-      /* 雙手圓屏點拍＋滑動：交替拍、偶爾雙手大滑 */
+      /* 雙手在圓形觸控螢幕/按鈕環上（環心約1.35m）：交替點拍環上
+         位置、偶爾雙手沿環滑動 */
       var slide=(bi%8>=6)?Math.sin((bf+(bi%8-6))*Math.PI/2):0;
-      P.uaL=[-1.18+hash(bi)*0.16,1.28+pulse*(alt>0?0.34:0.10)];
-      P.uaR=[-1.18+hash(bi+50)*0.16,1.28+pulse*(alt<0?0.34:0.10)];
-      if(slide){P.uaL[0]+=slide*0.30;P.uaR[0]+=slide*0.05;
-        P.uaL[1]=P.uaR[1]=1.30+slide*0.25;}
-      P.faL=-0.15-pulse*0.25;P.faR=-0.15-pulse*0.25;
-      P.sp=[0.16,sway*0.10];P.hipY=bounce*0.035;
+      P.uaL=[-0.28+hash(bi)*0.34+pulse*(alt>0?0.28:0.05),1.12];
+      P.uaR=[-0.28+hash(bi+50)*0.34+pulse*(alt<0?0.28:0.05),1.12];
+      if(slide){P.uaL[0]+=slide*0.55;P.uaR[0]+=(1-slide)*0.55;
+        P.uaL[1]=1.05+slide*0.25;P.uaR[1]=1.30-slide*0.25;}
+      P.faL=-0.10-pulse*0.30;P.faR=-0.10-pulse*0.30;
+      P.sp=[0.14,sway*0.10];P.hipY=bounce*0.035;P.ryL=-0.95;P.ryR=0.95;
     }else if(ty==='chunithm'){
       /* 滑條左右滑＋AIR 抬手 */
       var air=(bi%4===3)?Math.sin(bf*Math.PI):0;
       var sl=Math.sin(bt*Math.PI*0.5);
-      P.uaL=[-1.18+sl*0.28,1.05+pulse2*0.12+air*0.85];
-      P.uaR=[-1.18-sl*0.05,1.05+pulse2*0.12+air*0.85];
-      P.faL=-0.20-air*0.3;P.faR=-0.20-air*0.3;
+      /* 雙手貼滑條（1.49m）左右滑，AIR 時雙手抬到感應區（1.88m） */
+      P.uaL=[0.12+pulse2*0.10+air*0.68,1.22+sl*0.22];
+      P.uaR=[0.12+pulse2*0.10+air*0.68,1.22+sl*0.22];
+      P.faL=-0.12-air*0.35;P.faR=-0.12-air*0.35;
       P.sp=[0.20-air*0.16,sway*0.09];P.hd=[-0.05-air*0.22,sway*0.05];
       P.hipY=bounce*0.04+air*0.03;
       P.thL=[-0.18*bounce,0.08];P.thR=[-0.18*(1-bounce),-0.08];
@@ -1086,9 +1095,10 @@ function animateAvatar(av,phase,blend,airK,now,y){
       var rim=(bi%8===7);
       var chopL=(alt>0)?pulse:Math.exp(-((bf+0.5)%1)*5.5)*0.55;
       var chopR=(alt<0)?pulse:Math.exp(-((bf+0.5)%1)*5.5)*0.55;
-      P.uaL=[-1.12+(rim?0.28:0.05),1.52-chopL*0.62];
-      P.uaR=[-1.12+(rim?0.28:0.05),1.52-chopR*0.62];
-      P.faL=0.25-chopL*0.55;P.faR=0.25-chopR*0.55;
+      /* 鼓面約1.55m：舉棒到鼓面上方、敲下到鼓面/鼓邊 */
+      P.uaL=[0.72-chopL*0.62+(rim?0.18:0),1.28];
+      P.uaR=[0.72-chopR*0.62+(rim?0.18:0),1.28];
+      P.faL=0.30-chopL*0.60;P.faR=0.30-chopR*0.60;
       P.sp=[0.18+pulse*0.10,sway*0.06];P.hipY=bounce*0.05;
       P.thL=[-0.22*bounce,0.10];P.thR=[-0.22*(1-bounce),-0.10];
       P.shL=0.38*bounce;P.shR=0.38*(1-bounce);
@@ -1096,56 +1106,66 @@ function animateAvatar(av,phase,blend,airK,now,y){
       /* 按鍵＋轉旋鈕：旋鈕手畫圈交替 */
       var knobSide=(Math.floor(bi/4)%2===0);
       var circ=bt*Math.PI*2;
-      P.uaL=[-1.02,1.05+pulse2*0.16];P.uaR=[-1.02,1.05+pulse2*0.16];
-      if(knobSide){P.uaL=[-0.95+Math.sin(circ)*0.22,1.18+Math.cos(circ)*0.22];}
-      else{P.uaR=[-0.95+Math.sin(circ)*0.22,1.18+Math.cos(circ)*0.22];}
-      P.faL=-0.30-pulse2*0.30;P.faR=-0.30-pulse2*0.30;
+      /* 雙手在控制面板上（約1.43m）：一手按鍵、一手轉兩端旋鈕畫圈 */
+      P.uaL=[0.02+pulse2*0.16,1.22];P.uaR=[0.02+pulse2*0.16,1.22];
+      if(knobSide){P.uaL=[0.10+Math.sin(circ)*0.22,1.30+Math.cos(circ)*0.22];}
+      else{P.uaR=[0.10+Math.sin(circ)*0.22,1.30+Math.cos(circ)*0.22];}
+      P.faL=-0.18-pulse2*0.32;P.faR=-0.18-pulse2*0.32;
       P.sp=[0.22,sway*0.07];P.hipY=bounce*0.03;
-    }else if(ty==='ddr'){
-      /* 踩踏板交替＋彈跳 */
+    }else if(ty==='ddr'||ty==='dancewalk'){
+      /* 雙腳踩踏板/LED地板箭頭交替＋彈跳，雙手擺動平衡
+         （dancewalk 站在 LED 地板上，DDR 站箭頭踏板） */
       var stepL=(alt>0)?pulse:0,stepR=(alt<0)?pulse:0;
-      P.thL=[-0.75*stepL-0.10,0.14];P.thR=[-0.75*stepR-0.10,-0.14];
-      P.shL=0.25+0.65*stepL;P.shR=0.25+0.65*stepR;
-      P.uaL=[-0.85,0.55+sway*0.45];P.uaR=[-0.85,0.55-sway*0.45];
-      P.faL=-0.45;P.faR=-0.45;
-      P.sp=[0.10,sway*0.12];P.hipY=bounce*0.075;
+      var wide=(ty==='dancewalk')?0.22:0.16;
+      P.thL=[-0.85*stepL-0.08,wide];P.thR=[-0.85*stepR-0.08,-wide];
+      P.shL=0.30+0.75*stepL;P.shR=0.30+0.75*stepR;
+      P.uaL=[-0.55+sway*0.45,0.55];P.uaR=[-0.55-sway*0.45,0.55];
+      P.faL=-0.50;P.faR=-0.50;
+      P.sp=[0.10,sway*0.14];P.hipY=bounce*0.085;
     }else if(ty==='motadora-drum'){
       /* 敲鼓組＋踩踏板 */
       var hitL=(hash(bi)>0.35)?pulse:pulse*0.4;
       var hitR=(hash(bi+9)>0.35)?Math.exp(-((bf+0.5)%1)*5.5):pulse*0.4;
-      P.uaL=[-0.95+hash(bi)*0.45,1.45-hitL*0.58];
-      P.uaR=[-0.95+hash(bi+9)*0.45,1.45-hitR*0.58];
-      P.faL=0.20-hitL*0.5;P.faR=0.20-hitR*0.5;
-      P.thR=[-0.35*pulse,-0.10];P.shR=0.55*pulse;
+      /* 鼓面/銅鈸約1.90m：雙手舉高敲不同鼓，雙腳踩左右踏板 */
+      P.uaL=[0.88-hitL*0.66+hash(bi)*0.18,1.24];
+      P.uaR=[0.88-hitR*0.66+hash(bi+9)*0.18,1.24];
+      P.faL=0.28-hitL*0.58;P.faR=0.28-hitR*0.58;
+      P.thL=[-0.42*Math.exp(-((bf+0.5)%1)*5.5),0.12];
+      P.shL=0.62*Math.exp(-((bf+0.5)%1)*5.5);
+      P.thR=[-0.42*pulse,-0.12];P.shR=0.62*pulse;
       P.sp=[0.20+pulse*0.08,sway*0.08];P.hipY=bounce*0.035;
     }else if(ty==='motadora-guitar'){
       /* 抱吉他：左手按弦移動、右手撥弦 */
       var strum=Math.sin(bt*Math.PI*4);
-      P.uaL=[-0.55+Math.sin(bt*Math.PI*0.25)*0.18,1.05];
-      P.faL=-0.95+Math.sin(bt*Math.PI*0.5)*0.18;
-      P.uaR=[-1.05,0.78+strum*0.30];P.faR=-0.55+strum*0.35;
+      /* 站在掛吉他正前方（lat -0.62）：左手按琴頸按鈕上下移、
+         右手在琴身撥弦 */
+      P.uaL=[0.38+Math.sin(bt*Math.PI*0.25)*0.20,0.92];
+      P.faL=-1.05+Math.sin(bt*Math.PI*0.5)*0.20;
+      P.uaR=[-0.38+strum*0.26,1.05];P.faR=-0.60+strum*0.38;
       P.sp=[0.12,sway*0.11];P.hd=[-0.02,sway*0.14];
       P.hipY=bounce*0.04;
       P.thL=[-0.15*bounce,0.10];P.thR=[-0.15*(1-bounce),-0.10];
     }else if(ty==='chubeat'){
       /* 雙手拍方塊格：位置量化跳格 */
       var gx=function(n){return Math.floor(hash(n)*3)-1;};
-      P.uaL=[-1.18+gx(bi)*0.16,1.24+pulse*(alt>0?0.36:0.08)];
-      P.uaR=[-1.18+gx(bi+31)*0.16,1.24+pulse*(alt<0?0.36:0.08)];
-      P.faL=-0.12-pulse*0.3;P.faR=-0.12-pulse*0.3;
+      /* 4x4 方塊按鍵面板約1.82m：雙手舉到面板前拍不同格 */
+      P.uaL=[0.52+gx(bi)*0.16+pulse*(alt>0?0.26:0.04),1.20];
+      P.uaR=[0.52+gx(bi+31)*0.16+pulse*(alt<0?0.26:0.04),1.20];
+      P.faL=-0.08-pulse*0.34;P.faR=-0.08-pulse*0.34;
       P.sp=[0.18,sway*0.08];P.hipY=bounce*0.04;
     }else if(ty==='dodu'){
       /* 9 鍵快速連打 */
-      P.uaL=[-1.05+Math.sin(bt*Math.PI*2)*0.20,1.02+pulse2*(alt>0?0.30:0.10)];
-      P.uaR=[-1.05-Math.sin(bt*Math.PI*2)*0.20,1.02+pulse2*(alt<0?0.30:0.10)];
-      P.faL=-0.20-pulse2*0.35;P.faR=-0.20-pulse2*0.35;
+      /* 9 按鍵面板約1.58m：雙手在面板上左右移快速連打 */
+      P.uaL=[0.20+Math.sin(bt*Math.PI*2)*0.20+pulse2*(alt>0?0.24:0.05),1.22];
+      P.uaR=[0.20-Math.sin(bt*Math.PI*2)*0.20+pulse2*(alt<0?0.24:0.05),1.22];
+      P.faL=-0.14-pulse2*0.36;P.faR=-0.14-pulse2*0.36;
       P.sp=[0.24,sway*0.06];P.hipY=bounce*0.03;
     }
     var k=av.playBlend;
     var M=function(base,target){return base+(target-base)*k;};
-    bonePose(av,'upper_arm.L',M(lower,P.uaL[0]),M(swing*0.55,P.uaL[1]));
+    bonePose(av,'upper_arm.L',M(lower,P.uaL[0]),M(swing*0.55,-P.uaL[1]));
     bonePose(av,'upper_arm.R',M(lower,P.uaR[0]),M(-swing*0.55,P.uaR[1]));
-    bonePose(av,'forearm.L',0,M(-0.25,P.faL));
+    bonePose(av,'forearm.L',0,M(-0.25,-P.faL));
     bonePose(av,'forearm.R',0,M(-0.25,P.faR));
     bonePose(av,'thigh.L',M(-swing*0.62,P.thL[0]),M(0,P.thL[1]));
     bonePose(av,'thigh.R',M(swing*0.62,P.thR[0]),M(0,P.thR[1]));
@@ -1669,7 +1689,7 @@ function mpStatePayload(){
     f:+player.heading.toFixed(2),sp:+player.speedSm.toFixed(2),
     g:player.grounded?1:0,
     e:(performance.now()<localEmoteUntil)?localEmoteId:0,
-    play:playing?{type:playing.type}:null,gt:+gameMinutes.toFixed(1),gs:daySpeed,gp:dayPaused?1:0,
+    play:playing?{type:playing.type}:null,gt:+gameMinutes.toFixed(1),
     veh:riding?{id:riding.v.id,seat:riding.seat,
       x:+riding.v.px.toFixed(2),z:+riding.v.py.toFixed(2),
       f:+riding.v.heading.toFixed(3),sp:+riding.v.speed.toFixed(2),
@@ -1773,10 +1793,6 @@ function mpOnMessage(msg){
       var gd=Math.abs(((msg.gt-gameMinutes)%1440+1440)%1440);
       if(gd>720)gd=1440-gd;
       if(!timeSynced||gd>20){gameMinutes=((msg.gt%1440)+1440)%1440;
-        if(msg.gs===1||msg.gs===4||msg.gs===16){daySpeed=msg.gs;
-          document.getElementById('clockSpeed').textContent='速度 ×'+daySpeed;}
-        dayPaused=msg.gp===1;
-        document.getElementById('clockPause').textContent=dayPaused?'▶':'❚❚';
         timeSynced=true;applyDayNight();}
     }
     var r=mpRemotes[msg.id]||mpSpawnRemote(msg);
@@ -2053,7 +2069,7 @@ rideBtn.addEventListener('click',function(){interactE();});
 
 /* ---- cabinet play interaction (v0.6) ---- */
 var PLAY_TYPES={'maimai-glb':'maimai','chunithm-glb':'chunithm',
-  'taiko-glb':'taiko','sdvx-glb':'sdvx','dancewalk-stepdoom-glb':'ddr',
+  'taiko-glb':'taiko','sdvx-glb':'sdvx','dancewalk-stepdoom-glb':'dancewalk',
   'ddr-glb':'ddr','motadora-drum-glb':'motadora-drum',
   'motadora-guitar-glb':'motadora-guitar','chubeat-glb':'chubeat',
   'dodu-music-glb':'dodu'};
@@ -2070,16 +2086,39 @@ var playing=null; /* {o:object,type} */
    Dance pads: stand on the pad inside the footprint (the pad
    is the front half of the model), not beyond its edge.
    Other cabinets: stand 0.62m in front of the footprint. */
+/* Controller positions measured from each GLB (node bboxes x layout
+   scale), v0.9: stand gap/lateral offset put hands/feet ON the
+   controller instead of waving in front of the cabinet.
+   maimai ring centre ~1.35m; CHUNITHM slider 1.49m / AIR 1.88m;
+   taiko drum face ~1.55m; SDVX deck ~1.43m (knobs at both ends);
+   DDR arrow pad = front half of footprint; dancewalk LED floor
+   centre 0.53m in front of object centre, top ~0.27m;
+   MOTADORA drum heads 1.90m, pedals left-of-centre (lat -0.22);
+   MOTADORA guitar hangs left-of-centre (lat -0.62, body ~1.03m);
+   chubeat 4x4 buttons 1.82m; dod'u 9 keys 1.58m.
+   gap = metres from footprint front edge to player centre
+   (collision radius 0.34, so 0.36 is the closest stand). */
+var PLAY_CTRL={
+  maimai:{gap:0.42,lat:0},chunithm:{gap:0.40,lat:0},
+  taiko:{gap:0.45,lat:0},sdvx:{gap:0.38,lat:0},
+  ddr:{pad:0.45,lat:0},dancewalk:{dist:0.85,lat:0},
+  'motadora-drum':{gap:0.36,lat:-0.22},
+  'motadora-guitar':{gap:0.40,lat:-0.62},
+  chubeat:{gap:0.36,lat:0},dodu:{gap:0.36,lat:0}};
 function playStandInfo(o){
   var type=PLAY_TYPES[o.model];if(!type)return null;
   var rot=o.rot*Math.PI/180;
   var fx=-Math.sin(rot),fy=Math.cos(rot);
+  var rx=fy,ry=-fx;
   var def=MODELS[o.model];
   var halfD=def?def.d*o.scale*SZ/2:0.8;
-  var onPad=(type==='ddr');
-  var dist=onPad?halfD*0.45:halfD+0.62;
-  return {type:type,fx:fx,fy:fy,onPad:onPad,dist:dist,
-    nx:o.px+fx*dist/SX,ny:o.py+fy*dist/SZ};
+  var ctrl=PLAY_CTRL[type]||{gap:0.45,lat:0};
+  var onPad=(type==='ddr'||type==='dancewalk');
+  var dist=ctrl.dist!=null?ctrl.dist:
+    (ctrl.pad!=null?halfD*ctrl.pad:halfD+ctrl.gap);
+  var lat=ctrl.lat||0;
+  return {type:type,fx:fx,fy:fy,onPad:onPad,dist:dist,lat:lat,
+    nx:o.px+(fx*dist+rx*lat)/SX,ny:o.py+(fy*dist+ry*lat)/SZ};
 }
 function nearCabinet(){
   /* Pick by distance to the stand point, not the cabinet centre:
@@ -2105,7 +2144,8 @@ function startPlay(o){
      crosses another obstacle, so a fallback can never jump a
      wall or a neighbouring cabinet. */
   var placed=false;
-  var lats=[0,0.45,-0.45,0.9,-0.9],dds=[0,-0.18,0.25];
+  var bl=info.lat||0;
+  var lats=[bl,bl+0.45,bl-0.45,bl+0.9,bl-0.9],dds=[0,0.18,0.4];
   for(var li=0;li<lats.length&&!placed;li++){
     for(var di=0;di<dds.length&&!placed;di++){
       var d=dist+dds[di],lat=lats[li];
@@ -2172,7 +2212,7 @@ function updateDriving(dt,f,r){
     var nx=v.px+fx*v.speed*dt/SX, ny=v.py+fy*v.speed*dt/SZ;
     if(vehicleCollides(v,nx,ny,nh)){v.speed=0;}
     else{v.px=nx;v.py=ny;v.heading=nh;}
-    v.wheels.forEach(function(w){w.rotation.x+=v.speed*dt/0.34;});
+    v.wheels.forEach(function(w){w.rotation.x+=v.speed*dt/(v.wheelR||0.34);});
     syncVehicleMesh(v);
     if(Math.abs(v.speed)>1.2&&!dragging)
       camYaw=angleLerp(camYaw,v.heading,Math.min(1,dt*1.6));
@@ -2298,20 +2338,20 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.8',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.9',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
   get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
   setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist){camDist=dist;camDistTarget=dist;}camPos=null;},
   teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;camPos=null;},
-  collides:collides,vehicles:VEHICLES,get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},mpReady:function(){return mpReady;},get gameMinutes(){return gameMinutes;},setGameTime:function(m){gameMinutes=((m%1440)+1440)%1440;applyDayNight();},setDayPaused:function(v){dayPaused=!!v;},emote:function(id){triggerEmote(id);},get emoteId(){return localAvatar.emoteId||0;},
+  collides:collides,vehicles:VEHICLES,vehCollides:function(id,px,py,h){var v=VEHICLES.filter(function(x){return x.id===id;})[0];return vehicleCollides(v,px,py,h);},get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},mpReady:function(){return mpReady;},get gameMinutes(){return gameMinutes;},setGameTime:function(m){gameMinutes=((m%1440)+1440)%1440;applyDayNight();},emote:function(id){triggerEmote(id);},get emoteId(){return localAvatar.emoteId||0;},
   armPos:function(){if(!localAvatar.bones)return null;var o={};
     ['upper_armL','forearmL','upper_armR','forearmR','head'].forEach(function(k){
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.8 正式版] 公開房 UI 移入全螢幕地圖（主畫面只留小地圖未讀提示）・v12 佈局 34 件・遊玩站位修正・機台遊玩動作・真全螢幕地圖・載具可開進店裡・騎乘動作・主角 2.0 公尺・動作與67');
+console.log('[靜音堂一號店 v0.9 正式版] 掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・v12 佈局 34 件・載具可開進店裡・主角 2.0 公尺・動作與67');
 })();
 </script>
 </body>
