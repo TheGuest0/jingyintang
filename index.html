@@ -52,6 +52,10 @@
      judgement word pops above the disc with FAST/LATE under it */
   #maiHud{position:fixed;z-index:21;left:16px;top:calc(12px + env(safe-area-inset-top,0px));pointer-events:none;display:none;text-align:left;text-shadow:0 2px 10px rgba(0,0,0,.85)}
   #maiAcc{font-size:32px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+  #maiCombo{font-size:20px;font-weight:900;color:#ffd7ec;min-height:24px}
+  #maiSongInfo{position:fixed;z-index:21;right:16px;top:calc(128px + env(safe-area-inset-top,0px));text-align:right;font-size:14px;font-weight:800;line-height:1.5;color:rgba(255,215,236,.92);text-shadow:0 2px 10px rgba(0,0,0,.85);pointer-events:none;display:none}
+  body.maimaiFP #maiSongInfo{display:block}
+  body.maiTouchFull #maiSongInfo{display:none}
   #maiScore{font-size:16px;font-weight:800;letter-spacing:3px;color:#ffd7ec;font-variant-numeric:tabular-nums}
   #maiJudge{position:fixed;z-index:21;left:50%;top:15%;transform:translateX(-50%);font-size:38px;font-weight:900;letter-spacing:3px;text-shadow:0 3px 14px rgba(0,0,0,.85);pointer-events:none;opacity:0}
   #maiJudge.pop{animation:maiJudgePop .22s ease-out}
@@ -154,8 +158,10 @@
 <button id="viewBtn" type="button">視角</button>
 <div id="coinFly">🪙</div>
 <canvas id="maiFull"></canvas>
-<div id="maiHint">點／按住／滑動音符・鍵盤 9 P ; . , J U 8＝1–8 號按鈕・V 切換視角・E / Esc 結束</div>
-<div id="maiHud"><div id="maiAcc">100.00%</div><div id="maiScore">0000000</div></div>
+<div id="fpsOverlay" style="position:fixed;z-index:40;left:10px;bottom:10px;background:rgba(0,0,0,.65);color:#7dffb0;font:700 13px monospace;padding:5px 9px;border-radius:8px;pointer-events:none;display:none"></div>
+<div id="maiHint">點／按住／滑動音符・E / Esc 結束</div>
+<div id="maiHud"><div id="maiAcc">100.00%</div><div id="maiScore">0000000</div><div id="maiCombo"></div></div>
+<div id="maiSongInfo">miamia XD<br>CRIMSON OVERDRIVE（測試譜面）<br>BPM 200</div>
 <div id="maiJudge"></div><div id="maiFastLate"></div>
 <div id="maiCount"></div>
 <div id="maiResult"><div id="maiResultCard">
@@ -1092,7 +1098,7 @@ function drawObjectsMap(g,mx,my,scaleX,scale){
    room lights, blob shadow. Remote players use the same model
    with a tinted hoodie. Load failure shows in the map, no fake
    substitute. */
-var HERO_SCALE=2.5/1.4, heroTemplate=null, heroClips=[], heroLoadFailed=false;
+var HERO_SCALE=2.5/1.7, /* mannequin 1.70m -> 2.50m in game */ heroTemplate=null, heroClips=[], heroLoadFailed=false;
 var heroAvatars=[];
 function heroClone(tint){
   var root=THREE.SkeletonUtils.clone(heroTemplate);
@@ -1104,7 +1110,7 @@ function heroClone(tint){
       var mats=Array.isArray(o.material)?o.material:[o.material];
       var cloned=mats.map(function(m){
         var c=m.clone();
-        if(c.color&&tint&&(c.name==='hoodie_cream'||c.name==='skirt_pink'))
+        if(c.color&&tint&&!/hand|black/i.test(c.name||''))
           c.color.multiply(new THREE.Color(tint));
         return c;});
       o.material=Array.isArray(o.material)?cloned:cloned[0];
@@ -1149,7 +1155,7 @@ function attachHero(av){
   av.curClip=null;
 }
 function loadHero(){
-  fetch('assets/chibi-hoodie.glb').then(function(r){
+  fetch('assets/mannequin.glb').then(function(r){
     if(!r.ok)throw new Error('HTTP '+r.status);
     return r.arrayBuffer();
   }).then(function(buf){
@@ -1164,7 +1170,7 @@ function loadHero(){
     heroLoadFailed=true;
     var el=document.getElementById('mapLoad');
     el.className='err';el.style.display='block';
-    el.textContent='玩家角色模型載入失敗（assets/chibi-hoodie.glb）'+
+    el.textContent='玩家角色模型載入失敗（assets/mannequin.glb）'+
       ((err&&err.message)||err)+'。沒有放替代模型，重新整理可再試。';
   });
 }
@@ -1236,8 +1242,8 @@ function maiPalmIK(av,side,palmTarget,normal,planeUp,lat,weight){
      off the glass by half the palm thickness: palm face then
      touches the disc plane without clipping into it */
   var wrist=palmTarget.clone()
-    .addScaledVector(planeUp,-0.118)
-    .addScaledVector(normal,0.058);
+    .addScaledVector(planeUp,-0.175)
+    .addScaledVector(normal,0.070);
   var dir=wrist.clone().sub(S),d=dir.length();
   var maxD=(l1+l2)*0.995,minD=Math.abs(l1-l2)*1.05+0.02;
   if(d>maxD){wrist.copy(S).addScaledVector(dir.normalize(),maxD);d=maxD;}
@@ -1271,7 +1277,7 @@ function maiPalmIK(av,side,palmTarget,normal,planeUp,lat,weight){
   else ha.quaternion.slerp(_ikQ[0],weight);
   av.group.updateMatrixWorld(true);
   /* measured palm-face centre in world, for verification */
-  var palmFace=ha.localToWorld(new THREE.Vector3(0.01,0.066,-0.040));
+  var palmFace=ha.localToWorld(new THREE.Vector3(0,0.12,-0.048));
   var wristW=new THREE.Vector3();ha.getWorldPosition(wristW);
   return {palm:palmFace,wrist:wristW,
     dist:palmFace.distanceTo(palmTarget)};
@@ -1296,6 +1302,84 @@ function animateAvatar(av,phase,blend,airK,now,y){
   var rawDt=av._lastNow?Math.max(0,now-av._lastNow):16;
   var dtn=Math.min(50,rawDt);
   av._lastNow=now;
+  /* v0.10.9 mannequin has no GLB clips: procedural base
+     idle/walk/run/jump + emotes on the 21-bone skeleton;
+     riding/cabinet/67 overrides below still apply. */
+  if(!heroClips.length){
+    for(var bk in av.bones)av.bones[bk].quaternion.copy(av.rest[bk]);
+    var runK=(av.speedHint||0)>4.6?1:0;
+    var amp=blend*(runK?1.35:1);
+    var bob=blend>0.05?Math.abs(Math.cos(phase))*0.035*amp:
+      Math.sin(t*1.8)*0.008;
+    if(hips)hips.position.y=av.rest.__hipsY+bob-(airK>0?0.02:0);
+    var legSwing=swing*0.75*amp, armSwing=swing*0.60*amp;
+    if(airK>0){
+      bonePose(av,'thigh.L',-0.55,0.06);bonePose(av,'thigh.R',-0.25,-0.06);
+      bonePose(av,'shin.L',0.85,0);bonePose(av,'shin.R',0.55,0);
+      bonePose(av,'upper_arm.L',-2.45,0.35);bonePose(av,'upper_arm.R',-2.45,-0.35);
+      bonePose(av,'forearm.L',0,-0.25);bonePose(av,'forearm.R',0,0.25);
+      bonePose(av,'spine',0.10,0);
+    }else{
+      bonePose(av,'thigh.L',-legSwing,0.02);
+      bonePose(av,'thigh.R',legSwing,-0.02);
+      bonePose(av,'shin.L',Math.max(0,-Math.cos(phase))*0.85*amp+0.04,0);
+      bonePose(av,'shin.R',Math.max(0,Math.cos(phase))*0.85*amp+0.04,0);
+      bonePose(av,'upper_arm.L',armSwing,0.10+Math.sin(t*1.8)*0.03);
+      bonePose(av,'upper_arm.R',-armSwing,-0.10-Math.sin(t*1.8)*0.03);
+      bonePose(av,'forearm.L',0,-0.18-amp*0.35);
+      bonePose(av,'forearm.R',0,0.18+amp*0.35);
+      bonePose(av,'spine',0.04+amp*0.10+Math.sin(t*1.8)*0.015,
+        swing*0.06*amp);
+      bonePose(av,'head',-0.02,Math.sin(t*0.55)*0.08*(1-blend));
+      bonePose(av,'hips',0,swing*0.05*amp);
+    }
+    if(av.emoteId&&av.emoteId!==4){
+      var el=av.emoteT||0,dur=EMOTE_DUR[av.emoteId]||2000;
+      var env=Math.min(1,el/240,Math.max(0,(dur-el)/240));
+      var pr=el/dur;
+      if(av.emoteId===1){ /* wave */
+        bonePose(av,'upper_arm.R',-2.75*env,-0.25*env);
+        bonePose(av,'forearm.R',0,(0.55+Math.sin(t*9)*0.45)*env);
+        bonePose(av,'head',0,0.14*env);
+      }else if(av.emoteId===2){ /* heart: both arms up/in */
+        bonePose(av,'upper_arm.L',-2.55*env,0.55*env);
+        bonePose(av,'upper_arm.R',-2.55*env,-0.55*env);
+        bonePose(av,'forearm.L',0,-0.75*env);
+        bonePose(av,'forearm.R',0,0.75*env);
+        if(hips)hips.position.y+=Math.abs(Math.sin(t*5))*0.03*env;
+      }else if(av.emoteId===3){ /* spin */
+        av.emoteRot=pr*Math.PI*2;
+        bonePose(av,'upper_arm.L',-0.4*env,1.15*env);
+        bonePose(av,'upper_arm.R',-0.4*env,-1.15*env);
+      }else if(av.emoteId===5){ /* dance */
+        var ds=Math.sin(t*6.2);
+        bonePose(av,'upper_arm.L',(-1.6+ds*0.9)*env,0.4*env);
+        bonePose(av,'upper_arm.R',(-1.6-ds*0.9)*env,-0.4*env);
+        bonePose(av,'forearm.L',0,-0.5*env);
+        bonePose(av,'forearm.R',0,0.5*env);
+        bonePose(av,'spine',0.08*env,ds*0.16*env);
+        bonePose(av,'hips',0,ds*0.14*env);
+        bonePose(av,'thigh.L',-Math.max(0,ds)*0.45*env,0.05);
+        bonePose(av,'thigh.R',-Math.max(0,-ds)*0.45*env,-0.05);
+        bonePose(av,'shin.L',Math.max(0,ds)*0.6*env,0);
+        bonePose(av,'shin.R',Math.max(0,-ds)*0.6*env,0);
+        if(hips)hips.position.y+=Math.abs(Math.cos(t*6.2))*0.045*env;
+      }else if(av.emoteId===6){ /* bow */
+        bonePose(av,'spine',0.95*env,0);
+        bonePose(av,'head',0.35*env,0);
+        bonePose(av,'upper_arm.L',0.25*env,0.08);
+        bonePose(av,'upper_arm.R',0.25*env,-0.08);
+      }else if(av.emoteId===7){ /* sit */
+        bonePose(av,'thigh.L',-1.45*env,0.08);
+        bonePose(av,'thigh.R',-1.45*env,-0.08);
+        bonePose(av,'shin.L',1.40*env,0);
+        bonePose(av,'shin.R',1.40*env,0);
+        bonePose(av,'upper_arm.L',-0.55*env,0.10);
+        bonePose(av,'upper_arm.R',-0.55*env,-0.10);
+        if(hips)hips.position.y=av.rest.__hipsY-0.34*env;
+      }
+    }
+  }
   /* emote timing (cancelled by moving or jumping) */
   av.emoteRot=0;
   if(av.emoteId){
@@ -1633,6 +1717,26 @@ function toggleView(){
       (maiThirdPerson?'第三人稱':'第一人稱'):
       (walkFirstPerson?'第一人稱':'第三人稱'));
 }
+var NO_COLLIDE=/[?&]nocollide=1/.test(location.search);
+var _obbCache=null,_obbLoaded=-1;
+function maiObbCache(){
+  /* def.w/d are measured as GLBs load; rebuild until all in */
+  if(_obbCache&&_obbLoaded===objectsLoaded)return _obbCache;
+  _obbLoaded=objectsLoaded;
+  _obbCache=[];
+  for(var j=0;j<OBJECTS.length;j++){
+    var o=OBJECTS[j],def=MODELS[o.model];
+    if(!def)continue;
+    var a=-o.rot*Math.PI/180;
+    var hw=def.w*o.scale*(o.sx||1)*SX/2,
+        hd=def.d*o.scale*(o.sy||1)*SZ/2;
+    var frontLy=def.pad?def.pad.bodyLy:hd;
+    _obbCache.push({o:o,px:o.px,py:o.py,cos:Math.cos(a),
+      sin:Math.sin(a),hw:hw,hd:hd,frontLy:frontLy,
+      boundR:Math.hypot(hw,Math.max(hd,Math.abs(frontLy)))});
+  }
+  return _obbCache;
+}
 function collides(px,py,rad,ignoreObj){
   if(px<-18||px>116||py<-2||py>158)return true; /* world edge */
   var rr=(rad==null?RADIUS_M:rad);
@@ -1668,18 +1772,21 @@ function collides(px,py,rad,ignoreObj){
       if(ddx2*ddx2+ddy2*ddy2<rr*rr)return true;
     }
   }
-  /* fixed cabinets / partitions */
-  for(var j=0;j<OBJECTS.length;j++){
-    var o=OBJECTS[j],def=MODELS[o.model];
-    if(!def||o===ignoreObj)continue;
-    var a=-o.rot*Math.PI/180,ox=(px-o.px)*SX,oy=(py-o.py)*SZ;
-    var lx=ox*Math.cos(a)-oy*Math.sin(a),ly=ox*Math.sin(a)+oy*Math.cos(a);
-    var hw=def.w*o.scale*(o.sx||1)*SX/2,hd=def.d*o.scale*(o.sy||1)*SZ/2;
-    /* v0.9.1 pad machines (DDR/dancewalk): only the cabinet body
-       (back part, ly<=bodyLy) collides; the pad/floor in front
-       (ly>bodyLy, front is +ly) is a walkable platform. */
-    var frontLy=def.pad?def.pad.bodyLy:hd;
-    var qx=Math.max(-hw,Math.min(lx,hw)),qy=Math.max(-hd,Math.min(ly,frontLy));
+  /* fixed cabinets / partitions. v0.10.9: precomputed OBB
+     (cos/sin/half extents) + bounding-circle broad phase;
+     narrow phase identical to before. ?nocollide=1 skips
+     model collision only (walls/doors/vehicles/pads stay). */
+  if(NO_COLLIDE)return false;
+  var obs=maiObbCache();
+  for(var j=0;j<obs.length;j++){
+    var b=obs[j];
+    if(b.o===ignoreObj)continue;
+    var ox=(px-b.px)*SX,oy=(py-b.py)*SZ;
+    var br=b.boundR+rr;
+    if(ox*ox+oy*oy>br*br)continue; /* broad phase */
+    var lx=ox*b.cos-oy*b.sin,ly=ox*b.sin+oy*b.cos;
+    var qx=Math.max(-b.hw,Math.min(lx,b.hw)),
+        qy=Math.max(-b.hd,Math.min(ly,b.frontLy));
     var ddx=lx-qx,ddy=ly-qy;
     if(ddx*ddx+ddy*ddy<rr*rr)return true;
   }
@@ -4160,6 +4267,8 @@ function maiSongHud(){
     maiSongAcc().toFixed(2)+'%';
   document.getElementById('maiScore').textContent=
     ('0000000'+maiSong.score).slice(-7);
+  document.getElementById('maiCombo').textContent=
+    maiSong.combo>=2?maiSong.combo+' COMBO':'';
 }
 /* ---- NoteRenderer ---- */
 function maiSongDraw(song,posOverride){
@@ -4177,26 +4286,9 @@ function maiSongDraw(song,posOverride){
   var pos=(posOverride!=null)?posOverride:
     (s===maiSong?maiSongPos():(s.pos||0));
   var ringR=R*0.88,nowMs=performance.now(),i,a;
-  var grad=g.createRadialGradient(cx,cy,20,cx,cy,R+14);
-  grad.addColorStop(0,'#141a3d');grad.addColorStop(0.65,'#0a0e26');
-  grad.addColorStop(1,'#04050e');
-  g.fillStyle=grad;g.beginPath();g.arc(cx,cy,R+14,0,7);g.fill();
-  /* faint guide circles + 8 lanes + touch-area separators */
-  g.lineWidth=1.5;
-  [0.3,0.55,0.8].forEach(function(f){
-    g.strokeStyle='rgba(140,170,255,.10)';g.beginPath();
-    g.arc(cx,cy,ringR*f,0,7);g.stroke();});
-  for(i=0;i<8;i++){
-    a=maiLaneAng(i);
-    g.strokeStyle='rgba(255,255,255,.13)';g.lineWidth=2;
-    g.beginPath();
-    g.moveTo(cx+Math.cos(a)*16,cy-Math.sin(a)*16);
-    g.lineTo(cx+Math.cos(a)*ringR,cy-Math.sin(a)*ringR);g.stroke();
-    a=(45-i*45)*Math.PI/180; /* halfway between lanes */
-    g.strokeStyle='rgba(140,170,255,.07)';g.lineWidth=1.5;
-    g.beginPath();
-    g.moveTo(cx+Math.cos(a)*ringR*0.34,cy-Math.sin(a)*ringR*0.34);
-    g.lineTo(cx+Math.cos(a)*ringR,cy-Math.sin(a)*ringR);g.stroke();}
+  /* v0.10.9: clean dark disc, no play background grid
+     (user annotation: no radial/concentric guide lines) */
+  g.fillStyle='#070818';g.beginPath();g.arc(cx,cy,R+14,0,7);g.fill();
   /* judgement ring: user-supplied outline image drawn
      unrotated (thin ring + 8 dots = the lanes), breathing
      faintly on the beat; lane hit flash glows behind the
@@ -4258,14 +4350,26 @@ function maiSongDraw(song,posOverride){
     if(maiNoteEnd(n)<pos-MAI_JUDGE.good)continue;
     vis.push(n);}
   function discPt(x,y){return [cx+x*R,cy-y*R];}
-  function drawStar(x,y,rad,col){
-    g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=2;
-    g.beginPath();
+  /* v0.10.9 note-style redo (presentation only; judgement,
+     chart, outline ring/dots/lanes untouched). TOUCH: four
+     blue triangles converge onto the sensor centre, tips
+     meeting at the judgement moment. TOUCH HOLD: triangles
+     + centre disc with ring progress, bright fill while
+     held, dim while released. SLIDE: continuous chevron
+     track along the path pointing in travel direction,
+     cleared chevrons fade out, star travels the track.
+     TAP pink / EACH yellow; HOLD capsule fills while held. */
+  function drawStar(x,y,rad,col,rot){
+    g.save();g.translate(x,y);g.rotate(rot||0);
+    g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=2.4;
+    g.lineJoin='round';g.beginPath();
     for(var k=0;k<10;k++){
-      var a=-Math.PI/2+k*Math.PI/5,r2=k%2?rad*0.48:rad;
-      var px=x+Math.cos(a)*r2,py=y+Math.sin(a)*r2;
+      var a=-Math.PI/2+k*Math.PI/5,r2=k%2?rad*0.50:rad;
+      var px=Math.cos(a)*r2,py=Math.sin(a)*r2;
       if(k===0)g.moveTo(px,py);else g.lineTo(px,py);}
     g.closePath();g.fill();g.stroke();
+    g.shadowBlur=0;g.fillStyle='#fff';g.beginPath();
+    g.arc(0,0,rad*0.20,0,7);g.fill();g.restore();
   }
   function drawHex(x,y,rad,col,fillFrac){
     g.beginPath();
@@ -4282,20 +4386,60 @@ function maiSongDraw(song,posOverride){
     g.strokeStyle=col;g.lineWidth=4;g.stroke();
     g.strokeStyle='#fff';g.lineWidth=1.6;g.stroke();
   }
+  /* four triangles closing onto (tx,ty); pe 0->1, tips meet
+     the centre diamond exactly at pe=1 (judgement moment) */
+  function drawTouchTris(tx,ty,pe,col,scale){
+    var d=6+(1-pe)*74,sz=(17+pe*7)*(scale||1);
+    /* centre diamond target, fills as triangles close in */
+    var dr=15*(scale||1);
+    g.beginPath();
+    g.moveTo(tx,ty-dr);g.lineTo(tx+dr,ty);
+    g.lineTo(tx,ty+dr);g.lineTo(tx-dr,ty);g.closePath();
+    g.fillStyle='rgba(8,10,26,.85)';g.fill();
+    if(pe>0.55){g.save();g.clip();g.globalAlpha*=(pe-0.55)/0.45*0.75;
+      g.fillStyle=col;g.fillRect(tx-dr,ty-dr,dr*2,dr*2);g.restore();}
+    g.strokeStyle=col;g.lineWidth=2.6;g.stroke();
+    g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=1.2;g.stroke();
+    for(var k=0;k<4;k++){
+      var ta=k*Math.PI/2+Math.PI/4,ux=Math.cos(ta),uy=Math.sin(ta);
+      /* triangles sit on the diagonals, tips pointing in */
+      var tipx=tx+ux*d,tipy=ty+uy*d;
+      var basex=tx+ux*(d+sz*1.15),basey=ty+uy*(d+sz*1.15);
+      var px=-uy*sz*0.72,py=ux*sz*0.72;
+      g.beginPath();g.moveTo(tipx,tipy);
+      g.lineTo(basex+px,basey+py);g.lineTo(basex-px,basey-py);
+      g.closePath();
+      g.fillStyle=col;g.fill();
+      g.strokeStyle='#fff';g.lineWidth=2.2;g.lineJoin='round';
+      g.stroke();
+      /* inner facet for depth */
+      g.beginPath();g.moveTo(tipx,tipy);
+      g.lineTo(basex,basey);
+      g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=1.4;g.stroke();
+    }
+    g.shadowBlur=0;
+    g.fillStyle='#fff';g.beginPath();g.arc(tx,ty,3.6,0,7);g.fill();
+  }
   for(var vi=vis.length-1;vi>=0;vi--){
     var nt=vis[vi],rm=nt.t-pos,approach=approachFor(nt);
     var p=Math.min(1.12,Math.max(0,1-rm/approach));
-    var pe=Math.pow(p,1.45);           /* outward acceleration */
+    var pe=Math.pow(Math.min(1,p),1.45); /* outward acceleration */
     var alpha=Math.min(1,p/0.10);
     if(nt.type==='slide')alpha=Math.min(1,Math.max(0.25,p));
     g.save();g.globalAlpha=alpha;
-    var col=nt.both?'#ffd23e':'#ff4fa3';
+    var isEach=nt.both&&s.notes.some(function(m){
+      if(m===nt||Math.abs(m.t-nt.t)>0.001)return false;
+      if(nt.type==='slide'&&m.type==='tap'&&m.star&&m.dir===nt.dir)return false;
+      if(nt.type==='tap'&&nt.star&&m.type==='slide'&&m.dir===nt.dir)return false;
+      return true;});
+    var col=isEach?'#ffd23e':'#ff4fa3';
     if(nt.type==='tap'){
       a=maiLaneAng(nt.dir);
       var rr=pe*ringR;
       var x=cx+Math.cos(a)*rr,y=cy-Math.sin(a)*rr;
       var rad=6+pe*22;
-      if(nt.star){drawStar(x,y,rad*1.25,col);}
+      if(nt.star){ /* slide-start / $ star TAP, slowly turning */
+        drawStar(x,y,rad*1.30,col,nowMs*0.0016);}
       else{
         if(pe>0.78){g.shadowColor=col;g.shadowBlur=16;}
         g.fillStyle=col;g.beginPath();g.arc(x,y,rad,0,7);g.fill();
@@ -4312,93 +4456,185 @@ function maiSongDraw(song,posOverride){
       var tailRemain=(nt.t+nt.dur)-pos;
       var tailP=Math.max(0,Math.min(1,1-tailRemain/approach));
       var tailR=Math.pow(tailP,1.45)*ringR;
-      if(pos>nt.t)headR=ringR;
+      var active=pos>=nt.t&&pos<=nt.t+nt.dur;
+      if(active)headR=ringR;
       var hx=cx+Math.cos(a)*headR,hy=cy-Math.sin(a)*headR;
       var tx2=cx+Math.cos(a)*tailR,ty2=cy-Math.sin(a)*tailR;
-      var active=pos>=nt.t&&pos<=nt.t+nt.dur;
+      var held=active&&(nt.holding||(s===maiSong&&maiPointerList().some(function(pt){return maiHoldContains(nt,pt.u,pt.v);})));
+      var dim=active&&!held&&nt.headJudged;
       g.lineCap='round';
-      g.strokeStyle=active&&nt.holding?'#7dffb0':col;
-      g.globalAlpha=alpha*(active&&!nt.holding&&nt.headJudged?0.45:0.9);
-      g.lineWidth=30;g.beginPath();
+      /* outer capsule */
+      g.globalAlpha=alpha*(dim?0.40:0.95);
+      g.strokeStyle=held?'#7dffb0':col;
+      g.lineWidth=32;g.beginPath();
       g.moveTo(tx2,ty2);g.lineTo(hx,hy);g.stroke();
-      g.strokeStyle='rgba(8,10,26,.88)';g.lineWidth=19;
+      g.shadowBlur=0;
+      /* dark core */
+      g.strokeStyle='rgba(8,10,26,.90)';g.lineWidth=20;
       g.beginPath();g.moveTo(tx2,ty2);g.lineTo(hx,hy);g.stroke();
-      if(active&&(nt.holdRatio||0)>0){
-        var fx=tx2+(hx-tx2)*nt.holdRatio,fy=ty2+(hy-ty2)*nt.holdRatio;
-        g.strokeStyle='#7dffb0';g.lineWidth=19;
-        g.beginPath();g.moveTo(tx2,ty2);g.lineTo(fx,fy);g.stroke();}
+      /* held fill grows from the head as time is held */
+      var fillF=active?Math.min(1,(nt.holdRatio||0)*
+        Math.max(0.01,nt.dur)/Math.max(0.01,pos-nt.t||0.01)*
+        Math.min(1,(pos-nt.t)/Math.max(0.01,nt.dur))):0;
+      fillF=active?Math.min(1,(pos-nt.t)/Math.max(0.01,nt.dur)):0;
+      if(active&&fillF>0){
+        var fx=hx+(tx2-hx)*fillF,fy=hy+(ty2-hy)*fillF;
+        g.strokeStyle=held?'#7dffb0':'rgba(150,160,180,.65)';
+        g.lineWidth=20;g.beginPath();
+        g.moveTo(hx,hy);g.lineTo(fx,fy);g.stroke();}
       g.globalAlpha=alpha;
-      drawHex(hx,hy,24,col,active?(nt.holdRatio||0):0);
+      /* tail cap + head hexagon */
+      g.fillStyle=col;g.strokeStyle='#fff';g.lineWidth=2;
+      g.beginPath();g.arc(tx2,ty2,13,0,7);g.fill();g.stroke();
+      drawHex(hx,hy,24,held?'#7dffb0':col,
+        active?Math.min(1,(nt.holdRatio||0)):0);
     }else if(nt.type==='touchHold'){
       var hp=discPt(nt.x,nt.y);
+      var tcol2=isEach?'#ffd23e':'#2fb9ff';
       var active2=pos>=nt.t&&pos<=nt.t+nt.dur;
-      var shrink=active2?1-(pos-nt.t)/Math.max(0.01,nt.dur):
-        Math.max(0,1-pe);
-      g.strokeStyle='#2fb9ff';g.lineWidth=3;
-      g.beginPath();g.arc(hp[0],hp[1],30+shrink*46,0,7);g.stroke();
-      drawHex(hp[0],hp[1],30,nt.both?'#ffd23e':'#2fb9ff',
-        active2?(nt.holdRatio||0):0);
-      g.fillStyle='#fff';g.beginPath();
-      g.arc(hp[0],hp[1],4,0,7);g.fill();
+      if(!active2){
+        /* approach: triangles converge like TOUCH */
+        drawTouchTris(hp[0],hp[1],pe,tcol2,1.12);
+      }else{
+        var prog=Math.min(1,(pos-nt.t)/Math.max(0.01,nt.dur));
+        var held2=!!nt.holding||(s===maiSong&&maiPointerList().some(function(pt){return maiHoldContains(nt,pt.u,pt.v);}));
+        var ringCol=held2?tcol2:'rgba(150,165,190,.85)';
+        g.globalAlpha=alpha*(held2?1:0.55);
+        /* centre disc, fills bottom-up with held ratio */
+        g.beginPath();g.arc(hp[0],hp[1],30,0,7);
+        g.fillStyle='rgba(8,10,26,.94)';g.fill();
+        g.save();g.clip();
+        g.fillStyle=held2?'#7dffb0':tcol2;
+        g.globalAlpha*=held2?0.80:0.35;
+        var fh=60*Math.min(1,Math.max(nt.holdRatio||0,held2?prog:0));
+        g.fillRect(hp[0]-30,hp[1]+30-fh,60,fh);
+        g.restore();
+        g.globalAlpha=alpha*(held2?1:0.55);
+        /* outer ring: remaining-time arc + progress arc */
+        g.strokeStyle='rgba(255,255,255,.28)';g.lineWidth=5;
+        g.beginPath();g.arc(hp[0],hp[1],38,0,7);g.stroke();
+        g.strokeStyle=ringCol;g.lineWidth=6;g.lineCap='round';
+        g.beginPath();
+        g.arc(hp[0],hp[1],38,-Math.PI/2,
+          -Math.PI/2+Math.PI*2*prog);g.stroke();
+        g.shadowBlur=0;
+        /* four small triangles parked at the diagonals,
+           bright while held, grey/dim while released */
+        for(var k3=0;k3<4;k3++){
+          var ta3=k3*Math.PI/2+Math.PI/4;
+          var ux3=Math.cos(ta3),uy3=Math.sin(ta3);
+          var tipx3=hp[0]+ux3*44,tipy3=hp[1]+uy3*44;
+          var basex3=hp[0]+ux3*62,basey3=hp[1]+uy3*62;
+          var px3=-uy3*13,py3=ux3*13;
+          g.beginPath();g.moveTo(tipx3,tipy3);
+          g.lineTo(basex3+px3,basey3+py3);
+          g.lineTo(basex3-px3,basey3-py3);g.closePath();
+          g.fillStyle=ringCol;g.fill();
+          g.strokeStyle='#fff';g.lineWidth=1.8;g.stroke();}
+        /* tail closing flash in the last 12% */
+        if(prog>0.88){
+          g.globalAlpha=alpha*(prog-0.88)/0.12*0.9;
+          g.strokeStyle='#fff';g.lineWidth=3;
+          g.beginPath();g.arc(hp[0],hp[1],
+            38+ (1-prog)*160,0,7);g.stroke();}
+        g.globalAlpha=alpha;
+        g.fillStyle='#fff';g.beginPath();
+        g.arc(hp[0],hp[1],4,0,7);g.fill();
+      }
     }else if(nt.type==='slide'){
-      var scol=nt.both?'#ffd23e':'#ff4fa3';
+      var scol=col;
       var starFrac=nt.dur>0?(pos-nt.slideStart)/nt.dur:1;
       var tameP=Math.max(0,Math.min(1,(pos-nt.t)/Math.max(0.01,nt.tame)));
+      var isRemote=(s!==maiSong);
       nt.paths.forEach(function(pts,pi){
-        /* path ribbon */
-        g.strokeStyle='rgba(255,143,216,.28)';g.lineWidth=13;
-        g.lineJoin='round';g.lineCap='round';g.beginPath();
-        pts.forEach(function(pt,k){
-          var q=discPt(pt.x,pt.y);
-          if(k===0)g.moveTo(q[0],q[1]);else g.lineTo(q[0],q[1]);});
-        g.stroke();
-        /* arrows appear in order during the tame */
-        var acc=0,nextArrow=0.07,total=0;
-        for(var k2=1;k2<pts.length;k2++)
-          total+=Math.hypot(pts[k2].x-pts[k2-1].x,
-            pts[k2].y-pts[k2-1].y);
+        /* cumulative lengths */
+        var lens=[0],total=0,k2;
         for(k2=1;k2<pts.length;k2++){
-          acc+=Math.hypot(pts[k2].x-pts[k2-1].x,
-            pts[k2].y-pts[k2-1].y);
-          if(acc<nextArrow)continue;
-          nextArrow+=0.14;
-          var fracA=acc/Math.max(0.01,total);
+          total+=Math.hypot(pts[k2].x-pts[k2-1].x,
+            pts[k2].y-pts[k2-1].y);lens.push(total);}
+        total=Math.max(0.01,total);
+        /* dark ribbon under the chevrons, revealed with them */
+        var revealFrac=pos<nt.t?p:(pos<nt.slideStart?tameP:1);
+        var revealLen=total*Math.max(0.02,revealFrac);
+        function ribbon(style,width){
+          g.strokeStyle=style;g.lineWidth=width;
+          g.lineJoin='round';g.lineCap='round';g.beginPath();
+          for(var k=0;k<pts.length;k++){
+            if(lens[k]>revealLen&&k>0)break;
+            var q=discPt(pts[k].x,pts[k].y);
+            if(k===0)g.moveTo(q[0],q[1]);else g.lineTo(q[0],q[1]);}
+          g.stroke();}
+        ribbon('rgba(10,8,28,.72)',24);
+        ribbon('rgba(255,143,216,.20)',17);
+        /* cleared fraction: real checkpoints locally,
+           star position for spectator replay */
+        var cps=nt.checkpoints?nt.checkpoints[pi]:null;
+        var clearedFrac=isRemote?Math.max(0,Math.min(1,starFrac)):
+          (cps&&cps.length?(nt.cpNext?nt.cpNext[pi]:0)/cps.length:0);
+        /* continuous chevrons along arc length */
+        var spacing=0.115;
+        for(var dArc=spacing*0.55;dArc<total;dArc+=spacing){
+          var fracA=dArc/total;
           if(pos<nt.t&&fracA>p)continue;
           if(pos>=nt.t&&pos<nt.slideStart&&fracA>tameP)continue;
-          var q2=discPt(pts[k2].x,pts[k2].y);
-          var dx=pts[k2].x-pts[k2-1].x,dy=-(pts[k2].y-pts[k2-1].y);
+          /* locate point + tangent */
+          var idx=1;while(idx<lens.length-1&&lens[idx]<dArc)idx++;
+          var segL=(lens[idx]-lens[idx-1])||1;
+          var tt=(dArc-lens[idx-1])/segL;
+          var pxn=pts[idx-1].x+(pts[idx].x-pts[idx-1].x)*tt;
+          var pyn=pts[idx-1].y+(pts[idx].y-pts[idx-1].y)*tt;
+          var q2=discPt(pxn,pyn);
+          var dx=pts[idx].x-pts[idx-1].x,dy=-(pts[idx].y-pts[idx-1].y);
           var dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;
-          var passed=starFrac>=fracA;
-          g.fillStyle=passed?'#7dffb0':scol;
-          g.beginPath();
-          g.moveTo(q2[0]+dx*13,q2[1]+dy*13);
-          g.lineTo(q2[0]-dx*9-dy*10,q2[1]-dy*9+dx*10);
-          g.lineTo(q2[0]-dx*9+dy*10,q2[1]-dy*9-dx*10);
-          g.closePath();g.fill();
+          var nx=-dy,ny=dx;
+          var cleared=fracA<=clearedFrac&&pos>=nt.slideStart;
+          var nearStar=Math.abs(fracA-starFrac)<0.06&&
+            pos>=nt.slideStart&&pos<=nt.slideEnd;
+          g.save();
+          g.globalAlpha=alpha*(cleared?0.16:1);
+          /* double chevron >> pointing along travel */
+          for(var ch=0;ch<2;ch++){
+            var off=ch*8-4;
+            var bx=q2[0]+dx*off,by=q2[1]+dy*off;
+            g.beginPath();
+            g.moveTo(bx+dx*11,by+dy*11);
+            g.lineTo(bx-dx*7+nx*11,by-dy*7+ny*11);
+            g.lineTo(bx-dx*2,by-dy*2);
+            g.lineTo(bx-dx*7-nx*11,by-dy*7-ny*11);
+            g.closePath();
+            g.fillStyle=cleared?'#7dffb0':scol;g.fill();
+            g.strokeStyle='rgba(255,255,255,.85)';
+            g.lineWidth=1.3;g.lineJoin='round';g.stroke();
+          }
+          g.restore();
         }
+        /* end-point marker */
+        var eq=discPt(pts[pts.length-1].x,pts[pts.length-1].y);
+        g.save();g.globalAlpha=alpha*0.95;
+        g.strokeStyle=scol;g.lineWidth=3.4;
+        g.beginPath();g.arc(eq[0],eq[1],13,0,7);g.stroke();
+        g.strokeStyle='#fff';g.lineWidth=1.4;
+        g.beginPath();g.arc(eq[0],eq[1],13,0,7);g.stroke();
+        g.restore();
       });
+      /* travelling star + fading trail */
+      if(pos>=nt.slideStart&&pos<=nt.slideEnd){
+        for(var tr=1;tr<=5;tr++){
+          var tf=starFrac-tr*0.022;if(tf<0)continue;
+          var tp=maiSlidePointAt(nt,tf),tq=discPt(tp.x,tp.y);
+          g.save();g.globalAlpha=alpha*(0.30-tr*0.045);
+          g.fillStyle=scol;g.beginPath();
+          g.arc(tq[0],tq[1],15-tr*2,0,7);g.fill();g.restore();}
+      }
       var sp=maiSlidePointAt(nt,Math.max(0,Math.min(1,starFrac)));
       var sq=discPt(sp.x,sp.y);
       var pulse2=pos<nt.slideStart?
-        1+0.18*Math.sin(nowMs*0.02):1;
-      drawStar(sq[0],sq[1],27*pulse2,scol);
+        1+0.16*Math.sin(nowMs*0.02):1;
+      drawStar(sq[0],sq[1],27*pulse2,scol,nowMs*0.0022);
     }else{ /* touch sensor */
       var tx=cx+nt.x*R,ty=cy-nt.y*R;
-      var tcol=nt.both?'#ffd23e':'#2fb9ff';
-      g.strokeStyle=tcol;g.lineWidth=2.5;g.beginPath();
-      g.moveTo(tx,ty-30);g.lineTo(tx+30,ty);g.lineTo(tx,ty+30);
-      g.lineTo(tx-30,ty);g.closePath();g.stroke();
-      g.fillStyle='#fff';g.beginPath();g.arc(tx,ty,4,0,7);g.fill();
-      var d=15+(1-pe)*58,sz=15+pe*9;
-      g.fillStyle=tcol;g.strokeStyle='#fff';g.lineWidth=2;
-      for(var k=0;k<4;k++){
-        var ta=k*Math.PI/2,ux=Math.cos(ta),uy=Math.sin(ta);
-        var tipx=tx+ux*d,tipy=ty+uy*d;
-        var basex=tx+ux*(d+sz),basey=ty+uy*(d+sz);
-        var px=-uy*sz*0.62,py=ux*sz*0.62;
-        g.beginPath();g.moveTo(tipx,tipy);
-        g.lineTo(basex+px,basey+py);g.lineTo(basex-px,basey-py);
-        g.closePath();g.fill();g.stroke();}
+      var tcol=isEach?'#ffd23e':'#2fb9ff';
+      drawTouchTris(tx,ty,pe,tcol,1);
     }
     g.restore();
   }
@@ -4426,32 +4662,9 @@ function maiSongDraw(song,posOverride){
     }
     g.restore();
   });
-  /* centre: countdown / clear / combo */
-  g.textAlign='center';g.textBaseline='middle';
-  if(s.state==='count'){
-    var num=Math.max(1,Math.ceil(-pos/MAI_SONG.beat));
-    g.fillStyle='#fff';g.font='900 92px system-ui,sans-serif';
-    g.fillText(num,cx,cy-16);
-    g.font='800 30px system-ui,sans-serif';g.fillStyle='#ffd7ec';
-    g.fillText('READY',cx,cy+58);
-  }else if(s.state==='result'){
-    g.fillStyle='#ffd23e';g.font='900 64px system-ui,sans-serif';
-    g.fillText('CLEAR!',cx,cy);
-  }else if(s.combo>=2){
-    g.shadowColor='rgba(255,95,168,.8)';g.shadowBlur=18;
-    g.fillStyle='#fff';g.font='900 56px system-ui,sans-serif';
-    g.fillText(s.combo,cx,cy-8);
-    g.shadowBlur=0;
-    g.font='800 17px system-ui,sans-serif';
-    g.fillStyle='rgba(255,215,236,.95)';
-    g.fillText('C O M B O',cx,cy+32);
-  }else{
-    g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=2.5;
-    g.beginPath();g.arc(cx,cy,10,0,7);g.stroke();
-  }
-  g.font='800 19px system-ui,sans-serif';
-  g.fillStyle='rgba(255,215,236,.55)';
-  g.fillText('miamia XD ・ '+MAI_SONG.title,cx,cy+R*0.74);
+  /* v0.10.9: centre stays clean -- no READY/countdown,
+     no combo big text, no song title inside the disc.
+     Combo lives in the side HUD; song info on the side. */
   if(s.tex)s.tex.needsUpdate=true;
 }
 /* ---- spectator live replay (v0.10.5 fix) ----
@@ -4586,7 +4799,7 @@ function maiSongUpdate(){
   if(s.state==='count'){
     if(pos>=0){s.state='playing';countEl.style.display='none';}
     else{
-      countEl.style.display='block';
+      countEl.style.display='none'; /* v0.10.9 no centre countdown */
       countEl.textContent=Math.max(1,Math.ceil(-pos/MAI_SONG.beat));
     }
   }
@@ -4703,11 +4916,11 @@ function maiUpdateRings(now){
   }
 }
 function maiMakeArm(){
-  var fur=new THREE.MeshStandardMaterial({color:0xfff1de,
+  var fur=new THREE.MeshStandardMaterial({color:0x9aa0a8,
     roughness:0.85,emissive:0x6b5a44,emissiveIntensity:0.22});
-  var cream=new THREE.MeshStandardMaterial({color:0xffd2b4,
+  var cream=new THREE.MeshStandardMaterial({color:0x111114,
     roughness:0.8,emissive:0x7a4a3a,emissiveIntensity:0.22});
-  var pink=new THREE.MeshStandardMaterial({color:0xff9fc0,
+  var pink=new THREE.MeshStandardMaterial({color:0x2a2a30,
     roughness:0.85,emissive:0x7a3550,emissiveIntensity:0.25});
   var grp=new THREE.Group();
   function limb(r){
@@ -4938,12 +5151,21 @@ function maiFullDraw(){
     g.strokeStyle='rgba(255,143,216,.55)';g.lineWidth=3;
     g.beginPath();g.arc(gm.cx,gm.cy,gm.r-2,0,7);g.stroke();
   }
-  /* song title / progress along the bottom edge */
-  g.textAlign='center';g.textBaseline='middle';
-  g.fillStyle='rgba(255,215,236,.85)';
-  g.font='800 '+Math.max(14,gm.sq*0.028)+'px system-ui,sans-serif';
-  g.fillText('miamia XD ・ '+MAI_SONG.title+' ・ BPM '+MAI_SONG.bpm,
-    gm.cx,gm.h-Math.max(44,gm.sq*0.075));
+  /* v0.10.9: song info on the side (right, under the
+     buttons) when there is side space; otherwise small
+     under the score at top-left. Never over the disc. */
+  g.textBaseline='middle';
+  if(gm.w-gm.sq>220){
+    g.textAlign='right';g.fillStyle='rgba(255,215,236,.92)';
+    g.font='800 15px system-ui,sans-serif';
+    g.fillText('miamia XD',gm.w-16,150);
+    g.fillText(MAI_SONG.title,gm.w-16,174);
+    g.fillText('BPM '+MAI_SONG.bpm,gm.w-16,198);
+  }else{
+    g.textAlign='left';g.fillStyle='rgba(255,215,236,.85)';
+    g.font='800 13px system-ui,sans-serif';
+    g.fillText(MAI_SONG.title+' ・ BPM '+MAI_SONG.bpm,16,86);
+  }
   if(maiSong){
     var pos=Math.max(0,Math.min(MAI_SONG.duration,maiSongPos()));
     var bw=Math.min(gm.w*0.8,gm.sq),bx=gm.cx-bw/2;
@@ -5401,8 +5623,19 @@ function angleLerp(a,b,t){
 }
 var walkPhase=0,moveBlend=0,camPos=null;
 var prev=performance.now(),lastMapDraw=0;
+var _fpsAcc=0,_fpsN=0,_fpsLast=0;
 function frame(now){
   requestAnimationFrame(frame);
+  if(NO_COLLIDE||/[?&]fps=1/.test(location.search)){
+    var fo=document.getElementById('fpsOverlay');
+    if(fo){fo.style.display='block';
+      if(_fpsLast)_fpsAcc+=now-_fpsLast,_fpsN++;
+      _fpsLast=now;
+      if(_fpsN>=10){var ms=_fpsAcc/_fpsN;
+        fo.textContent=(1000/ms).toFixed(1)+' FPS · '+
+          ms.toFixed(2)+' ms'+(NO_COLLIDE?' · nocollide':'');
+        _fpsAcc=0;_fpsN=0;}}
+  }
   var dt=Math.min(0.05,(now-prev)/1000);prev=now;
   var f=0,r=0;
   if(keys.KeyW||keys.ArrowUp)f+=1;
@@ -5495,14 +5728,14 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.8',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.9',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
   get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get storefrontLoaded(){return storefrontLoaded;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
   setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist){camDist=dist;camDistTarget=dist;}camPos=null;},
   teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;player.groundY=platformHeightAt(px,py);if(player.grounded)player.y=player.groundY;camPos=null;},
-  collides:collides,vehicles:VEHICLES,vehCollides:function(id,px,py,h){var v=VEHICLES.filter(function(x){return x.id===id;})[0];return vehicleCollides(v,px,py,h);},get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},
+  collides:collides,get noCollide(){return NO_COLLIDE;},obbCount:function(){return maiObbCache().length;},vehicles:VEHICLES,vehCollides:function(id,px,py,h){var v=VEHICLES.filter(function(x){return x.id===id;})[0];return vehicleCollides(v,px,py,h);},get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},
   coinState:function(){return OBJECTS.map(function(o,i){
     if(!PLAY_TYPES[o.model])return null;
     var base={i:i,type:PLAY_TYPES[o.model],
@@ -5684,7 +5917,7 @@ window.__store1={version:'v0.10.8',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     return PLAY_TYPES[x.model]==='maimai'&&x.subCv;})[0];
     return o?o.subCv.toDataURL():null;},
   get maiLaneDeg(){var o=[];for(var i=0;i<8;i++)o.push(+(maiLaneAng(i)*180/Math.PI).toFixed(1));return o;},
-  get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.4*HERO_SCALE).toFixed(3);},get playerRadiusM(){return RADIUS_M;},
+  get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.7*HERO_SCALE).toFixed(3);},get playerRadiusM(){return RADIUS_M;},
   get maiSong(){if(!maiSong)return null;
     var pos=maiSongPos(),next=null;
     for(var i=0;i<maiSong.notes.length;i++){
@@ -5711,7 +5944,7 @@ window.__store1={version:'v0.10.8',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.8 正式版（miamia XD 畫面高清＋1道3首選歌：圓屏 512→2048、副螢幕/投幣畫面 x2、全螢幕 DPR 上限 3、判定環同位置向量重繪、投滿幣=1道可玩3首、選歌→確認（TAP/TOUCH 速度可調保存）→遊玩→結算回選歌、離開保留剩餘首數（中途棄歌扣1首）、V 切換第一/三人稱（走動與遊玩皆可，觸控有視角按鈕）、鍵盤 9P;.,JU8 對應 1–8 號按鈕（按住 HOLD、多鍵 EACH、手掌動作與旁觀同步））]・[靜音堂一號店 v0.10.7 正式版（miamia XD simai HOLD/SLIDE 第一期）] 打掉重做：舊遊玩引擎/程序生成譜/舊曲整套丟棄不切回，判定環 outline 原圖不旋轉不動；測試譜面 CRIMSON OVERDRIVE 前段（BPM 200、offset 0.25s、124 拍約 37 秒、低密度依序展示 TAP 八方向/EACH/HOLD/TOUCH A–E/TOUCH HOLD/SLIDE 全形狀/連鎖/同起點多 SLIDE，正式譜等布蕾德）；玩法程式碼移植自 MajdataPlay（GPL-3.0，附 LICENSE 與 NOTICE 出處；< > 上下半規則與 p/pp 逆時針、q/qq 順時針照 SimaiSlideTranslator 對照修正）SimaiParser/ChartModel/AudioClock/InputPanel/NoteRenderer/JudgeEngine/ScoreResult/SpectateSync；simai 解析器支援 BPM/分割/EACH/同起點*/連鎖/SLIDE 全形狀 - ^ < > v s z p q pp qq V w/TOUCH A-E 感應區，錯誤回報行列；pointer 按住/移動/放開追蹤手綁定不換手、手掌跟著滑、旁觀逐手同步+骨架 IK 手掌貼屏滑動；HOLD/TOUCH HOLD 頭尾各一單位、持有比例 ≥90% Perfect/150ms 放開寬限，SLIDE 1 拍タメ+檢查點依序清除比例結算；BREAK/EX/花火修飾第二期未做・[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名舊曲、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創舊曲、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
+console.log('[靜音堂一號店 v0.10.9 正式版（miamia XD TOUCH/SLIDE 樣式重做＋畫面精簡（移除遊玩背景格網、圓心 READY/倒數/連擊大字與圓屏底部曲名，連擊移左側 HUD、歌曲資訊移右側，提示精簡）：TOUCH 藍三角對角收攏到位、TOUCH HOLD 三角+中央圓環形進度按住填滿發光/放開變暗、SLIDE 連續雙 chevron 軌跡指向行進方向已清除淡出、星星滑動拖尾、TAP/HOLD/EACH 一致；判定/譜面/判定環不動；碰撞 OBB 預計算+包圍圓粗篩、?nocollide=1 關模型碰撞+FPS overlay；玩家角色換關節人偶 mannequin（1.70m 縮放至 2.50m、無 clips 程序動作、黑手掌貼屏））]・[靜音堂一號店 v0.10.8 正式版（miamia XD 畫面高清＋1道3首選歌：圓屏 512→2048、副螢幕/投幣畫面 x2、全螢幕 DPR 上限 3、判定環同位置向量重繪、投滿幣=1道可玩3首、選歌→確認（TAP/TOUCH 速度可調保存）→遊玩→結算回選歌、離開保留剩餘首數（中途棄歌扣1首）、V 切換第一/三人稱（走動與遊玩皆可，觸控有視角按鈕）、鍵盤 9P;.,JU8 對應 1–8 號按鈕（按住 HOLD、多鍵 EACH、手掌動作與旁觀同步））]・[靜音堂一號店 v0.10.7 正式版（miamia XD simai HOLD/SLIDE 第一期）] 打掉重做：舊遊玩引擎/程序生成譜/舊曲整套丟棄不切回，判定環 outline 原圖不旋轉不動；測試譜面 CRIMSON OVERDRIVE 前段（BPM 200、offset 0.25s、124 拍約 37 秒、低密度依序展示 TAP 八方向/EACH/HOLD/TOUCH A–E/TOUCH HOLD/SLIDE 全形狀/連鎖/同起點多 SLIDE，正式譜等布蕾德）；玩法程式碼移植自 MajdataPlay（GPL-3.0，附 LICENSE 與 NOTICE 出處；< > 上下半規則與 p/pp 逆時針、q/qq 順時針照 SimaiSlideTranslator 對照修正）SimaiParser/ChartModel/AudioClock/InputPanel/NoteRenderer/JudgeEngine/ScoreResult/SpectateSync；simai 解析器支援 BPM/分割/EACH/同起點*/連鎖/SLIDE 全形狀 - ^ < > v s z p q pp qq V w/TOUCH A-E 感應區，錯誤回報行列；pointer 按住/移動/放開追蹤手綁定不換手、手掌跟著滑、旁觀逐手同步+骨架 IK 手掌貼屏滑動；HOLD/TOUCH HOLD 頭尾各一單位、持有比例 ≥90% Perfect/150ms 放開寬限，SLIDE 1 拍タメ+檢查點依序清除比例結算；BREAK/EX/花火修飾第二期未做・[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名舊曲、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創舊曲、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>
