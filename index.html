@@ -41,12 +41,16 @@
   body.maimaiFP #rideBtn{left:auto;right:14px;transform:none;bottom:auto;top:calc(14px + env(safe-area-inset-top,0px))}
   #maiHint{position:fixed;z-index:21;left:50%;transform:translateX(-50%);bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(8,12,26,.72);border:1px solid rgba(255,143,216,.55);color:#ffe3f2;border-radius:999px;padding:7px 16px;font-size:13.5px;font-weight:700;pointer-events:none;display:none;white-space:nowrap}
   body.maimaiFP #maiHint{display:block}
-  /* maimai one-song prototype (v0.10): score HUD + judgement + result */
-  #maiHud{position:fixed;z-index:21;left:14px;top:calc(14px + env(safe-area-inset-top,0px));background:rgba(8,12,26,.72);border:1px solid rgba(255,143,216,.55);border-radius:14px;padding:8px 14px;pointer-events:none;display:none;text-align:left}
-  #maiScore{font-size:26px;font-weight:900;letter-spacing:2px;line-height:1.1;font-variant-numeric:tabular-nums}
-  #maiCombo{font-size:16px;font-weight:900;color:#ffd23e;min-height:20px}
-  #maiAcc{font-size:13px;font-weight:800;color:#8fd4ff}
-  #maiJudge{position:fixed;z-index:21;left:50%;top:16%;transform:translateX(-50%);font-size:44px;font-weight:900;letter-spacing:3px;text-shadow:0 3px 14px rgba(0,0,0,.8);pointer-events:none;opacity:0;transition:opacity .18s}
+  /* maimai one-song prototype (v0.10, presentation v0.10.1):
+     achievement % + score top-left, combo in the disc centre,
+     judgement word pops above the disc with FAST/LATE under it */
+  #maiHud{position:fixed;z-index:21;left:16px;top:calc(12px + env(safe-area-inset-top,0px));pointer-events:none;display:none;text-align:left;text-shadow:0 2px 10px rgba(0,0,0,.85)}
+  #maiAcc{font-size:32px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+  #maiScore{font-size:16px;font-weight:800;letter-spacing:3px;color:#ffd7ec;font-variant-numeric:tabular-nums}
+  #maiJudge{position:fixed;z-index:21;left:50%;top:15%;transform:translateX(-50%);font-size:38px;font-weight:900;letter-spacing:3px;text-shadow:0 3px 14px rgba(0,0,0,.85);pointer-events:none;opacity:0}
+  #maiJudge.pop{animation:maiJudgePop .22s ease-out}
+  @keyframes maiJudgePop{0%{transform:translateX(-50%) scale(1.45)}100%{transform:translateX(-50%) scale(1)}}
+  #maiFastLate{position:fixed;z-index:21;left:50%;top:calc(15% + 48px);transform:translateX(-50%);font-size:15px;font-weight:900;letter-spacing:4px;text-shadow:0 2px 8px rgba(0,0,0,.85);pointer-events:none;opacity:0}
   #maiCount{position:fixed;z-index:21;left:50%;top:38%;transform:translate(-50%,-50%);font-size:96px;font-weight:900;color:#fff;text-shadow:0 6px 30px rgba(255,95,168,.85);pointer-events:none;display:none}
   #maiResult{position:fixed;z-index:24;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,8,18,.45)}
   #maiResultCard{background:rgba(10,14,36,.94);border:2px solid rgba(255,143,216,.75);border-radius:22px;padding:26px 44px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.65);max-width:88vw}
@@ -122,11 +126,11 @@
 <button id="rideBtn" type="button"></button>
 <div id="coinFly">🪙</div>
 <div id="maiHint">點音符拍打（左半左手・右半右手）・E / Esc 結束</div>
-<div id="maiHud"><div id="maiScore">0000000</div><div id="maiCombo"></div><div id="maiAcc">100.00%</div></div>
-<div id="maiJudge"></div>
+<div id="maiHud"><div id="maiAcc">100.00%</div><div id="maiScore">0000000</div></div>
+<div id="maiJudge"></div><div id="maiFastLate"></div>
 <div id="maiCount"></div>
 <div id="maiResult"><div id="maiResultCard">
-<div id="maiResTitle">NEON PUDDING ・ RESULT</div>
+<div id="maiResTitle">miamia ・ NEON PUDDING ・ RESULT</div>
 <div id="maiResGrade">S</div>
 <div id="maiResScore">0000000</div>
 <div id="maiResMeta">準確率 <span id="maiResAcc">100.00%</span>　最大連擊 <span id="maiResCombo">0</span></div>
@@ -229,6 +233,7 @@ var camera=new THREE.PerspectiveCamera(72,1,0.05,80);
    so PointLights are used.) */
 var hemiLight=new THREE.HemisphereLight(0xf3ead9,0x4c463e,0.16);scene.add(hemiLight);
 var indoorLights=[],streetLights=[],sunLight=null,moonLight=null,streetLampMat=null;
+var storefrontMats=[],storefrontLoaded=false; /* v0.10.1 storefront shell */
 /* v0.9.2 photo-matched lighting: dim warm-grey room, only some
    ceiling panels lit -> pools of light, dark corners, cabinets
    are the bright accents. Per-light factor makes pools uneven. */
@@ -402,6 +407,9 @@ function applyDayNight(){
   hemiLight.intensity=k.hemi;
   streetLights.forEach(function(l){l.intensity=65*k.night;});
   if(streetLampMat)streetLampMat.emissiveIntensity=0.15+2.6*k.night;
+  /* storefront sign letters / soffit LEDs glow at night */
+  storefrontMats.forEach(function(m){
+    m.emissiveIntensity=m.userData.sfBase*(0.55+1.9*k.night);});
   indoorLights.forEach(function(l){l.intensity=(21+15*k.night)*l.userData.pool;}); /* v0.9.3 燈池 +40% */
   MAT.glass.opacity=0.22+0.16*k.night;
   MAT.glass.color.setHex(0xbfe0ea).lerp(new THREE.Color(0x5a7690),k.night);
@@ -507,10 +515,55 @@ function buildBike(){
   return v;
 }
 VEHICLES.push(buildCar(),buildBike());
+/* Storefront shell (v0.10.1, user-approved 2026-12-22
+   「沒事不用改了 可以上了」): hollow 27x28m overlay, front
+   facing +Z (south entrance), 3D emissive sign letters,
+   transparent glazing centred on the auto door, forecourt
+   slab in front. Scaled x1.02/z1.01 and offset so the shell
+   walls sit just outside the game walls (no z-fighting) and
+   its door opening centres on ENTRANCE (x=-2.20). The model's
+   own door panes / centre post / bottom rail are hidden so
+   the real sliding door and walk/drive-through stay clear.
+   No collision added: walls/glass colliders unchanged. */
+(function loadStorefront(){
+  fetch('assets/storefront.glb').then(function(r){
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return r.arrayBuffer();
+  }).then(function(buf){
+    return new Promise(function(resolve,reject){
+      new THREE.GLTFLoader().parse(buf,'',resolve,reject);});
+  }).then(function(gltf){
+    var inner=gltf.scene;
+    inner.scale.set(1.02,1,1.01);
+    inner.position.set(-0.16,0,-0.14);
+    inner.traverse(function(m){
+      if(!m.isMesh)return;
+      m.castShadow=false;m.receiveShadow=false;
+      if(/^(Glass_Door_|GlazingPost\.002|GlazingRail_Bottom)/.test(m.name))
+        m.visible=false;
+      var mats=Array.isArray(m.material)?m.material:[m.material];
+      mats.forEach(function(mat){
+        if(!mat)return;
+        if(mat.transparent)mat.depthWrite=false;
+        if(/LetterWhiteEmissive|WarmLED/.test(mat.name||'')&&
+           storefrontMats.indexOf(mat)<0){
+          mat.userData.sfBase=1;storefrontMats.push(mat);}
+      });
+    });
+    scene.add(inner);
+    storefrontLoaded=true;
+    applyDayNight();
+  }).catch(function(err){
+    var el=document.getElementById('mapLoad');
+    el.className='err';el.style.display='block';
+    el.textContent='店面外觀模型載入失敗（assets/storefront.glb）'+
+      ((err&&err.message)||err)+'。沒有放替代模型，重新整理可再試。';
+  });
+})();
 function vehById(id){for(var i=0;i<VEHICLES.length;i++)if(VEHICLES[i].id===id)return VEHICLES[i];return null;}
 var _steerQ=new THREE.Quaternion(),_zAxis=new THREE.Vector3(0,0,1);
 function syncVehicleMesh(v){
-  v.group.position.set(X(v.px),0,Z(v.py));
+  v.group.position.set(X(v.px),platformHeightAt(v.px,v.py),Z(v.py));
   v.group.rotation.y=Math.PI-v.heading;
   v.group.rotation.z=(v.id==='bike')?-(v.steer||0)*Math.min(1,Math.abs(v.speed)/6)*0.35:0;
   if(v.frontG)v.frontG.rotation.y=-(v.steer||0)*0.45;
@@ -755,16 +808,16 @@ fetch('assets/interior-door.glb').then(function(r){
    Loading is sequential so the page stays responsive; a failed model
    shows a clear error and is never replaced by a fake. */
 var MODELS={
-  'maimai-glb':{name:'maimai',w:6.3,d:2.2,h:1.95,css:'#ff5fa8',
+  'maimai-glb':{name:'miamia',w:6.3,d:2.2,h:1.95,css:'#ff5fa8',
     file:'assets/maimai.glb',targetH:1.95,
     fixMatrix:[0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1],template:null},
-  'chunithm-glb':{name:'CHUNITHM',w:3,d:3.6,h:2.22,css:'#9a6bff',
+  'chunithm-glb':{name:'chunisum',w:3,d:3.6,h:2.22,css:'#9a6bff',
     file:'assets/chunithm.glb',targetH:2.05,yawFix:-90,template:null},
-  'taiko-glb':{name:'太鼓',w:5.9,d:3.6,h:2.31,css:'#e23b2e',
+  'taiko-glb':{name:'大鼓の達入',w:5.9,d:3.6,h:2.31,css:'#e23b2e',
     file:'assets/taiko.glb',targetH:1.95,yawFix:-90,template:null},
   'acrylic-partition-glb':{name:'透明隔音板',w:4.0,d:2.1,h:1.90,css:'#bfe0ea',
     file:'assets/acrylic-partition.glb',targetH:1.90,template:null},
-  'ddr-glb':{name:'DDR',w:6,d:6,h:2.05,css:'#ffd23e',
+  'ddr-glb':{name:'dance dance evolution',w:6,d:6,h:2.05,css:'#ffd23e',
     file:'assets/ddr.glb',targetH:2.2,template:null,pad:{bodyLy:0.10,h:0.30}},
   'dancewalk-stepdoom-glb':{name:'dancewalk stepdoom',w:4.19,d:6.69,h:2.05,
     css:'#ff4fd8',file:'assets/dancewalk-stepdoom.glb',targetH:2.05,template:null,pad:{bodyLy:0.0,h:0.27}},
@@ -772,7 +825,7 @@ var MODELS={
     css:'#ff7a3c',file:'assets/motadora-guitar.glb',targetH:2.26,template:null},
   'motadora-drum-glb':{name:'MOTADORA 鼓機版',w:6.85,d:4.81,h:2.26,
     css:'#2e9be6',file:'assets/motadora-drum.glb',targetH:2.26,template:null},
-  'sdvx-glb':{name:'SDVX',w:4,d:3,h:1.95,css:'#e23b4e',
+  'sdvx-glb':{name:'Skibidi Voltex',w:4,d:3,h:1.95,css:'#e23b4e',
     file:'assets/sdvx.glb',targetH:1.95,template:null},
   'chubeat-glb':{name:'chubeat',w:3.42,d:3.44,h:2.15,css:'#7fd4ff',
     file:'assets/chubeat.glb',targetH:2.15,template:null},
@@ -1410,6 +1463,15 @@ function collides(px,py,rad,ignoreObj){
 /* Height of a walkable pad platform under a plan position
    (DDR arrow pad / dancewalk LED floor), 0 elsewhere. */
 function platformHeightAt(px,py){
+  /* storefront forecourt slab (top 0.12m, ramp down to the
+     parking lot) so feet/wheels sit on it, not in it */
+  var wx=X(px),wz=Z(py);
+  if(wx>-14.2&&wx<13.9&&wz>13.55&&wz<17.85){
+    if(wz<14.35)return 0.12*Math.max(0,(wz-13.55)/0.8);
+    if(wz<=17.03)return 0.12;
+    return 0.12*Math.max(0,(17.74-wz)/0.71);
+  }
+  if(typeof OBJECTS==='undefined'||!OBJECTS)return 0;
   for(var j=0;j<OBJECTS.length;j++){
     var o=OBJECTS[j],def=MODELS[o.model];
     if(!def||!def.pad)continue;
@@ -2650,7 +2712,16 @@ function clearRemoteCoins(id,r){
     }else r.playCab.remotePlay=false;
     refreshCoinScreen(r.playCab);r.playCab=null;r.playSide=null;}
 }
-/* procedural game picture per cabinet style (no cabinet name) */
+/* procedural game picture per cabinet style; display names
+   renamed as a set (user 2026-12-22): miamia / chunisum /
+   大鼓の達入 / dance dance evolution (DDE) / Skibidi Voltex
+   (SBVX); chubeat, MOTADORA, dod'u music, dancewalk stepdoom
+   unchanged. Internal model ids and layout format untouched. */
+var CAB_DISPLAY={maimai:'miamia',chunithm:'chunisum',
+  taiko:'大鼓の達入',ddr:'dance dance evolution',
+  sdvx:'Skibidi Voltex',chubeat:'chubeat',
+  'motadora-drum':'MOTADORA','motadora-guitar':'MOTADORA',
+  dodu:"dod'u music",dancewalk:'dancewalk stepdoom'};
 function coinScreenTexture(type,aspect){
   var cv=document.createElement('canvas');cv.width=512;
   cv.height=Math.max(256,Math.min(896,
@@ -2742,6 +2813,19 @@ function coinScreenTexture(type,aspect){
     g.fillStyle='#ffd23e';g.fillRect(56,300,400,10);
     if(type==='sdvx'){note(52,180,'#e23b4e',26);
       note(460,180,'#37c8e8',26);}
+  }
+  /* cabinet display name across the top of its own screen */
+  var disp=CAB_DISPLAY[type]||'';
+  if(disp){
+    g.textAlign='center';g.textBaseline='middle';
+    var fs=40;
+    g.font='900 '+fs+'px system-ui,sans-serif';
+    while(g.measureText(disp).width>440&&fs>16){
+      fs-=2;g.font='900 '+fs+'px system-ui,sans-serif';}
+    g.shadowColor='rgba(255,95,168,.85)';g.shadowBlur=14;
+    g.fillStyle='#ffffff';
+    g.fillText(disp,256,type==='maimai'?64:44);
+    g.shadowBlur=0;
   }
   g.fillStyle='rgba(0,0,0,.45)';
   if(type==='maimai')g.fillRect(146,322,220,44);
@@ -2958,7 +3042,13 @@ function maiSongStart(o,side){
   var comp=ctx.createDynamicsCompressor();
   master.connect(comp);comp.connect(ctx.destination);
   var notes=maiChartBuild();
+  /* presentation only: simultaneous notes get the yellow
+     "both" colour, as in MajdataPlay/maimai */
+  for(var bi=0;bi<notes.length;bi++)
+    notes[bi].both=(bi>0&&Math.abs(notes[bi].t-notes[bi-1].t)<0.001)||
+      (bi+1<notes.length&&Math.abs(notes[bi].t-notes[bi+1].t)<0.001);
   maiSong={o:o,side:side,ctx:ctx,master:master,notes:notes,
+    effects:[],flash:[0,0,0,0,0,0,0,0],
     state:'count',startTime:ctx.currentTime+MAI_SONG.beat*4+0.15,
     step:0,timer:null,score:0,combo:0,maxCombo:0,
     counts:{perfect:0,great:0,good:0,miss:0},
@@ -3010,6 +3100,7 @@ function maiSongStop(silent){
   document.getElementById('maiResult').style.display='none';
   document.getElementById('maiCount').style.display='none';
   document.getElementById('maiJudge').style.opacity='0';
+  document.getElementById('maiFastLate').style.opacity='0';
 }
 function maiSongPos(){
   return maiSong?maiSong.ctx.currentTime-maiSong.startTime:-99;
@@ -3018,21 +3109,35 @@ function maiSongAcc(){
   if(!maiSong||!maiSong.judged)return 100;
   return maiSong.weighted/maiSong.judged*100;
 }
-function maiSongShowJudge(text,color){
+function maiSongShowJudge(text,color,dt){
   maiSong.judgeText=text;maiSong.judgeAt=performance.now();
   var el=document.getElementById('maiJudge');
   el.textContent=text;el.style.color=color;el.style.opacity='1';
+  el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');
+  var fl=document.getElementById('maiFastLate');
+  if(dt!=null&&Math.abs(dt)>MAI_JUDGE.perfect){
+    fl.textContent=dt<0?'FAST':'LATE';
+    fl.style.color=dt<0?'#37c8e8':'#ff5f7a';fl.style.opacity='1';
+  }else fl.style.opacity='0';
 }
-function maiSongApplyJudge(kind){
+function maiSongApplyJudge(kind,note,dt){
   var s=maiSong;s.counts[kind]++;s.judged++;
   var w={perfect:1,great:0.8,good:0.5,miss:0}[kind];
   s.weighted+=w;
   s.score=Math.round(1000000*s.weighted/s.notes.length);
   if(kind==='miss'){s.combo=0;
-    maiSongShowJudge('MISS','#9aa3b8');}
+    maiSongShowJudge('MISS','#9aa3b8',null);}
   else{s.combo++;s.maxCombo=Math.max(s.maxCombo,s.combo);
     maiSongShowJudge(kind.toUpperCase(),
-      kind==='perfect'?'#ffd23e':kind==='great'?'#5fe08a':'#37c8e8');}
+      kind==='perfect'?'#ffd23e':kind==='great'?'#5fe08a':'#37c8e8',dt);}
+  /* hit burst at the note's spot + button-ring flash */
+  if(note){
+    var xy=maiNoteXY(note);
+    s.effects.push({x:256+xy.x*238,y:256-xy.y*238,
+      t0:performance.now(),kind:kind,both:!!note.both});
+    if(s.effects.length>24)s.effects.shift();
+    if(note.type==='tap')s.flash[note.dir]=performance.now();
+  }
   maiSongHud();
 }
 /* Click judgement: nearest note inside the timing window whose
@@ -3065,75 +3170,149 @@ function maiSongJudge(u,v){
   var adt=Math.abs(pos-best.t);
   var kind=adt<=MAI_JUDGE.perfect?'perfect':
     adt<=MAI_JUDGE.great?'great':'good';
-  best.judged=kind;maiSongApplyJudge(kind);
+  best.judged=kind;maiSongApplyJudge(kind,best,pos-best.t);
   return kind;
 }
 function maiSongHud(){
   if(!maiSong)return;
-  document.getElementById('maiScore').textContent=
-    ('0000000'+maiSong.score).slice(-7);
-  document.getElementById('maiCombo').textContent=
-    maiSong.combo>1?maiSong.combo+' COMBO':'';
   document.getElementById('maiAcc').textContent=
     maiSongAcc().toFixed(2)+'%';
+  document.getElementById('maiScore').textContent=
+    ('0000000'+maiSong.score).slice(-7);
 }
 function maiSongDraw(){
+  /* Presentation follows MajdataPlay/maimai (user reference
+     2026-12-22): notes are born small at the centre and expand
+     outward with growing speed/size to a thin white judgement
+     ring; Tap = hollow pink ring (yellow when simultaneous),
+     Touch = four triangles closing onto its point; combo sits
+     in the centre. All drawing is our own canvas code; chart,
+     timing windows and scoring are unchanged from v0.10. */
   var s=maiSong;if(!s||!s.cv)return;
   var g=s.cv.getContext('2d'),cx=256,cy=256,R=238,pos=maiSongPos();
-  var grad=g.createRadialGradient(cx,cy,30,cx,cy,R);
-  grad.addColorStop(0,'#1a2150');grad.addColorStop(1,'#0a0e24');
+  var ringR=R*0.88,nowMs=performance.now(),i,a;
+  var grad=g.createRadialGradient(cx,cy,20,cx,cy,R+14);
+  grad.addColorStop(0,'#141a3d');grad.addColorStop(0.65,'#0a0e26');
+  grad.addColorStop(1,'#04050e');
   g.fillStyle=grad;g.beginPath();g.arc(cx,cy,R+14,0,7);g.fill();
-  var cols=['#ff5fa8','#37c8e8','#ffd23e','#5fe08a',
-            '#ff7a3c','#9a6bff','#ff5fa8','#37c8e8'];
-  var i,a;
-  for(i=0;i<8;i++){ /* lanes to the button ring */
+  /* faint guide circles + 8 lanes + touch-area separators */
+  g.lineWidth=1.5;
+  [0.3,0.55,0.8].forEach(function(f){
+    g.strokeStyle='rgba(140,170,255,.10)';g.beginPath();
+    g.arc(cx,cy,ringR*f,0,7);g.stroke();});
+  for(i=0;i<8;i++){
     a=(90-i*45)*Math.PI/180;
-    g.strokeStyle=i%2?'rgba(255,95,168,.35)':'rgba(55,200,232,.35)';
-    g.lineWidth=10;g.beginPath();
-    g.moveTo(cx+Math.cos(a)*34,cy-Math.sin(a)*34);
-    g.lineTo(cx+Math.cos(a)*R*0.88,cy-Math.sin(a)*R*0.88);
-    g.stroke();
-    g.fillStyle='rgba(255,255,255,.16)';g.beginPath();
-    g.arc(cx+Math.cos(a)*R*0.88,cy-Math.sin(a)*R*0.88,17,0,7);g.fill();}
-  g.strokeStyle='#ff8fd8';g.lineWidth=7;g.beginPath();
-  g.arc(cx,cy,R*0.88,0,7);g.stroke();
-  g.strokeStyle='rgba(120,220,255,.7)';g.lineWidth=4;g.beginPath();
-  g.arc(cx,cy,R*0.97,0,7);g.stroke();
+    g.strokeStyle='rgba(255,255,255,.13)';g.lineWidth=2;
+    g.beginPath();
+    g.moveTo(cx+Math.cos(a)*16,cy-Math.sin(a)*16);
+    g.lineTo(cx+Math.cos(a)*ringR,cy-Math.sin(a)*ringR);g.stroke();
+    a=(90-i*45-22.5)*Math.PI/180;
+    g.strokeStyle='rgba(140,170,255,.07)';g.lineWidth=1.5;
+    g.beginPath();
+    g.moveTo(cx+Math.cos(a)*ringR*0.34,cy-Math.sin(a)*ringR*0.34);
+    g.lineTo(cx+Math.cos(a)*ringR,cy-Math.sin(a)*ringR);g.stroke();}
+  /* judgement ring, breathing faintly on the beat */
+  var pulse=pos>0?Math.max(0,1-(pos/MAI_SONG.beat%1)*2.2):0;
+  g.strokeStyle='rgba(255,143,216,'+(0.16+pulse*0.22)+')';
+  g.lineWidth=11;g.beginPath();g.arc(cx,cy,ringR,0,7);g.stroke();
+  g.strokeStyle='rgba(255,255,255,.92)';g.lineWidth=3.5;
+  g.beginPath();g.arc(cx,cy,ringR,0,7);g.stroke();
+  /* 8 button markers on the ring; flash when their lane is hit */
+  for(i=0;i<8;i++){
+    a=(90-i*45)*Math.PI/180;
+    var bx=cx+Math.cos(a)*ringR,by=cy-Math.sin(a)*ringR;
+    var fl=nowMs-(s.flash[i]||0);
+    if(fl<220){
+      g.fillStyle='rgba(255,95,168,'+(0.75*(1-fl/220))+')';
+      g.beginPath();g.arc(bx,by,24,0,7);g.fill();}
+    g.fillStyle='rgba(16,20,44,.92)';g.beginPath();
+    g.arc(bx,by,13,0,7);g.fill();
+    g.strokeStyle=fl<220?'#fff':'rgba(255,255,255,.55)';
+    g.lineWidth=2.5;g.stroke();
+    g.fillStyle='rgba(255,255,255,.75)';g.beginPath();
+    g.arc(bx,by,3,0,7);g.fill();}
   /* song progress arc */
-  if(pos>0){g.strokeStyle='#ffd23e';g.lineWidth=6;g.beginPath();
-    g.arc(cx,cy,R*0.97,-Math.PI/2,
+  if(pos>0){g.strokeStyle='rgba(55,200,232,.85)';g.lineWidth=4;
+    g.beginPath();
+    g.arc(cx,cy,R*0.965,-Math.PI/2,
       -Math.PI/2+Math.PI*2*Math.min(1,pos/MAI_SONG.duration));
     g.stroke();}
-  var approach=1.35;
+  /* notes: spawn at centre, expand outward accelerating */
+  var approach=1.25,vis=[];
   for(i=0;i<s.notes.length;i++){
     var n=s.notes[i];
     if(n.judged)continue;
     var remain=n.t-pos;
     if(remain>approach)break;
     if(remain<-MAI_JUDGE.good)continue;
-    var p=1-remain/approach;
-    if(n.type==='tap'){
-      a=(90-n.dir*45)*Math.PI/180;
-      var rr=34+p*(R*0.88-34);
+    vis.push(n);}
+  for(var vi=vis.length-1;vi>=0;vi--){
+    var nt=vis[vi],rm=nt.t-pos;
+    var p=Math.min(1.12,Math.max(0,1-rm/approach));
+    var pe=Math.pow(p,1.45);           /* outward acceleration */
+    var alpha=Math.min(1,p/0.10)*(rm<0?Math.max(0,1+rm/0.18):1);
+    g.save();g.globalAlpha=alpha;
+    if(nt.type==='tap'){
+      a=(90-nt.dir*45)*Math.PI/180;
+      var rr=pe*ringR;
       var x=cx+Math.cos(a)*rr,y=cy-Math.sin(a)*rr;
-      var rad=11+p*13;
-      g.fillStyle=cols[n.dir];g.beginPath();g.arc(x,y,rad,0,7);g.fill();
-      g.fillStyle='rgba(255,255,255,.9)';g.beginPath();
-      g.arc(x-rad*0.3,y-rad*0.3,rad*0.36,0,7);g.fill();
-      g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();
-      g.arc(x,y,rad,0,7);g.stroke();
+      var rad=6+pe*22;
+      var col=nt.both?'#ffd23e':'#ff4fa3';
+      if(pe>0.78){g.shadowColor=col;g.shadowBlur=16;}
+      g.fillStyle=col;g.beginPath();g.arc(x,y,rad,0,7);g.fill();
+      g.shadowBlur=0;
+      g.fillStyle='rgba(8,10,26,.94)';g.beginPath();
+      g.arc(x,y,rad*0.60,0,7);g.fill();
+      g.strokeStyle='#fff';g.lineWidth=Math.max(1.5,rad*0.11);
+      g.beginPath();g.arc(x,y,rad,0,7);g.stroke();
+      g.beginPath();g.arc(x,y,rad*0.60,0,7);g.stroke();
     }else{
-      var tx=cx+n.x*R,ty=cy-n.y*R;
-      g.fillStyle='rgba(95,224,138,.30)';g.beginPath();
-      g.arc(tx,ty,34,0,7);g.fill();
-      g.strokeStyle='#5fe08a';g.lineWidth=5;g.beginPath();
-      g.arc(tx,ty,34,0,7);g.stroke();
-      g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=4;
-      g.beginPath();g.arc(tx,ty,34+(1-p)*52,0,7);g.stroke();
-      g.fillStyle='#fff';g.beginPath();g.arc(tx,ty,7,0,7);g.fill();
+      var tx=cx+nt.x*R,ty=cy-nt.y*R;
+      var tcol=nt.both?'#ffd23e':'#2fb9ff';
+      /* target diamond */
+      g.strokeStyle=tcol;g.lineWidth=2.5;g.beginPath();
+      g.moveTo(tx,ty-30);g.lineTo(tx+30,ty);g.lineTo(tx,ty+30);
+      g.lineTo(tx-30,ty);g.closePath();g.stroke();
+      g.fillStyle='#fff';g.beginPath();g.arc(tx,ty,4,0,7);g.fill();
+      /* four triangles closing onto the point */
+      var d=15+(1-pe)*58,sz=15+pe*9;
+      g.fillStyle=tcol;g.strokeStyle='#fff';g.lineWidth=2;
+      for(var k=0;k<4;k++){
+        var ta=k*Math.PI/2,ux=Math.cos(ta),uy=Math.sin(ta);
+        var tipx=tx+ux*d,tipy=ty+uy*d;
+        var basex=tx+ux*(d+sz),basey=ty+uy*(d+sz);
+        var px=-uy*sz*0.62,py=ux*sz*0.62;
+        g.beginPath();g.moveTo(tipx,tipy);
+        g.lineTo(basex+px,basey+py);g.lineTo(basex-px,basey-py);
+        g.closePath();g.fill();g.stroke();}
     }
+    g.restore();
   }
-  /* centre combo / countdown */
+  /* hit bursts / miss marks */
+  s.effects=s.effects.filter(function(e){return nowMs-e.t0<320;});
+  s.effects.forEach(function(e){
+    var age=(nowMs-e.t0)/320;
+    g.save();g.globalAlpha=1-age;
+    if(e.kind==='miss'){
+      g.strokeStyle='#9aa3b8';g.lineWidth=4;g.beginPath();
+      var mr=13;
+      g.moveTo(e.x-mr,e.y-mr);g.lineTo(e.x+mr,e.y+mr);
+      g.moveTo(e.x+mr,e.y-mr);g.lineTo(e.x-mr,e.y+mr);g.stroke();
+    }else{
+      var ecol=e.kind==='perfect'?'#ffd23e':
+        e.kind==='great'?'#5fe08a':'#37c8e8';
+      g.strokeStyle=ecol;g.lineWidth=5-age*3;g.beginPath();
+      g.arc(e.x,e.y,15+age*48,0,7);g.stroke();
+      g.strokeStyle='#fff';g.lineWidth=2.5;g.beginPath();
+      for(var k2=0;k2<6;k2++){
+        var sa=k2*Math.PI/3+0.4,r1=20+age*40,r2=r1+13*(1-age);
+        g.moveTo(e.x+Math.cos(sa)*r1,e.y+Math.sin(sa)*r1);
+        g.lineTo(e.x+Math.cos(sa)*r2,e.y+Math.sin(sa)*r2);}
+      g.stroke();
+    }
+    g.restore();
+  });
+  /* centre: countdown / clear / combo */
   g.textAlign='center';g.textBaseline='middle';
   if(s.state==='count'){
     var num=Math.max(1,Math.ceil(-pos/MAI_SONG.beat));
@@ -3144,15 +3323,21 @@ function maiSongDraw(){
   }else if(s.state==='result'){
     g.fillStyle='#ffd23e';g.font='900 64px system-ui,sans-serif';
     g.fillText('CLEAR!',cx,cy);
+  }else if(s.combo>=2){
+    g.shadowColor='rgba(255,95,168,.8)';g.shadowBlur=18;
+    g.fillStyle='#fff';g.font='900 56px system-ui,sans-serif';
+    g.fillText(s.combo,cx,cy-8);
+    g.shadowBlur=0;
+    g.font='800 17px system-ui,sans-serif';
+    g.fillStyle='rgba(255,215,236,.95)';
+    g.fillText('C O M B O',cx,cy+32);
   }else{
-    g.fillStyle='rgba(10,14,36,.85)';g.beginPath();
-    g.arc(cx,cy,46,0,7);g.fill();
-    g.strokeStyle='#ffd23e';g.lineWidth=4;g.stroke();
-    g.fillStyle='#fff';g.font='900 40px system-ui,sans-serif';
-    g.fillText(s.combo,cx,cy+2);
+    g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=2.5;
+    g.beginPath();g.arc(cx,cy,10,0,7);g.stroke();
   }
-  g.font='800 21px system-ui,sans-serif';g.fillStyle='rgba(255,215,236,.9)';
-  g.fillText(MAI_SONG.title,cx,cy+R*0.72);
+  g.font='800 19px system-ui,sans-serif';
+  g.fillStyle='rgba(255,215,236,.55)';
+  g.fillText('miamia ・ '+MAI_SONG.title,cx,cy+R*0.74);
   if(s.tex)s.tex.needsUpdate=true;
 }
 function maiSongFinish(){
@@ -3189,12 +3374,13 @@ function maiSongUpdate(){
       var n=s.notes[i];
       if(n.t-pos>0)break;
       if(!n.judged&&pos-n.t>MAI_JUDGE.good){
-        n.judged='miss';maiSongApplyJudge('miss');}
+        n.judged='miss';maiSongApplyJudge('miss',n,null);}
     }
     if(pos>MAI_SONG.duration+0.6)maiSongFinish();
   }
   if(s.judgeText&&performance.now()-s.judgeAt>650){
     document.getElementById('maiJudge').style.opacity='0';
+    document.getElementById('maiFastLate').style.opacity='0';
     s.judgeText='';
   }
   /* dynamic disc texture at ~30fps: plenty for note motion,
@@ -3737,11 +3923,11 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.1',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
-  get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
+  get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get storefrontLoaded(){return storefrontLoaded;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
   setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist){camDist=dist;camDistTarget=dist;}camPos=null;},
   teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;player.groundY=platformHeightAt(px,py);if(player.grounded)player.y=player.groundY;camPos=null;},
   collides:collides,vehicles:VEHICLES,vehCollides:function(id,px,py,h){var v=VEHICLES.filter(function(x){return x.id===id;})[0];return vehicleCollides(v,px,py,h);},get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},
@@ -3785,6 +3971,7 @@ window.__store1={version:'v0.10',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     handR:maiFP.hands.R.pos.toArray().map(function(n){return +n.toFixed(2);}),
     rings:maiFP.rings.length};},
   maiTap:function(side,u,v){maiTapNorm(side,u,v);},
+  get maiDisc(){return maiSong&&maiSong.cv?maiSong.cv.toDataURL():null;},
   get maiSong(){if(!maiSong)return null;
     var pos=maiSongPos(),next=null;
     for(var i=0;i<maiSong.notes.length;i++){
@@ -3809,7 +3996,7 @@ window.__store1={version:'v0.10',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10 正式版] maimai 一首歌原型（原創曲 NEON PUDDING、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ maimai 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・maimai 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，maimai 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 1.40 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
+console.log('[靜音堂一號店 v0.10.1 正式版] 店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia 一首歌原型（原創曲 NEON PUDDING、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 1.40 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>
