@@ -127,46 +127,49 @@ function X(px){return (px-50)*SX;}
 function Z(py){return (py-50)*SZ;}
 
 var WALLS=[
-  [0,0,1.3,98],          /* 1 西牆 */
-  [0,0,30.3,1.3],        /* 2 北牆（mai區） */
-  [30.3,0,51.4,1.3],     /* 3 北牆（上方凹口） */
-  [51.4,0,88.1,1.3],     /* 4 北牆（太鼓／舞蹈區） */
-  [88.1,0,98.1,1.3],     /* 5 北牆（東北區） */
-  [96.8,0,98.1,38.7],    /* 6 東牆（東北區） */
-  [29,1.3,30.3,12.6],    /* 7 凹口西牆 */
-  [29,11.4,52.7,12.6],   /* 8 凹口南牆 */
-  [51.4,1.3,52.7,23],    /* 9 太鼓區西牆（使用者加長） */
-  [1.3,50.6,34,51.8],    /* 10 mai/CHUNITHM區南牆 */
-  [53.5,37.4,67.7,38.7], /* 11 太鼓區南牆 */
-  [66.4,1.3,67.7,38.7],  /* 12 太鼓／舞蹈隔牆 */
-  [86.8,1.3,88.1,38.7],  /* 13 舞蹈區東牆 */
-  [75,37.4,86.8,38.7],   /* 14 舞蹈區南牆 */
-  [88.1,37.4,98.1,38.7], /* 15 WC2北牆 */
-  [86.8,38.7,88.1,57],   /* 16 WC區西牆 */
-  [88.1,49.8,92.8,51],   /* 17 WC2南牆（西段，門洞西側） */
-  [95.8,49.8,96.8,51],   /* 18 WC2南牆（東段，門洞東側） */
-  [96.8,38.7,98.1,73.6], /* 19 東牆（WC區） */
-  [54.4,49.4,80.8,50.6], /* 20 大區塊北牆 */
-  [54.4,49.4,55.7,90.5], /* 21 大區塊西牆（使用者縮短） */
-  [79.5,49.4,80.8,62.6], /* 22 大區塊東牆（WC1北） */
-  [79.5,62.6,80.8,73.6], /* 23 WC1西牆 */
-  [80.8,61.4,82.5,62.6], /* 24 WC1北牆（西段） */
-  [87.1,61.4,96.8,62.6], /* 25 WC1北牆（東段） */
-  [79.5,72.4,98.1,73.6], /* 26 WC1南牆 */
-  [96.8,73.6,98.1,98],   /* 27 東牆（大區塊） */
-  [42.3,62.6,55.7,63.8], /* 28 櫃台旁牆（北邊） */
-  [49,96.8,55.7,98],     /* 29 入口東側牆 */
-  [55.7,96.8,98.1,98],   /* 30 南牆（大區塊） */
-  [87,55.9,91.5,57.2],   /* 31 使用者新增牆 A（WC區） */
-  [90.4,50.5,91.7,56.5], /* 32 使用者新增牆 B（WC2門旁） */
-  [51.5,22.9,54.5,24.2], /* 33 使用者新增牆 C（太鼓區南，v10 縮短） */
-  [55.9,90,57.2,97]      /* 34 使用者新增牆 D（入口東） */
+  [0,0,1.3,98],
+  [0,0,30.3,1.3],
+  [30.3,0,51.4,1.3],
+  [51.4,0,88.1,1.3],
+  [88.1,0,98.1,1.3],
+  [96.8,0,98.1,38.7],
+  [29,1.3,30.3,12.6],
+  [29,11.4,52.7,12.6],
+  [51.4,1.3,52.7,23],
+  [1.3,50.6,34,51.8],
+  [53.5,37.4,67.7,38.7],
+  [66.4,1.3,67.7,38.7],
+  [86.8,1.3,88.1,38.7],
+  [75,37.4,86.8,38.7],
+  [88.1,37.4,98.1,38.7],
+  [86.8,38.7,88.1,57],
+  [88,49.8,90.8,51],
+  [95.8,49.8,96.8,51],
+  [96.8,38.7,98.1,73.6],
+  [54.4,49.4,80.8,50.6],
+  [54.4,49.4,55.7,90.5],
+  [79.5,49.4,80.8,62.6],
+  [79.5,62.6,80.8,73.6],
+  [80.8,61.4,82.5,62.6],
+  [87.1,61.4,96.8,62.6],
+  [79.5,72.4,98.1,73.6],
+  [96.8,73.6,98.1,98],
+  [42.3,62.6,55.7,63.8],
+  [49,96.8,55.7,98],
+  [55.7,96.8,98.1,98],
+  [87,55.9,91,57.2],
+  [51.5,22.9,54.5,24.2],
+  [55.9,88.5,57.2,97],
+  [1,96.9,11.5,98.2],
+  [95.4,73.5,96.7,97.5],
+  [56.5,94.4,95,95.7],
+  [89.9,50.5,91.2,56]
 ];
-var GLASS=[[1.3,96.8,35,98]];
+var GLASS=[[11,96.8,35,98]]; /* v18 glass wall */
 var ENTRANCE=[35,96.8,49,98];
 var DOORS=[
   {x:84.8,y:62,label:'WC1',face:'N',gap:4.6,span:[80.8,96.8],host:'WC1北牆'},
-  {x:94.3,y:50.4,label:'WC2',face:'S',gap:3,span:[88.1,96.8],host:'WC2南牆'}
+  {x:93.3,y:50.4,label:'WC2',face:'S',gap:5,span:[88.1,96.8],host:'WC2南牆'}
 ];
 var FLOORS=[
   [0,0,98.1,98,'wood']
@@ -611,9 +614,8 @@ function updateAutoDoor(dt){
    inward, stays put otherwise (no proximity auto-open, unlike
    the entrance sliding door which stays automatic). Closed
    blocks the player, open lets them through. Doorway widths:
-   WC1 opening 1.27m -> model widened 15% + wall-colour side
-   fillers; WC2 opening 0.83m -> model narrowed 8% (test v15
-   approach). Open/closed state syncs in multiplayer with a
+   v18 gaps: WC1 1.27m, WC2 1.38m -> model widened 15% +
+   wall-colour side fillers. Open/closed state syncs in multiplayer with a
    timestamp so the last toggle wins. */
 var wcDoors=DOORS.map(function(d){
   return {def:d,target:0,amt:0,leaf:null,loaded:false};});
@@ -674,7 +676,7 @@ function updateWCDoors(dt,now){
 DOORS.forEach(function(d,di){
   var w=wcDoors[di];
   var gapM=d.gap*SX;
-  var widthScale=di===0?1.15:0.92; /* WC1 widen, WC2 narrow */
+  var widthScale=gapM>1.1?1.15:0.92; /* v18: both gaps wide -> widen+fillers */
   var frameW=0.90*widthScale;
   /* header above the 2.10m door frame */
   if(WALL_H>2.12)box(X(d.x),(2.10+WALL_H)/2,Z(d.y),
@@ -717,8 +719,9 @@ fetch('assets/interior-door.glb').then(function(r){
 });
 
 
-/* ============ FIXED CABINETS (v12 layout, uncompressed GLB) ============
-   The user's 34-object layout from test v12 (pasted 2026-12-22 00:25),
+/* ============ FIXED CABINETS (v18 layout, uncompressed GLB) ============
+   The user's 44-object layout from test v18 (pasted 2026-12-22 15:02),
+   walls from test v18 (pasted 2026-12-22 15:40, 37 walls),
    baked in verbatim (x/y/rot/scale). Only models actually placed ship.
    Loading is sequential so the page stays responsive; a failed model
    shows a clear error and is never replaced by a fake. */
@@ -746,25 +749,15 @@ var MODELS={
     file:'assets/chubeat.glb',targetH:2.15,template:null},
   'dodu-music-glb':{name:"dod'u music",w:3.82,d:3.40,h:2.05,css:'#ff5f7a',
     file:'assets/dodu-music.glb',targetH:2.05,template:null},
-  /* bench / pcdesk: procedural furniture, same builders as test v12 */
-  'bench':{name:'長椅',w:8,d:2.2,h:1.15,css:'#5f9e6e',template:null,
-    build:function(g){
-      mBox(g,1.95,0.09,0.48,0,0.46,0,mMat(0x7a9e6e,0.6));
-      mBox(g,1.95,0.42,0.07,0,0.78,-0.24,mMat(0x6b8f60,0.6),0,-0.12);
-      [[-0.88],[0.88]].forEach(function(q){
-        mBox(g,0.07,0.46,0.44,q[0],0.23,0,mMat(0x3f4249,0.5));});
-    }},
-  'pcdesk':{name:'PC桌',w:4.2,d:2.6,h:1.6,css:'#37c8e8',template:null,
-    build:function(g){
-      mBox(g,1.0,0.05,0.6,0,0.74,0,mMat(0x4a4d54,0.5));
-      [[-0.46,-0.25],[0.46,-0.25],[-0.46,0.25],[0.46,0.25]].forEach(function(q){
-        mBox(g,0.05,0.72,0.05,q[0],0.36,q[1],mMat(0x2c2e34,0.5));});
-      mBox(g,0.58,0.36,0.03,0,1.08,-0.14,mMat(0x10131f,0.35,0x37c8e8,0.55),0,-0.06);
-      mBox(g,0.07,0.32,0.07,0,0.86,-0.18,mMat(0x22242a,0.5));
-      mBox(g,0.44,0.03,0.16,0,0.78,0.16,mMat(0x22242a,0.45));
-      mBox(g,0.2,0.45,0.42,0.62,0.23,0,mMat(0x1b1d22,0.45));
-      mBox(g,0.03,0.36,0.05,0.62,0.25,0.22,mMat(0x37c8e8,0.3,0x37c8e8,0.8));
-    }}
+  /* v18 furniture (uncompressed GLB): workstation/stool/table/vanity */
+  'pc-workstation-glb':{name:'電腦工作站',w:3,d:2.5,h:1.615,css:'#37c8e8',
+    file:'assets/pc-workstation.glb',targetH:1.615,template:null},
+  'plastic-stool-glb':{name:'塑膠椅凳',w:1.5,d:1.5,h:0.464,css:'#8a8f98',
+    file:'assets/plastic-stool.glb',targetH:0.464,template:null},
+  'folding-table-glb':{name:'折疊桌',w:6.6,d:2.8,h:0.741,css:'#d8d3c8',
+    file:'assets/folding-table.glb',targetH:0.741,template:null},
+  'bathroom-vanity-glb':{name:'浴室洗手台',w:3.3,d:1.9,h:1.95,css:'#bfe0ea',
+    file:'assets/bathroom-vanity.glb',targetH:1.95,template:null}
 };
 function mMat(c,rough,emis,emisI){
   return new THREE.MeshStandardMaterial({color:c,
@@ -797,8 +790,6 @@ var DEFAULT_OBJECTS=[
   {model:'acrylic-partition-glb',x:81.5,y:30,rot:180,scale:1.6},
   {model:'acrylic-partition-glb',x:77,y:14,rot:180,scale:1.6},
   {model:'acrylic-partition-glb',x:83.5,y:14,rot:180,scale:1.6},
-  {model:'bench',x:3.5,y:31,rot:270,scale:1},
-  {model:'pcdesk',x:3.5,y:16.5,rot:270,scale:1},
   {model:'acrylic-partition-glb',x:28.5,y:63.5,rot:180,scale:1.7},
   {model:'motadora-guitar-glb',x:25,y:57,rot:270,scale:1.55},
   {model:'acrylic-partition-glb',x:21.5,y:63.5,rot:180,scale:1.7},
@@ -810,7 +801,19 @@ var DEFAULT_OBJECTS=[
   {model:'chubeat-glb',x:6,y:79.5,rot:0,scale:1.5},
   {model:'chubeat-glb',x:12.5,y:79.5,rot:0,scale:1.5},
   {model:'chubeat-glb',x:19,y:79.5,rot:0,scale:1.5},
-  {model:'dodu-music-glb',x:27,y:88,rot:0,scale:1.75}];
+  {model:'dodu-music-glb',x:27,y:88,rot:0,scale:1.75},
+  {model:'pc-workstation-glb',x:5,y:73.5,rot:180,scale:1.35},
+  {model:'pc-workstation-glb',x:36.5,y:50.5,rot:180,scale:1.35},
+  {model:'pc-workstation-glb',x:3.5,y:16.5,rot:270,scale:1.35},
+  {model:'plastic-stool-glb',x:16,y:22.5,rot:0,scale:1.75},
+  {model:'folding-table-glb',x:45.5,y:17,rot:90,scale:1.4},
+  {model:'folding-table-glb',x:58,y:35.5,rot:180,scale:1.4},
+  {model:'bathroom-vanity-glb',x:85,y:44,rot:90,scale:1.65},
+  {model:'bathroom-vanity-glb',x:85,y:49,rot:90,scale:1.65},
+  {model:'folding-table-glb',x:32,y:78.5,rot:180,scale:1.4},
+  {model:'plastic-stool-glb',x:49.5,y:18.5,rot:0,scale:1.75},
+  {model:'plastic-stool-glb',x:34,y:74.5,rot:0,scale:1.75},
+  {model:'pc-workstation-glb',x:84,y:27.5,rot:120,scale:1.25}];
 var OBJECTS=[];
 var objectsGroup=new THREE.Group(); scene.add(objectsGroup);
 var objectsLoaded=0,objectsFailed=[];
@@ -3311,7 +3314,7 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.9.6',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.9.7',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -3369,7 +3372,7 @@ window.__store1={version:'v0.9.6',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.9.6 正式版] maimai 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・maimai 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，maimai 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・v12 佈局 34 件・載具可開進店裡・主角 2.0 公尺・動作與67');
+console.log('[靜音堂一號店 v0.9.7 正式版] 更新 v18 地圖（44 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ maimai 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・maimai 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，maimai 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・主角 2.0 公尺・動作與67');
 })();
 </script>
 </body>
