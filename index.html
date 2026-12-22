@@ -1241,9 +1241,12 @@ function maiPalmIK(av,side,palmTarget,normal,planeUp,lat,weight){
   /* wrist sits back from the palm centre along the fingers and
      off the glass by half the palm thickness: palm face then
      touches the disc plane without clipping into it */
+  /* v0.10.10 final mannequin: no palm/wrist ring, grey round
+     forearm cap at the Hand bone end. Aim the Hand bone end
+     at the hit point, offset out by the cap radius (~0.06m
+     at 2.50m scale) so the cap surface touches the glass. */
   var wrist=palmTarget.clone()
-    .addScaledVector(planeUp,-0.175)
-    .addScaledVector(normal,0.070);
+    .addScaledVector(normal,0.060);
   var dir=wrist.clone().sub(S),d=dir.length();
   var maxD=(l1+l2)*0.995,minD=Math.abs(l1-l2)*1.05+0.02;
   if(d>maxD){wrist.copy(S).addScaledVector(dir.normalize(),maxD);d=maxD;}
@@ -1277,7 +1280,7 @@ function maiPalmIK(av,side,palmTarget,normal,planeUp,lat,weight){
   else ha.quaternion.slerp(_ikQ[0],weight);
   av.group.updateMatrixWorld(true);
   /* measured palm-face centre in world, for verification */
-  var palmFace=ha.localToWorld(new THREE.Vector3(0,0.12,-0.048));
+  var palmFace=ha.localToWorld(new THREE.Vector3(0,0,0));
   var wristW=new THREE.Vector3();ha.getWorldPosition(wristW);
   return {palm:palmFace,wrist:wristW,
     dist:palmFace.distanceTo(palmTarget)};
@@ -4270,6 +4273,41 @@ function maiSongHud(){
   document.getElementById('maiCombo').textContent=
     maiSong.combo>=2?maiSong.combo+' COMBO':'';
 }
+
+/* ---- v0.10.10 user-provided note skins (Skins.zip) ----
+   TOUCH / TOUCH HOLD / SLIDE track / star / wifi (w) drawn
+   from assets/skins/*.png; TAP/HOLD have no skin in the pack
+   and keep the vector style. Judgement/chart/ring untouched.
+   Vector drawing remains as fallback until images load. */
+var MAI_SKINS={},MAI_SKIN_READY=0,MAI_SKIN_TOTAL=0;
+(function(){
+  var names=[
+   'TouchSkins/touch','TouchSkins/touch_each','TouchSkins/touch_break',
+   'TouchSkins/touch_point','TouchSkins/touch_point_each',
+   'TouchSkins/touch_break_point','TouchSkins/touch_just',
+   'TouchSkins/touch_border_2','TouchSkins/touch_border_3',
+   'TouchSkins/touch_border_2_each','TouchSkins/touch_border_3_each',
+   'TouchSkins/touch_break_border_2','TouchSkins/touch_break_border_3',
+   'TouchHoldSkins/touchhold_0','TouchHoldSkins/touchhold_1',
+   'TouchHoldSkins/touchhold_2','TouchHoldSkins/touchhold_3',
+   'TouchHoldSkins/touchhold_border','TouchHoldSkins/touchhold_off',
+   'TouchHoldSkins/touchhold_break_0','TouchHoldSkins/touchhold_break_1',
+   'TouchHoldSkins/touchhold_break_2','TouchHoldSkins/touchhold_break_3',
+   'TouchHoldSkins/touchhold_break_border',
+   'SlideSkins/slide','SlideSkins/slide_each','SlideSkins/slide_break',
+   'StarSkins/star','StarSkins/star_each','StarSkins/star_break',
+   'StarSkins/star_double','StarSkins/star_each_double',
+   'StarSkins/star_break_double','StarSkins/star_ex',
+   'StarSkins/star_ex_double'];
+  ['','_each','_break'].forEach(function(v){
+    for(var i=0;i<=10;i++)names.push('WifiSkins/wifi'+v+'_'+i);});
+  MAI_SKIN_TOTAL=names.length;
+  names.forEach(function(n){
+    var im=new Image();
+    im.onload=function(){MAI_SKIN_READY++;};
+    im.src='assets/skins/'+n+'.png';
+    MAI_SKINS[n.split('/')[1]]=im;});
+})();
 /* ---- NoteRenderer ---- */
 function maiSongDraw(song,posOverride){
   /* Presentation follows MajdataPlay/maimai (user reference
@@ -4420,6 +4458,53 @@ function maiSongDraw(song,posOverride){
     g.shadowBlur=0;
     g.fillStyle='#fff';g.beginPath();g.arc(tx,ty,3.6,0,7);g.fill();
   }
+
+  /* ---- v0.10.10 skin drawing helpers ---- */
+  function skinImg(name){
+    var im=MAI_SKINS[name];
+    return (im&&im.complete&&im.naturalWidth)?im:null;}
+  function drawSkin(name,x,y,w,h,rot,alpha,flipY){
+    var im=skinImg(name);if(!im)return false;
+    g.save();g.translate(x,y);g.rotate(rot||0);
+    if(flipY)g.scale(1,-1);
+    if(alpha!=null)g.globalAlpha*=alpha;
+    g.drawImage(im,-w/2,-h/2,w,h);g.restore();return true;}
+  /* star skin variant: break > each; double for same-start
+     multi-slide / $$; ex drawn as grey underlay */
+  function drawStarSkin(x,y,rad,nt,isEach,rot,alpha){
+    var dbl=nt&&(nt._skinDouble||(nt.starForce||0)>=2);
+    var base=nt&&nt.break?'star_break':(isEach?'star_each':'star');
+    if(dbl)base+='_double';
+    if(!skinImg(base))return false;
+    if(nt&&nt.ex)drawSkin(dbl?'star_ex_double':'star_ex',
+      x,y,rad*2.15,rad*2.15,rot,alpha);
+    return drawSkin(base,x,y,rad*2,rad*2,rot,alpha);}
+  /* TOUCH skin: border brackets + centre point + four
+     triangle skins converging tip-first onto the centre;
+     tips meet at pe=1 (judgement moment), just-frame flashes */
+  function drawTouchSkin(tx,ty,pe,nt,isEach,scale){
+    var tri=nt&&nt.break?'touch_break':
+      (isEach?'touch_each':'touch');
+    if(!skinImg(tri))return false;
+    scale=scale||1;
+    var bd=nt&&nt.break?'touch_break_border_':
+      (isEach?'touch_border_':'touch_border_');
+    bd+=(pe<0.65?'2':'3')+(isEach&&!(nt&&nt.break)?'_each':'');
+    var bsz=(118-18*pe)*scale;
+    drawSkin(bd,tx,ty,bsz,bsz,0,0.55+0.45*pe);
+    if(pe>0.90)drawSkin('touch_just',tx,ty,
+      64*scale,64*scale,0,(pe-0.90)/0.10*0.9);
+    var d=(10+(1-pe)*66)*scale;
+    var tw=48*scale,th=36*scale;
+    for(var k=0;k<4;k++){
+      var ta=k*Math.PI/2+Math.PI/4;
+      var dist=d+th*0.30;
+      drawSkin(tri,tx+Math.cos(ta)*dist,ty+Math.sin(ta)*dist,
+        tw,th,ta+Math.PI*1.5);}
+    var pt=nt&&nt.break?'touch_break_point':
+      (isEach?'touch_point_each':'touch_point');
+    drawSkin(pt,tx,ty,24*scale,24*scale,0);
+    return true;}
   for(var vi=vis.length-1;vi>=0;vi--){
     var nt=vis[vi],rm=nt.t-pos,approach=approachFor(nt);
     var p=Math.min(1.12,Math.max(0,1-rm/approach));
@@ -4433,13 +4518,18 @@ function maiSongDraw(song,posOverride){
       if(nt.type==='tap'&&nt.star&&m.type==='slide'&&m.dir===nt.dir)return false;
       return true;});
     var col=isEach?'#ffd23e':'#ff4fa3';
+    /* same-start multi-slide (branches share t+dir) = double star */
+    nt._skinDouble=(nt.type==='slide'||(nt.type==='tap'&&nt.star))&&
+      s.notes.filter(function(m){return m.type==='slide'&&
+        Math.abs(m.t-nt.t)<0.001&&m.dir===nt.dir;}).length>1;
     if(nt.type==='tap'){
       a=maiLaneAng(nt.dir);
       var rr=pe*ringR;
       var x=cx+Math.cos(a)*rr,y=cy-Math.sin(a)*rr;
       var rad=6+pe*22;
       if(nt.star){ /* slide-start / $ star TAP, slowly turning */
-        drawStar(x,y,rad*1.30,col,nowMs*0.0016);}
+        if(!drawStarSkin(x,y,rad*1.45,nt,isEach,nowMs*0.0016))
+          drawStar(x,y,rad*1.30,col,nowMs*0.0016);}
       else{
         if(pe>0.78){g.shadowColor=col;g.shadowBlur=16;}
         g.fillStyle=col;g.beginPath();g.arc(x,y,rad,0,7);g.fill();
@@ -4493,53 +4583,47 @@ function maiSongDraw(song,posOverride){
       var tcol2=isEach?'#ffd23e':'#2fb9ff';
       var active2=pos>=nt.t&&pos<=nt.t+nt.dur;
       if(!active2){
-        /* approach: triangles converge like TOUCH */
-        drawTouchTris(hp[0],hp[1],pe,tcol2,1.12);
+        /* approach: triangles converge like TOUCH (skin) */
+        if(!drawTouchSkin(hp[0],hp[1],pe,nt,isEach,1.12))
+          drawTouchTris(hp[0],hp[1],pe,tcol2,1.12);
       }else{
         var prog=Math.min(1,(pos-nt.t)/Math.max(0.01,nt.dur));
         var held2=!!nt.holding||(s===maiSong&&maiPointerList().some(function(pt){return maiHoldContains(nt,pt.u,pt.v);}));
-        var ringCol=held2?tcol2:'rgba(150,165,190,.85)';
-        g.globalAlpha=alpha*(held2?1:0.55);
-        /* centre disc, fills bottom-up with held ratio */
-        g.beginPath();g.arc(hp[0],hp[1],30,0,7);
-        g.fillStyle='rgba(8,10,26,.94)';g.fill();
-        g.save();g.clip();
-        g.fillStyle=held2?'#7dffb0':tcol2;
-        g.globalAlpha*=held2?0.80:0.35;
-        var fh=60*Math.min(1,Math.max(nt.holdRatio||0,held2?prog:0));
-        g.fillRect(hp[0]-30,hp[1]+30-fh,60,fh);
-        g.restore();
-        g.globalAlpha=alpha*(held2?1:0.55);
-        /* outer ring: remaining-time arc + progress arc */
-        g.strokeStyle='rgba(255,255,255,.28)';g.lineWidth=5;
-        g.beginPath();g.arc(hp[0],hp[1],38,0,7);g.stroke();
-        g.strokeStyle=ringCol;g.lineWidth=6;g.lineCap='round';
-        g.beginPath();
-        g.arc(hp[0],hp[1],38,-Math.PI/2,
-          -Math.PI/2+Math.PI*2*prog);g.stroke();
-        g.shadowBlur=0;
-        /* four small triangles parked at the diagonals,
-           bright while held, grey/dim while released */
-        for(var k3=0;k3<4;k3++){
-          var ta3=k3*Math.PI/2+Math.PI/4;
-          var ux3=Math.cos(ta3),uy3=Math.sin(ta3);
-          var tipx3=hp[0]+ux3*44,tipy3=hp[1]+uy3*44;
-          var basex3=hp[0]+ux3*62,basey3=hp[1]+uy3*62;
-          var px3=-uy3*13,py3=ux3*13;
-          g.beginPath();g.moveTo(tipx3,tipy3);
-          g.lineTo(basex3+px3,basey3+py3);
-          g.lineTo(basex3-px3,basey3-py3);g.closePath();
-          g.fillStyle=ringCol;g.fill();
-          g.strokeStyle='#fff';g.lineWidth=1.8;g.stroke();}
-        /* tail closing flash in the last 12% */
-        if(prog>0.88){
-          g.globalAlpha=alpha*(prog-0.88)/0.12*0.9;
-          g.strokeStyle='#fff';g.lineWidth=3;
-          g.beginPath();g.arc(hp[0],hp[1],
-            38+ (1-prog)*160,0,7);g.stroke();}
-        g.globalAlpha=alpha;
-        g.fillStyle='#fff';g.beginPath();
-        g.arc(hp[0],hp[1],4,0,7);g.fill();
+        /* v0.10.10 skin: stage triangles touchhold_0..3 by
+           progress (red->cyan), diamond border while held,
+           touchhold_off while released; break variants */
+        var stage=Math.min(3,Math.floor(prog*4));
+        var thTri=(nt.break?'touchhold_break_':'touchhold_')+stage;
+        if(skinImg(thTri)){
+          g.globalAlpha=alpha*(held2?1:0.60);
+          drawSkin(held2?(nt.break?'touchhold_break_border':
+              'touchhold_border'):'touchhold_off',
+            hp[0],hp[1],118,118,0);
+          for(var k3=0;k3<4;k3++){
+            var ta3=k3*Math.PI/2+Math.PI/4;
+            drawSkin(thTri,hp[0]+Math.cos(ta3)*52,
+              hp[1]+Math.sin(ta3)*52,54,40,ta3+Math.PI*1.5);}
+          drawSkin(nt.break?'touch_break_point':'touch_point',
+            hp[0],hp[1],24,24,0);
+          /* thin progress arc over the diamond */
+          g.strokeStyle=held2?'#7dffb0':'rgba(180,190,210,.8)';
+          g.lineWidth=4;g.lineCap='round';g.beginPath();
+          g.arc(hp[0],hp[1],46,-Math.PI/2,
+            -Math.PI/2+Math.PI*2*prog);g.stroke();
+          if(prog>0.88){
+            g.globalAlpha=alpha*(prog-0.88)/0.12*0.9;
+            drawSkin('touch_just',hp[0],hp[1],72,72,0);}
+          g.globalAlpha=alpha;
+        }else{
+          var ringCol=held2?tcol2:'rgba(150,165,190,.85)';
+          g.globalAlpha=alpha*(held2?1:0.55);
+          g.beginPath();g.arc(hp[0],hp[1],30,0,7);
+          g.fillStyle='rgba(8,10,26,.94)';g.fill();
+          g.strokeStyle=ringCol;g.lineWidth=6;g.lineCap='round';
+          g.beginPath();g.arc(hp[0],hp[1],38,-Math.PI/2,
+            -Math.PI/2+Math.PI*2*prog);g.stroke();
+          g.globalAlpha=alpha;
+        }
       }
     }else if(nt.type==='slide'){
       var scol=col;
@@ -4564,15 +4648,51 @@ function maiSongDraw(song,posOverride){
             var q=discPt(pts[k].x,pts[k].y);
             if(k===0)g.moveTo(q[0],q[1]);else g.lineTo(q[0],q[1]);}
           g.stroke();}
-        ribbon('rgba(10,8,28,.72)',24);
-        ribbon('rgba(255,143,216,.20)',17);
+        if(!(nt.segments.length===1&&nt.segments[0].shape==='w'))
+          ribbon('rgba(10,8,28,.55)',22);
         /* cleared fraction: real checkpoints locally,
            star position for spectator replay */
         var cps=nt.checkpoints?nt.checkpoints[pi]:null;
         var clearedFrac=isRemote?Math.max(0,Math.min(1,starFrac)):
           (cps&&cps.length?(nt.cpNext?nt.cpNext[pi]:0)/cps.length:0);
-        /* continuous chevrons along arc length */
-        var spacing=0.115;
+        /* v0.10.10 wifi (w) skin: frame wifi_0..10 by
+           expansion progress, one arm per fan path anchored
+           at the start point toward its end; cleared fades */
+        var isWifi=nt.segments.length===1&&
+          nt.segments[0].shape==='w';
+        if(isWifi){
+          var wprog=pos<nt.t?p:(pos<nt.slideStart?tameP:
+            Math.max(0,Math.min(1,starFrac)));
+          var widx=Math.max(0,Math.min(10,
+            Math.round(wprog*10)));
+          var wname='wifi'+(nt.break?'_break':
+            (isEach?'_each':''))+'_'+widx;
+          var wim=skinImg(wname);
+          if(wim){
+            var aPt=discPt(pts[0].x,pts[0].y);
+            var bPt=discPt(pts[pts.length-1].x,
+              pts[pts.length-1].y);
+            /* exact similarity transform: image start dot
+               (3%,92%) -> path start, end dot (97%,8%) ->
+               path end, uniform scale + rotation */
+            var iw=wim.naturalWidth,ih=wim.naturalHeight;
+            var ax=iw*0.03,ay=ih*0.92,bx=iw*0.97,by=ih*0.08;
+            var ivx=bx-ax,ivy=by-ay;
+            var tvx=bPt[0]-aPt[0],tvy=bPt[1]-aPt[1];
+            var wscale=Math.hypot(tvx,tvy)/Math.hypot(ivx,ivy);
+            g.save();
+            g.translate(aPt[0],aPt[1]);
+            g.rotate(Math.atan2(tvy,tvx)-Math.atan2(ivy,ivx));
+            g.scale(wscale,wscale);
+            g.globalAlpha=alpha*(pos>=nt.slideStart&&
+              clearedFrac>0.85?0.35:0.92);
+            g.drawImage(wim,-ax,-ay);
+            g.restore();
+          }
+        }else{
+        /* slide track: skin arrows along arc length
+           (slide.png tip points left; rotate tip to travel) */
+        var spacing=0.13;
         for(var dArc=spacing*0.55;dArc<total;dArc+=spacing){
           var fracA=dArc/total;
           if(pos<nt.t&&fracA>p)continue;
@@ -4588,26 +4708,30 @@ function maiSongDraw(song,posOverride){
           var dl=Math.hypot(dx,dy)||1;dx/=dl;dy/=dl;
           var nx=-dy,ny=dx;
           var cleared=fracA<=clearedFrac&&pos>=nt.slideStart;
-          var nearStar=Math.abs(fracA-starFrac)<0.06&&
-            pos>=nt.slideStart&&pos<=nt.slideEnd;
-          g.save();
-          g.globalAlpha=alpha*(cleared?0.16:1);
-          /* double chevron >> pointing along travel */
-          for(var ch=0;ch<2;ch++){
-            var off=ch*8-4;
-            var bx=q2[0]+dx*off,by=q2[1]+dy*off;
-            g.beginPath();
-            g.moveTo(bx+dx*11,by+dy*11);
-            g.lineTo(bx-dx*7+nx*11,by-dy*7+ny*11);
-            g.lineTo(bx-dx*2,by-dy*2);
-            g.lineTo(bx-dx*7-nx*11,by-dy*7-ny*11);
-            g.closePath();
-            g.fillStyle=cleared?'#7dffb0':scol;g.fill();
-            g.strokeStyle='rgba(255,255,255,.85)';
-            g.lineWidth=1.3;g.lineJoin='round';g.stroke();
+          var sname=nt.break?'slide_break':
+            (isEach?'slide_each':'slide');
+          if(skinImg(sname)){
+            drawSkin(sname,q2[0],q2[1],30,40,
+              Math.atan2(dy,dx)-Math.PI,cleared?0.16:1);
+          }else{
+            g.save();g.globalAlpha=alpha*(cleared?0.16:1);
+            for(var ch=0;ch<2;ch++){
+              var off=ch*8-4;
+              var bx=q2[0]+dx*off,by=q2[1]+dy*off;
+              g.beginPath();
+              g.moveTo(bx+dx*11,by+dy*11);
+              g.lineTo(bx-dx*7+nx*11,by-dy*7+ny*11);
+              g.lineTo(bx-dx*2,by-dy*2);
+              g.lineTo(bx-dx*7-nx*11,by-dy*7-ny*11);
+              g.closePath();
+              g.fillStyle=cleared?'#7dffb0':scol;g.fill();
+              g.strokeStyle='rgba(255,255,255,.85)';
+              g.lineWidth=1.3;g.lineJoin='round';g.stroke();
+            }
+            g.restore();
           }
-          g.restore();
         }
+        } /* end non-wifi track */
         /* end-point marker */
         var eq=discPt(pts[pts.length-1].x,pts[pts.length-1].y);
         g.save();g.globalAlpha=alpha*0.95;
@@ -4622,19 +4746,24 @@ function maiSongDraw(song,posOverride){
         for(var tr=1;tr<=5;tr++){
           var tf=starFrac-tr*0.022;if(tf<0)continue;
           var tp=maiSlidePointAt(nt,tf),tq=discPt(tp.x,tp.y);
-          g.save();g.globalAlpha=alpha*(0.30-tr*0.045);
-          g.fillStyle=scol;g.beginPath();
-          g.arc(tq[0],tq[1],15-tr*2,0,7);g.fill();g.restore();}
+          if(!drawStarSkin(tq[0],tq[1],26-tr*3,nt,isEach,
+              nowMs*0.0022,0.30-tr*0.045)){
+            g.save();g.globalAlpha=alpha*(0.30-tr*0.045);
+            g.fillStyle=scol;g.beginPath();
+            g.arc(tq[0],tq[1],15-tr*2,0,7);g.fill();g.restore();}}
       }
       var sp=maiSlidePointAt(nt,Math.max(0,Math.min(1,starFrac)));
       var sq=discPt(sp.x,sp.y);
       var pulse2=pos<nt.slideStart?
         1+0.16*Math.sin(nowMs*0.02):1;
-      drawStar(sq[0],sq[1],27*pulse2,scol,nowMs*0.0022);
+      if(!drawStarSkin(sq[0],sq[1],30*pulse2,nt,isEach,
+          nowMs*0.0022))
+        drawStar(sq[0],sq[1],27*pulse2,scol,nowMs*0.0022);
     }else{ /* touch sensor */
       var tx=cx+nt.x*R,ty=cy-nt.y*R;
       var tcol=isEach?'#ffd23e':'#2fb9ff';
-      drawTouchTris(tx,ty,pe,tcol,1);
+      if(!drawTouchSkin(tx,ty,pe,nt,isEach,1))
+        drawTouchTris(tx,ty,pe,tcol,1);
     }
     g.restore();
   }
@@ -4916,28 +5045,20 @@ function maiUpdateRings(now){
   }
 }
 function maiMakeArm(){
-  var fur=new THREE.MeshStandardMaterial({color:0x9aa0a8,
-    roughness:0.85,emissive:0x6b5a44,emissiveIntensity:0.22});
-  var cream=new THREE.MeshStandardMaterial({color:0x111114,
-    roughness:0.8,emissive:0x7a4a3a,emissiveIntensity:0.22});
-  var pink=new THREE.MeshStandardMaterial({color:0x2a2a30,
-    roughness:0.85,emissive:0x7a3550,emissiveIntensity:0.25});
+  /* v0.10.10 final mannequin view-model: grey limbs ending in
+     a round grey forearm cap -- no palm, no wrist ring */
+  var grey=new THREE.MeshStandardMaterial({color:0x9aa0a8,
+    roughness:0.85,emissive:0x555a60,emissiveIntensity:0.18});
   var grp=new THREE.Group();
   function limb(r){
-    var m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.88,1,16),fur);
+    var m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.88,1,16),grey);
     grp.add(m);return m;}
-  var upper=limb(0.12),fore=limb(0.105);
-  var elbow=new THREE.Mesh(new THREE.SphereGeometry(0.117,18,14),fur);
+  var upper=limb(0.088),fore=limb(0.078);
+  var elbow=new THREE.Mesh(new THREE.SphereGeometry(0.086,18,14),grey);
   grp.add(elbow);
   var paw=new THREE.Group();
-  var palm=new THREE.Mesh(new THREE.SphereGeometry(0.132,22,16),cream);
-  palm.scale.set(1,0.82,1.18);paw.add(palm);
-  var pad=new THREE.Mesh(new THREE.SphereGeometry(0.082,18,12),pink);
-  pad.scale.set(1,0.78,0.42);pad.position.set(0,0.008,-0.118);paw.add(pad);
-  [-0.062,0,0.062].forEach(function(dx){
-    var toe=new THREE.Mesh(new THREE.SphereGeometry(0.030,12,10),cream);
-    toe.scale.set(1,0.8,0.5);toe.position.set(dx,0.082,-0.098);
-    paw.add(toe);});
+  var cap=new THREE.Mesh(new THREE.SphereGeometry(0.082,22,16),grey);
+  paw.add(cap);
   grp.add(paw);
   grp.visible=false;
   scene.add(grp);
@@ -5047,16 +5168,31 @@ function maiThrowHand(side,target,hit,u,v){
 function maiPointerDown(id,u,v,forcedHand){
   if(!maiFP.active||!maiFP.o)return null;
   if(maiSong&&maiSong.state==='result')return null;
+  if(maiPointers[id])return maiPointers[id].hand;
   u=Math.max(-1.15,Math.min(1.15,u));
   v=Math.max(-1.15,Math.min(1.15,v));
+  /* v0.10.10 five-finger touch: every pointerId is tracked
+     and judged independently (no cap at two); only the first
+     two pointers own the L/R palm-sync hands, extra fingers
+     judge/hold/trace without overwriting palm state. When a
+     hand owner releases, the oldest waiting finger is
+     promoted to that hand. */
   var judged=maiSongJudge(u,v);
   maiSlideTrace(u,v);
   var hit=judged?true:(maiSong?false:Math.hypot(u,v)<=1.06);
   var target=maiTargetFromNorm(maiFP.o,u,v,maiFP.side);
-  var side=(forcedHand==='L'||forcedHand==='R')?forcedHand:
-    maiPickHand(target);
+  var busy={};
+  Object.keys(maiPointers).forEach(function(k){
+    if(maiPointers[k].hand)busy[maiPointers[k].hand]=true;});
+  var side=null;
+  if((forcedHand==='L'||forcedHand==='R')&&!busy[forcedHand])
+    side=forcedHand;
+  else if(!busy.L||!busy.R){
+    side=maiPickHand(target);
+    if(busy[side])side=side==='L'?'R':'L';
+  }
   maiPointers[id]={u:u,v:v,hand:side,downAt:performance.now()};
-  maiHandDown(side,target,hit,u,v);
+  if(side)maiHandDown(side,target,hit,u,v);
   return side;
 }
 function maiPointerMove(id,u,v){
@@ -5065,16 +5201,25 @@ function maiPointerMove(id,u,v){
   v=Math.max(-1.15,Math.min(1.15,v));
   pt.u=u;pt.v=v;
   maiSlideTrace(u,v);
-  maiHandMove(pt.hand,
+  if(pt.hand)maiHandMove(pt.hand,
     maiTargetFromNorm(maiFP.o,u,v,maiFP.side),u,v);
 }
 function maiPointerUp(id){
   var pt=maiPointers[id];if(!pt)return;
   delete maiPointers[id];
-  /* only release the hand when no other pointer holds it */
-  var stillHeld=Object.keys(maiPointers).some(function(k){
-    return maiPointers[k].hand===pt.hand;});
-  if(!stillHeld)maiHandUp(pt.hand);
+  if(!pt.hand)return; /* extra finger: others untouched */
+  /* promote the oldest waiting finger to the freed hand so
+     palm sync keeps following a still-held finger */
+  var waitId=null,waitAt=1e18;
+  Object.keys(maiPointers).forEach(function(k){
+    var q=maiPointers[k];
+    if(!q.hand&&q.downAt<waitAt){waitAt=q.downAt;waitId=k;}});
+  if(waitId&&maiFP.o){
+    var q2=maiPointers[waitId];q2.hand=pt.hand;
+    maiHandDown(pt.hand,
+      maiTargetFromNorm(maiFP.o,q2.u,q2.v,maiFP.side),
+      true,q2.u,q2.v);
+  }else maiHandUp(pt.hand);
 }
 function maiClientToNorm(clientX,clientY){
   var ndc=new THREE.Vector2(
@@ -5197,6 +5342,14 @@ function maiFullPtrEnd(e){
   if(maiPointers[e.pointerId])maiPointerUp(e.pointerId);
 }
 maiFullCv.addEventListener('pointerup',maiFullPtrEnd);
+maiFullCv.addEventListener('touchstart',function(e){
+  e.preventDefault();},{passive:false});
+maiFullCv.addEventListener('touchmove',function(e){
+  e.preventDefault();},{passive:false});
+maiFullCv.addEventListener('gesturestart',function(e){
+  e.preventDefault();});
+maiFullCv.addEventListener('contextmenu',function(e){
+  e.preventDefault();});
 maiFullCv.addEventListener('pointercancel',maiFullPtrEnd);
 window.addEventListener('resize',function(){maiFullDraw();});
 
@@ -5728,7 +5881,7 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.9',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.10',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -5851,6 +6004,11 @@ window.__store1={version:'v0.10.9',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
         return a;},{}),
       parseErrors:maiChartCache?maiChartCache.errors:[]};},
   maiAutoPlay:function(mode){maiAutoMode=mode||null;return maiAutoMode;},
+  maiStepTo:function(pos){
+    var p=(maiPosOverride==null?-1.6:maiPosOverride);
+    for(;p<pos;p+=0.01){maiPosOverride=p;maiSongUpdate();}
+    maiPosOverride=pos;maiSongUpdate();maiSongDraw();
+    return pos;},
   maiFreeze:function(pos){
     maiPosOverride=(pos==null?null:+pos);
     if(maiSong){maiSong.state='playing';maiSongDraw();maiFullDraw();}
@@ -5908,6 +6066,11 @@ window.__store1={version:'v0.10.9',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   get maiTouchFullOn(){return document.body.classList.contains('maiTouchFull');},
   get maiDisc(){return maiSong&&maiSong.cv?maiSong.cv.toDataURL():null;},
   get maiOutlineReady(){return maiOutlineReady;},
+  get maiSkinReady(){return MAI_SKIN_READY+'/'+MAI_SKIN_TOTAL;},
+  get maiPointerState(){return Object.keys(maiPointers).map(
+    function(k){var q=maiPointers[k];
+      return {id:String(k),u:+q.u.toFixed(3),
+        v:+q.v.toFixed(3),hand:q.hand};});},
   get maiSub(){var o=OBJECTS.filter(function(x){
     return PLAY_TYPES[x.model]==='maimai'&&x.subMesh;})[0];
     return o?{visible:o.subMesh.visible,
@@ -5944,7 +6107,7 @@ window.__store1={version:'v0.10.9',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.9 正式版（miamia XD TOUCH/SLIDE 樣式重做＋畫面精簡（移除遊玩背景格網、圓心 READY/倒數/連擊大字與圓屏底部曲名，連擊移左側 HUD、歌曲資訊移右側，提示精簡）：TOUCH 藍三角對角收攏到位、TOUCH HOLD 三角+中央圓環形進度按住填滿發光/放開變暗、SLIDE 連續雙 chevron 軌跡指向行進方向已清除淡出、星星滑動拖尾、TAP/HOLD/EACH 一致；判定/譜面/判定環不動；碰撞 OBB 預計算+包圍圓粗篩、?nocollide=1 關模型碰撞+FPS overlay；玩家角色換關節人偶 mannequin（1.70m 縮放至 2.50m、無 clips 程序動作、黑手掌貼屏））]・[靜音堂一號店 v0.10.8 正式版（miamia XD 畫面高清＋1道3首選歌：圓屏 512→2048、副螢幕/投幣畫面 x2、全螢幕 DPR 上限 3、判定環同位置向量重繪、投滿幣=1道可玩3首、選歌→確認（TAP/TOUCH 速度可調保存）→遊玩→結算回選歌、離開保留剩餘首數（中途棄歌扣1首）、V 切換第一/三人稱（走動與遊玩皆可，觸控有視角按鈕）、鍵盤 9P;.,JU8 對應 1–8 號按鈕（按住 HOLD、多鍵 EACH、手掌動作與旁觀同步））]・[靜音堂一號店 v0.10.7 正式版（miamia XD simai HOLD/SLIDE 第一期）] 打掉重做：舊遊玩引擎/程序生成譜/舊曲整套丟棄不切回，判定環 outline 原圖不旋轉不動；測試譜面 CRIMSON OVERDRIVE 前段（BPM 200、offset 0.25s、124 拍約 37 秒、低密度依序展示 TAP 八方向/EACH/HOLD/TOUCH A–E/TOUCH HOLD/SLIDE 全形狀/連鎖/同起點多 SLIDE，正式譜等布蕾德）；玩法程式碼移植自 MajdataPlay（GPL-3.0，附 LICENSE 與 NOTICE 出處；< > 上下半規則與 p/pp 逆時針、q/qq 順時針照 SimaiSlideTranslator 對照修正）SimaiParser/ChartModel/AudioClock/InputPanel/NoteRenderer/JudgeEngine/ScoreResult/SpectateSync；simai 解析器支援 BPM/分割/EACH/同起點*/連鎖/SLIDE 全形狀 - ^ < > v s z p q pp qq V w/TOUCH A-E 感應區，錯誤回報行列；pointer 按住/移動/放開追蹤手綁定不換手、手掌跟著滑、旁觀逐手同步+骨架 IK 手掌貼屏滑動；HOLD/TOUCH HOLD 頭尾各一單位、持有比例 ≥90% Perfect/150ms 放開寬限，SLIDE 1 拍タメ+檢查點依序清除比例結算；BREAK/EX/花火修飾第二期未做・[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名舊曲、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創舊曲、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
+console.log('[靜音堂一號店 v0.10.10 正式版（行動裝置五指觸控：pointerId 逐指追蹤判定/HOLD/SLIDE 並行、手掌同步前兩指其餘只判定、放單指不影響其他；關節人偶最終版無手掌無腕環前臂全灰圓潤、腕端貼屏；miamia XD 音符樣式換使用者提供 Skins.zip skin 圖檔：TOUCH 三角/border/point/just、TOUCH HOLD 階段三角+菱形 border/off、SLIDE 軌跡箭頭、星星 each/break/double/ex、w 扇形 wifi_0-10 依展開切換；TAP/HOLD 無 skin 維持向量；判定/譜面/判定環不動）]・[靜音堂一號店 v0.10.9 正式版（miamia XD TOUCH/SLIDE 樣式重做＋畫面精簡（移除遊玩背景格網、圓心 READY/倒數/連擊大字與圓屏底部曲名，連擊移左側 HUD、歌曲資訊移右側，提示精簡）：TOUCH 藍三角對角收攏到位、TOUCH HOLD 三角+中央圓環形進度按住填滿發光/放開變暗、SLIDE 連續雙 chevron 軌跡指向行進方向已清除淡出、星星滑動拖尾、TAP/HOLD/EACH 一致；判定/譜面/判定環不動；碰撞 OBB 預計算+包圍圓粗篩、?nocollide=1 關模型碰撞+FPS overlay；玩家角色換關節人偶 mannequin（1.70m 縮放至 2.50m、無 clips 程序動作、黑手掌貼屏））]・[靜音堂一號店 v0.10.8 正式版（miamia XD 畫面高清＋1道3首選歌：圓屏 512→2048、副螢幕/投幣畫面 x2、全螢幕 DPR 上限 3、判定環同位置向量重繪、投滿幣=1道可玩3首、選歌→確認（TAP/TOUCH 速度可調保存）→遊玩→結算回選歌、離開保留剩餘首數（中途棄歌扣1首）、V 切換第一/三人稱（走動與遊玩皆可，觸控有視角按鈕）、鍵盤 9P;.,JU8 對應 1–8 號按鈕（按住 HOLD、多鍵 EACH、手掌動作與旁觀同步））]・[靜音堂一號店 v0.10.7 正式版（miamia XD simai HOLD/SLIDE 第一期）] 打掉重做：舊遊玩引擎/程序生成譜/舊曲整套丟棄不切回，判定環 outline 原圖不旋轉不動；測試譜面 CRIMSON OVERDRIVE 前段（BPM 200、offset 0.25s、124 拍約 37 秒、低密度依序展示 TAP 八方向/EACH/HOLD/TOUCH A–E/TOUCH HOLD/SLIDE 全形狀/連鎖/同起點多 SLIDE，正式譜等布蕾德）；玩法程式碼移植自 MajdataPlay（GPL-3.0，附 LICENSE 與 NOTICE 出處；< > 上下半規則與 p/pp 逆時針、q/qq 順時針照 SimaiSlideTranslator 對照修正）SimaiParser/ChartModel/AudioClock/InputPanel/NoteRenderer/JudgeEngine/ScoreResult/SpectateSync；simai 解析器支援 BPM/分割/EACH/同起點*/連鎖/SLIDE 全形狀 - ^ < > v s z p q pp qq V w/TOUCH A-E 感應區，錯誤回報行列；pointer 按住/移動/放開追蹤手綁定不換手、手掌跟著滑、旁觀逐手同步+骨架 IK 手掌貼屏滑動；HOLD/TOUCH HOLD 頭尾各一單位、持有比例 ≥90% Perfect/150ms 放開寬限，SLIDE 1 拍タメ+檢查點依序清除比例結算；BREAK/EX/花火修飾第二期未做・[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名舊曲、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創舊曲、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>

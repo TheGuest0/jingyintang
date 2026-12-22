@@ -42,3 +42,7 @@ MajdataPlay 的子模組**皆未納入本版**，對應功能改以 web 標準�
 - Three.js（`assets/vendor.js`）：MIT License，Copyright © Three.js authors。
 - 判定環 `assets/outline.png`、機台／角色模型、CRIMSON OVERDRIVE 音檔
   與測試譜面為本專案自有／使用者提供素材，不屬 MajdataPlay。
+- miamia XD 音符 skin 圖檔 `assets/skins/`（TouchSkins／TouchHoldSkins／
+  SlideSkins／StarSkins／WifiSkins，2026-12-22 使用者上傳 `Skins.zip`
+  提供，原話「樣式都在裡面了」）：由使用者提供、照原圖使用，
+  不屬 MajdataPlay 程式碼移植範圍。
