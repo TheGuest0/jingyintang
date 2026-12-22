@@ -41,6 +41,21 @@
   body.maimaiFP #rideBtn{left:auto;right:14px;transform:none;bottom:auto;top:calc(14px + env(safe-area-inset-top,0px))}
   #maiHint{position:fixed;z-index:21;left:50%;transform:translateX(-50%);bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(8,12,26,.72);border:1px solid rgba(255,143,216,.55);color:#ffe3f2;border-radius:999px;padding:7px 16px;font-size:13.5px;font-weight:700;pointer-events:none;display:none;white-space:nowrap}
   body.maimaiFP #maiHint{display:block}
+  /* maimai one-song prototype (v0.10): score HUD + judgement + result */
+  #maiHud{position:fixed;z-index:21;left:14px;top:calc(14px + env(safe-area-inset-top,0px));background:rgba(8,12,26,.72);border:1px solid rgba(255,143,216,.55);border-radius:14px;padding:8px 14px;pointer-events:none;display:none;text-align:left}
+  #maiScore{font-size:26px;font-weight:900;letter-spacing:2px;line-height:1.1;font-variant-numeric:tabular-nums}
+  #maiCombo{font-size:16px;font-weight:900;color:#ffd23e;min-height:20px}
+  #maiAcc{font-size:13px;font-weight:800;color:#8fd4ff}
+  #maiJudge{position:fixed;z-index:21;left:50%;top:16%;transform:translateX(-50%);font-size:44px;font-weight:900;letter-spacing:3px;text-shadow:0 3px 14px rgba(0,0,0,.8);pointer-events:none;opacity:0;transition:opacity .18s}
+  #maiCount{position:fixed;z-index:21;left:50%;top:38%;transform:translate(-50%,-50%);font-size:96px;font-weight:900;color:#fff;text-shadow:0 6px 30px rgba(255,95,168,.85);pointer-events:none;display:none}
+  #maiResult{position:fixed;z-index:24;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,8,18,.45)}
+  #maiResultCard{background:rgba(10,14,36,.94);border:2px solid rgba(255,143,216,.75);border-radius:22px;padding:26px 44px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.65);max-width:88vw}
+  #maiResTitle{font-size:15px;font-weight:800;color:#ffd7ec;letter-spacing:2px}
+  #maiResGrade{font-size:96px;font-weight:900;color:#ffd23e;line-height:1.05;text-shadow:0 6px 28px rgba(255,210,62,.55)}
+  #maiResScore{font-size:36px;font-weight:900;letter-spacing:3px;font-variant-numeric:tabular-nums}
+  #maiResMeta{font-size:16px;font-weight:800;color:#cfe6ff;margin:6px 0}
+  #maiResCounts{font-size:14px;font-weight:700;color:#ffe3f2;margin-bottom:18px}
+  #maiResLeave{min-height:48px;padding:11px 34px;border-radius:999px;border:1.5px solid rgba(140,220,255,.8);background:rgba(8,20,34,.95);color:#dff3ff;font-size:17px;font-weight:900;cursor:pointer;font-family:inherit}
   @keyframes coinFly{0%{opacity:1;transform:translateX(-50%) translateY(26px) scale(1.25) rotateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(-96px) scale(.55) rotateY(540deg)}}
   #err{position:fixed;inset:auto 12px 70px 12px;z-index:50;background:#5b1414;color:#fff;border-radius:8px;padding:10px 12px;font-size:13px;display:none;white-space:pre-wrap}
   /* 多人公開房 UI（v0.8）：只在全螢幕地圖裡面，桌面靠左上側欄 */
@@ -106,7 +121,18 @@
 </div>
 <button id="rideBtn" type="button"></button>
 <div id="coinFly">🪙</div>
-<div id="maiHint">點螢幕拍打（左半左手・右半右手）・E / Esc 結束</div>
+<div id="maiHint">點音符拍打（左半左手・右半右手）・E / Esc 結束</div>
+<div id="maiHud"><div id="maiScore">0000000</div><div id="maiCombo"></div><div id="maiAcc">100.00%</div></div>
+<div id="maiJudge"></div>
+<div id="maiCount"></div>
+<div id="maiResult"><div id="maiResultCard">
+<div id="maiResTitle">NEON PUDDING ・ RESULT</div>
+<div id="maiResGrade">S</div>
+<div id="maiResScore">0000000</div>
+<div id="maiResMeta">準確率 <span id="maiResAcc">100.00%</span>　最大連擊 <span id="maiResCombo">0</span></div>
+<div id="maiResCounts"></div>
+<button id="maiResLeave" type="button">離開（E）</button>
+</div></div>
 <div id="err"></div>
 
 <script src="assets/vendor.js"></script>
@@ -2807,6 +2833,380 @@ function refreshCoinScreen(o){
     m.visible=!!sideOn[m.name];});
 }
 
+
+/* ---- maimai one-song prototype (v0.10) ----
+   Minimal reusable rhythm framework: a fixed-BPM song clock
+   (WebAudio time), a note timeline, timing judgement and a
+   result screen. The chart/audio below are maimai-specific;
+   other cabinets can reuse maiSongClock/judge windows later.
+   Original track "NEON PUDDING" composed in code (melody /
+   bass / drums synthesised, no sampled or licensed music).
+   Tap notes radiate from the disc centre to the 8-direction
+   judgement ring; Touch notes are tapped inside the disc. */
+var MAI_SONG={title:'NEON PUDDING',bpm:142,bars:40};
+MAI_SONG.beat=60/MAI_SONG.bpm;
+MAI_SONG.duration=MAI_SONG.bars*4*MAI_SONG.beat;
+var MAI_JUDGE={perfect:0.05,great:0.10,good:0.18};
+var maiSong=null;
+function maiChartBuild(){
+  /* deterministic chart, aligned to the beat grid */
+  var seed=20261222;
+  function rnd(){seed=(seed*1103515245+12345)%2147483648;
+    return seed/2147483648;}
+  var notes=[],beat=MAI_SONG.beat,dir=Math.floor(rnd()*8);
+  function stepDir(){var d=[-2,-1,-1,1,1,2,3][Math.floor(rnd()*7)];
+    dir=((dir+d)%8+8)%8;return dir;}
+  function tap(bar,bt){notes.push({t:(bar*4+bt)*beat,type:'tap',
+    dir:stepDir(),judged:null});}
+  function touch(bar,bt){
+    var a=rnd()*Math.PI*2,r=0.38+rnd()*0.28;
+    notes.push({t:(bar*4+bt)*beat,type:'touch',
+      x:Math.cos(a)*r,y:Math.sin(a)*r,judged:null});}
+  var bar;
+  for(bar=1;bar<4;bar++){tap(bar,0);tap(bar,2);}          /* intro */
+  for(bar=4;bar<12;bar++){                                /* verse */
+    tap(bar,0);tap(bar,1);tap(bar,2);tap(bar,3);
+    if(bar%2===1)tap(bar,3.5);}
+  for(bar=12;bar<20;bar++){                               /* touch section */
+    tap(bar,0);touch(bar,1);tap(bar,2);touch(bar,3);
+    if(bar%2===0)tap(bar,1.5);else tap(bar,3.5);}
+  for(bar=20;bar<28;bar++){                               /* chorus */
+    tap(bar,0);tap(bar,0.5);tap(bar,1);tap(bar,2);
+    tap(bar,2.5);tap(bar,3);
+    if(bar%4===3){var d0=dir;notes.push({t:(bar*4+3.5)*beat,
+      type:'tap',dir:(d0+4)%8,judged:null});tap(bar,3.5);}}
+  for(bar=28;bar<36;bar++){                               /* bridge */
+    tap(bar,0);touch(bar,0.5);tap(bar,1.5);touch(bar,2);
+    tap(bar,3);if(bar%2===1)tap(bar,3.75);}
+  for(bar=36;bar<40;bar++){                               /* finale */
+    tap(bar,0);tap(bar,0.5);tap(bar,1);tap(bar,1.5);
+    tap(bar,2);tap(bar,3);touch(bar,3.5);}
+  notes.sort(function(a,b){return a.t-b.t;});
+  return notes;
+}
+function maiNoteXY(n){
+  if(n.type==='touch')return {x:n.x,y:n.y};
+  var a=(90-n.dir*45)*Math.PI/180;
+  return {x:Math.cos(a)*0.88,y:Math.sin(a)*0.88};
+}
+function maiSongAudio(){
+  if(!coinAudio)coinAudio=new (window.AudioContext||
+    window.webkitAudioContext)();
+  if(coinAudio.state==='suspended')coinAudio.resume();
+  return coinAudio;
+}
+/* original composition: Am - F - C - G family progression,
+   A-minor pentatonic lead phrase, synth bass + drums */
+var MAI_CHORDS=[[110,261.63,329.63,440],[87.31,174.61,220,349.23],
+  [130.81,261.63,329.63,392],[98,196,246.94,392],
+  [82.41,164.81,246.94,329.63],[87.31,174.61,220,349.23],
+  [98,196,246.94,392],[110,261.63,329.63,440]];
+var MAI_LEAD=[0,-1,3,-1,5,-1,3,2, 0,-1,-1,3,5,7,5,3,
+              8,-1,7,5,3,-1,2,3, 5,-1,3,2,0,-1,-1,-1];
+var MAI_SCALE=[440,523.25,587.33,659.25,783.99,880,1046.5,1174.7,1318.5];
+function maiTone(ctx,dest,freq,t,dur,type,vol,slideTo){
+  var o=ctx.createOscillator(),g=ctx.createGain();
+  o.type=type;o.frequency.setValueAtTime(freq,t);
+  if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(vol,t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+  o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+0.05);
+}
+function maiNoise(ctx,dest,t,dur,vol,filterFreq,type){
+  var len=Math.max(1,(dur*ctx.sampleRate)|0);
+  var buf=ctx.createBuffer(1,len,ctx.sampleRate);
+  var d=buf.getChannelData(0);
+  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  var src=ctx.createBufferSource();src.buffer=buf;
+  var f=ctx.createBiquadFilter();f.type=type||'highpass';
+  f.frequency.value=filterFreq;
+  var g=ctx.createGain();g.gain.setValueAtTime(vol,t);
+  g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+  src.connect(f);f.connect(g);g.connect(dest);src.start(t);
+}
+function maiScheduleStep(s,step){
+  var ctx=s.ctx,beat=MAI_SONG.beat,stepDur=beat/4;
+  var t=s.startTime+step*stepDur;
+  var bar=(step/16)|0,st=step%16;
+  var chord=MAI_CHORDS[((bar/2)|0)%MAI_CHORDS.length];
+  var chorus=bar>=20;
+  if(st%4===0)maiTone(ctx,s.master,150,t,0.16,'sine',0.55,48); /* kick */
+  if(st===4||st===12)maiNoise(ctx,s.master,t,0.14,0.20,1400,'bandpass'); /* snare */
+  if(st%2===0)maiNoise(ctx,s.master,t,0.04,st%4===2?0.10:0.05,7000); /* hat */
+  if(st%2===0){ /* bass eighth notes, root / octave */
+    var bf=chord[0]*(st%8===6?2:1);
+    maiTone(ctx,s.master,bf,t,stepDur*1.8,'sawtooth',0.11);
+    maiTone(ctx,s.master,bf/2,t,stepDur*1.8,'sine',0.16);}
+  if(bar>=1){ /* lead phrase, two-bar loop with variation */
+    var li=MAI_LEAD[(bar%2)*16+st];
+    if(li>=0){
+      var f=MAI_SCALE[li]*(chorus&&bar>=36?2:1);
+      maiTone(ctx,s.master,f,t,stepDur*1.9,'square',0.055);
+      maiTone(ctx,s.master,f*2,t,stepDur*1.2,'sine',0.028);}}
+  if(chorus&&st%2===1){ /* arp sparkle in the chorus */
+    var af=chord[1+(st>>1)%3]*2;
+    maiTone(ctx,s.master,af,t,stepDur*0.9,'triangle',0.035);}
+  if(st===0&&bar%2===0){ /* pad chord every two bars */
+    for(var i=1;i<4;i++)
+      maiTone(ctx,s.master,chord[i],t,beat*8,'triangle',0.022);}
+}
+function maiSongStart(o,side){
+  maiSongStop(true);
+  var ctx=maiSongAudio();
+  var master=ctx.createGain();master.gain.value=0.85;
+  var comp=ctx.createDynamicsCompressor();
+  master.connect(comp);comp.connect(ctx.destination);
+  var notes=maiChartBuild();
+  maiSong={o:o,side:side,ctx:ctx,master:master,notes:notes,
+    state:'count',startTime:ctx.currentTime+MAI_SONG.beat*4+0.15,
+    step:0,timer:null,score:0,combo:0,maxCombo:0,
+    counts:{perfect:0,great:0,good:0,miss:0},
+    judged:0,weighted:0,judgeText:'',judgeAt:0,mesh:null,origMap:null,
+    cv:null,tex:null};
+  /* count-in clicks on the four beats before the song */
+  for(var i=0;i<4;i++)
+    maiTone(ctx,master,i===3?1568:1046,
+      maiSong.startTime-MAI_SONG.beat*(4-i),0.09,'sine',0.16);
+  maiSong.timer=setInterval(function(){
+    if(!maiSong)return;
+    var ahead=maiSong.ctx.currentTime+0.14;
+    var stepDur=MAI_SONG.beat/4,total=MAI_SONG.bars*16;
+    while(maiSong.step<total&&
+        maiSong.startTime+maiSong.step*stepDur<ahead){
+      maiScheduleStep(maiSong,maiSong.step);maiSong.step++;}
+  },27);
+  /* dynamic picture on the played side's disc */
+  if(o.screenMesh){
+    var mesh=o.screenMesh.children.filter(function(m){
+      return m.name===side;})[0];
+    if(mesh){
+      maiSong.mesh=mesh;maiSong.origMap=mesh.material.map;
+      maiSong.cv=document.createElement('canvas');
+      maiSong.cv.width=maiSong.cv.height=512;
+      maiSong.tex=new THREE.CanvasTexture(maiSong.cv);
+      maiSong.tex.colorSpace=THREE.SRGBColorSpace;
+      mesh.material.map=maiSong.tex;mesh.material.needsUpdate=true;
+    }
+  }
+  document.getElementById('maiHud').style.display='block';
+  document.getElementById('maiResult').style.display='none';
+  maiSongDraw();maiSongHud();
+}
+function maiSongStop(silent){
+  if(!maiSong){
+    document.getElementById('maiHud').style.display='none';
+    document.getElementById('maiResult').style.display='none';
+    document.getElementById('maiCount').style.display='none';
+    return;
+  }
+  var s=maiSong;maiSong=null;
+  if(s.timer)clearInterval(s.timer);
+  try{s.master.gain.setTargetAtTime(0,s.ctx.currentTime,0.03);}catch(e){}
+  if(s.mesh&&s.origMap){s.mesh.material.map=s.origMap;
+    s.mesh.material.needsUpdate=true;}
+  if(s.tex)s.tex.dispose();
+  document.getElementById('maiHud').style.display='none';
+  document.getElementById('maiResult').style.display='none';
+  document.getElementById('maiCount').style.display='none';
+  document.getElementById('maiJudge').style.opacity='0';
+}
+function maiSongPos(){
+  return maiSong?maiSong.ctx.currentTime-maiSong.startTime:-99;
+}
+function maiSongAcc(){
+  if(!maiSong||!maiSong.judged)return 100;
+  return maiSong.weighted/maiSong.judged*100;
+}
+function maiSongShowJudge(text,color){
+  maiSong.judgeText=text;maiSong.judgeAt=performance.now();
+  var el=document.getElementById('maiJudge');
+  el.textContent=text;el.style.color=color;el.style.opacity='1';
+}
+function maiSongApplyJudge(kind){
+  var s=maiSong;s.counts[kind]++;s.judged++;
+  var w={perfect:1,great:0.8,good:0.5,miss:0}[kind];
+  s.weighted+=w;
+  s.score=Math.round(1000000*s.weighted/s.notes.length);
+  if(kind==='miss'){s.combo=0;
+    maiSongShowJudge('MISS','#9aa3b8');}
+  else{s.combo++;s.maxCombo=Math.max(s.maxCombo,s.combo);
+    maiSongShowJudge(kind.toUpperCase(),
+      kind==='perfect'?'#ffd23e':kind==='great'?'#5fe08a':'#37c8e8');}
+  maiSongHud();
+}
+/* Click judgement: nearest note inside the timing window whose
+   spot matches the tap (tap = direction sector near the ring,
+   touch = inside its circle). Returns the judgement or ''. */
+function maiSongJudge(u,v){
+  if(!maiSong||maiSong.state!=='playing')return '';
+  var pos=maiSongPos(),best=null,bestCost=1e9;
+  var tapAng=Math.atan2(v,u),tapRad=Math.hypot(u,v);
+  for(var i=0;i<maiSong.notes.length;i++){
+    var n=maiSong.notes[i];
+    if(n.judged)continue;
+    var dt=pos-n.t;
+    if(dt>MAI_JUDGE.good)continue;
+    if(dt<-MAI_JUDGE.good)break;
+    var cost=Math.abs(dt);
+    if(n.type==='tap'){
+      var na=(90-n.dir*45)*Math.PI/180;
+      var da=Math.abs(((tapAng-na+Math.PI*3)%(Math.PI*2))-Math.PI);
+      if(da>0.55||tapRad<0.40)continue;
+      cost+=da*0.05;
+    }else{
+      var dd=Math.hypot(u-n.x,v-n.y);
+      if(dd>0.42)continue;
+      cost+=dd*0.05;
+    }
+    if(cost<bestCost){bestCost=cost;best=n;}
+  }
+  if(!best)return '';
+  var adt=Math.abs(pos-best.t);
+  var kind=adt<=MAI_JUDGE.perfect?'perfect':
+    adt<=MAI_JUDGE.great?'great':'good';
+  best.judged=kind;maiSongApplyJudge(kind);
+  return kind;
+}
+function maiSongHud(){
+  if(!maiSong)return;
+  document.getElementById('maiScore').textContent=
+    ('0000000'+maiSong.score).slice(-7);
+  document.getElementById('maiCombo').textContent=
+    maiSong.combo>1?maiSong.combo+' COMBO':'';
+  document.getElementById('maiAcc').textContent=
+    maiSongAcc().toFixed(2)+'%';
+}
+function maiSongDraw(){
+  var s=maiSong;if(!s||!s.cv)return;
+  var g=s.cv.getContext('2d'),cx=256,cy=256,R=238,pos=maiSongPos();
+  var grad=g.createRadialGradient(cx,cy,30,cx,cy,R);
+  grad.addColorStop(0,'#1a2150');grad.addColorStop(1,'#0a0e24');
+  g.fillStyle=grad;g.beginPath();g.arc(cx,cy,R+14,0,7);g.fill();
+  var cols=['#ff5fa8','#37c8e8','#ffd23e','#5fe08a',
+            '#ff7a3c','#9a6bff','#ff5fa8','#37c8e8'];
+  var i,a;
+  for(i=0;i<8;i++){ /* lanes to the button ring */
+    a=(90-i*45)*Math.PI/180;
+    g.strokeStyle=i%2?'rgba(255,95,168,.35)':'rgba(55,200,232,.35)';
+    g.lineWidth=10;g.beginPath();
+    g.moveTo(cx+Math.cos(a)*34,cy-Math.sin(a)*34);
+    g.lineTo(cx+Math.cos(a)*R*0.88,cy-Math.sin(a)*R*0.88);
+    g.stroke();
+    g.fillStyle='rgba(255,255,255,.16)';g.beginPath();
+    g.arc(cx+Math.cos(a)*R*0.88,cy-Math.sin(a)*R*0.88,17,0,7);g.fill();}
+  g.strokeStyle='#ff8fd8';g.lineWidth=7;g.beginPath();
+  g.arc(cx,cy,R*0.88,0,7);g.stroke();
+  g.strokeStyle='rgba(120,220,255,.7)';g.lineWidth=4;g.beginPath();
+  g.arc(cx,cy,R*0.97,0,7);g.stroke();
+  /* song progress arc */
+  if(pos>0){g.strokeStyle='#ffd23e';g.lineWidth=6;g.beginPath();
+    g.arc(cx,cy,R*0.97,-Math.PI/2,
+      -Math.PI/2+Math.PI*2*Math.min(1,pos/MAI_SONG.duration));
+    g.stroke();}
+  var approach=1.35;
+  for(i=0;i<s.notes.length;i++){
+    var n=s.notes[i];
+    if(n.judged)continue;
+    var remain=n.t-pos;
+    if(remain>approach)break;
+    if(remain<-MAI_JUDGE.good)continue;
+    var p=1-remain/approach;
+    if(n.type==='tap'){
+      a=(90-n.dir*45)*Math.PI/180;
+      var rr=34+p*(R*0.88-34);
+      var x=cx+Math.cos(a)*rr,y=cy-Math.sin(a)*rr;
+      var rad=11+p*13;
+      g.fillStyle=cols[n.dir];g.beginPath();g.arc(x,y,rad,0,7);g.fill();
+      g.fillStyle='rgba(255,255,255,.9)';g.beginPath();
+      g.arc(x-rad*0.3,y-rad*0.3,rad*0.36,0,7);g.fill();
+      g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();
+      g.arc(x,y,rad,0,7);g.stroke();
+    }else{
+      var tx=cx+n.x*R,ty=cy-n.y*R;
+      g.fillStyle='rgba(95,224,138,.30)';g.beginPath();
+      g.arc(tx,ty,34,0,7);g.fill();
+      g.strokeStyle='#5fe08a';g.lineWidth=5;g.beginPath();
+      g.arc(tx,ty,34,0,7);g.stroke();
+      g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=4;
+      g.beginPath();g.arc(tx,ty,34+(1-p)*52,0,7);g.stroke();
+      g.fillStyle='#fff';g.beginPath();g.arc(tx,ty,7,0,7);g.fill();
+    }
+  }
+  /* centre combo / countdown */
+  g.textAlign='center';g.textBaseline='middle';
+  if(s.state==='count'){
+    var num=Math.max(1,Math.ceil(-pos/MAI_SONG.beat));
+    g.fillStyle='#fff';g.font='900 92px system-ui,sans-serif';
+    g.fillText(num,cx,cy-16);
+    g.font='800 30px system-ui,sans-serif';g.fillStyle='#ffd7ec';
+    g.fillText('READY',cx,cy+58);
+  }else if(s.state==='result'){
+    g.fillStyle='#ffd23e';g.font='900 64px system-ui,sans-serif';
+    g.fillText('CLEAR!',cx,cy);
+  }else{
+    g.fillStyle='rgba(10,14,36,.85)';g.beginPath();
+    g.arc(cx,cy,46,0,7);g.fill();
+    g.strokeStyle='#ffd23e';g.lineWidth=4;g.stroke();
+    g.fillStyle='#fff';g.font='900 40px system-ui,sans-serif';
+    g.fillText(s.combo,cx,cy+2);
+  }
+  g.font='800 21px system-ui,sans-serif';g.fillStyle='rgba(255,215,236,.9)';
+  g.fillText(MAI_SONG.title,cx,cy+R*0.72);
+  if(s.tex)s.tex.needsUpdate=true;
+}
+function maiSongFinish(){
+  var s=maiSong;if(!s)return;
+  s.state='result';
+  if(s.timer)clearInterval(s.timer);
+  var acc=maiSongAcc();
+  var grade=acc>=95?'S':acc>=90?'A':acc>=80?'B':acc>=70?'C':'D';
+  document.getElementById('maiResGrade').textContent=grade;
+  document.getElementById('maiResScore').textContent=
+    ('0000000'+s.score).slice(-7);
+  document.getElementById('maiResAcc').textContent=acc.toFixed(2)+'%';
+  document.getElementById('maiResCombo').textContent=s.maxCombo;
+  document.getElementById('maiResCounts').textContent=
+    'PERFECT '+s.counts.perfect+'　GREAT '+s.counts.great+
+    '　GOOD '+s.counts.good+'　MISS '+s.counts.miss;
+  document.getElementById('maiResult').style.display='flex';
+  document.getElementById('maiCount').style.display='none';
+  maiSongDraw();
+}
+function maiSongUpdate(){
+  var s=maiSong;if(!s)return;
+  var pos=maiSongPos();
+  var countEl=document.getElementById('maiCount');
+  if(s.state==='count'){
+    if(pos>=0){s.state='playing';countEl.style.display='none';}
+    else{
+      countEl.style.display='block';
+      countEl.textContent=Math.max(1,Math.ceil(-pos/MAI_SONG.beat));
+    }
+  }
+  if(s.state==='playing'){
+    for(var i=0;i<s.notes.length;i++){
+      var n=s.notes[i];
+      if(n.t-pos>0)break;
+      if(!n.judged&&pos-n.t>MAI_JUDGE.good){
+        n.judged='miss';maiSongApplyJudge('miss');}
+    }
+    if(pos>MAI_SONG.duration+0.6)maiSongFinish();
+  }
+  if(s.judgeText&&performance.now()-s.judgeAt>650){
+    document.getElementById('maiJudge').style.opacity='0';
+    s.judgeText='';
+  }
+  /* dynamic disc texture at ~30fps: plenty for note motion,
+     avoids a 512px canvas upload every rendered frame */
+  var nowMs=performance.now();
+  if(!s.lastDraw||nowMs-s.lastDraw>=33){
+    s.lastDraw=nowMs;maiSongDraw();}
+}
+document.getElementById('maiResLeave').addEventListener('click',
+  function(){stopPlay();});
+
+
 /* ---- maimai first-person tap play (v0.9.5) ----
    Starting maimai cuts to first person at the stand: camera at
    head height facing the twin round screens, plush view-model
@@ -2943,6 +3343,7 @@ function maiThrowHand(side,target,hit,u,v){
 }
 function maiTap(clientX,clientY){
   if(!maiFP.active||!maiFP.o)return;
+  if(maiSong&&maiSong.state==='result')return;
   var ndc=new THREE.Vector2(
     (clientX/window.innerWidth)*2-1,
     -(clientY/window.innerHeight)*2+1);
@@ -2962,6 +3363,8 @@ function maiTap(clientX,clientY){
   var hit=Math.hypot(relLat,upOff)<=g.radius*1.06;
   relLat=Math.max(-g.radius,Math.min(g.radius,relLat));
   upOff=Math.max(-g.radius,Math.min(g.radius,upOff));
+  var judged=maiSongJudge(relLat/g.radius,upOff/g.radius);
+  hit=judged?true:(maiSong?false:hit);
   var target=g.origin.clone()
     .addScaledVector(g.lat,g.centerLat+relLat)
     .addScaledVector(g.planeUp,upOff)
@@ -2973,6 +3376,8 @@ function maiTapNorm(side,u,v){
   u=Math.max(-1,Math.min(1,u));v=Math.max(-1,Math.min(1,v));
   var g=maiScreenGeom(maiFP.o,maiFP.side);
   var hit=Math.hypot(u*g.radius,v*g.radius)<=g.radius*1.06;
+  var judged=maiSongJudge(u,v);
+  hit=judged?true:(maiSong?false:hit);
   maiThrowHand(side,maiTargetFromNorm(maiFP.o,u,v,maiFP.side),hit,u,v);
 }
 function enterMaimaiFP(o,side){
@@ -2984,11 +3389,13 @@ function enterMaimaiFP(o,side){
   maiFP.hands.L.anim=null;maiFP.hands.R.anim=null;
   joyVec.x=joyVec.y=0;
   document.body.classList.add('maimaiFP');
+  maiSongStart(o,maiFP.side); /* v0.10: countdown into the song */
   if(localAvatar.model)localAvatar.model.visible=false;
   mpSelfName.visible=false;mpSelfBubble.visible=false;
   updateRidePrompt();
 }
 function exitMaimaiFP(){
+  maiSongStop(); /* mid-song exit: no result screen */
   maiFP.active=false;
   maiFP.fromPos=camera.position.clone();
   var dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
@@ -3050,6 +3457,7 @@ function maiUpdateArms(now,dt){
 }
 /* Returns true while the FP camera owns the frame. */
 function updateMaimaiFP(dt,now){
+  maiSongUpdate();
   maiUpdateRings(now);
   if(!maiFP.active&&maiFP.blend<=0)return false;
   var maiDt=maiFP.lastNow?Math.min(0.25,(now-maiFP.lastNow)/1000):dt;
@@ -3329,7 +3737,7 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.9.7',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -3377,6 +3785,20 @@ window.__store1={version:'v0.9.7',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     handR:maiFP.hands.R.pos.toArray().map(function(n){return +n.toFixed(2);}),
     rings:maiFP.rings.length};},
   maiTap:function(side,u,v){maiTapNorm(side,u,v);},
+  get maiSong(){if(!maiSong)return null;
+    var pos=maiSongPos(),next=null;
+    for(var i=0;i<maiSong.notes.length;i++){
+      var n=maiSong.notes[i];
+      if(!n.judged&&n.t>=pos-0.18){
+        var xy=maiNoteXY(n);
+        next={t:+n.t.toFixed(3),type:n.type,
+          u:+xy.x.toFixed(3),v:+xy.y.toFixed(3)};break;}}
+    return {state:maiSong.state,pos:+pos.toFixed(3),
+      duration:+MAI_SONG.duration.toFixed(2),bpm:MAI_SONG.bpm,
+      notes:maiSong.notes.length,score:maiSong.score,
+      combo:maiSong.combo,maxCombo:maiSong.maxCombo,
+      acc:+maiSongAcc().toFixed(2),
+      counts:Object.assign({},maiSong.counts),next:next};},
   wcDoors:function(){return wcDoors.map(function(w){
     return {label:w.def.label,target:w.target,
       amt:+w.amt.toFixed(2),loaded:w.loaded,
@@ -3387,7 +3809,7 @@ window.__store1={version:'v0.9.7',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.9.7 正式版] 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ maimai 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・maimai 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，maimai 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 1.40 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
+console.log('[靜音堂一號店 v0.10 正式版] maimai 一首歌原型（原創曲 NEON PUDDING、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ maimai 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・maimai 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，maimai 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 1.40 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>
