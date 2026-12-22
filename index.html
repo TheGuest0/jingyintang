@@ -622,9 +622,9 @@ var MODELS={
   'acrylic-partition-glb':{name:'透明隔音板',w:4.0,d:2.1,h:1.90,css:'#bfe0ea',
     file:'assets/acrylic-partition.glb',targetH:1.90,template:null},
   'ddr-glb':{name:'DDR',w:6,d:6,h:2.05,css:'#ffd23e',
-    file:'assets/ddr.glb',targetH:2.2,template:null},
+    file:'assets/ddr.glb',targetH:2.2,template:null,pad:{bodyLy:0.10,h:0.30}},
   'dancewalk-stepdoom-glb':{name:'dancewalk stepdoom',w:4.19,d:6.69,h:2.05,
-    css:'#ff4fd8',file:'assets/dancewalk-stepdoom.glb',targetH:2.05,template:null},
+    css:'#ff4fd8',file:'assets/dancewalk-stepdoom.glb',targetH:2.05,template:null,pad:{bodyLy:0.0,h:0.27}},
   'motadora-guitar-glb':{name:'MOTADORA 吉他版',w:6.8,d:3.8,h:2.26,
     css:'#ff7a3c',file:'assets/motadora-guitar.glb',targetH:2.26,template:null},
   'motadora-drum-glb':{name:'MOTADORA 鼓機版',w:6.85,d:4.81,h:2.26,
@@ -1184,7 +1184,7 @@ var avatar=localAvatar.group; scene.add(avatar);
 /* ============ PLAYER STATE / COLLISION / INPUT ============
    heading/camYaw share one convention: 0 = facing north (-py),
    forward in plan coords = (sin(yaw), -cos(yaw)). */
-var player={px:42,py:88.5,heading:0,y:0,vy:0,grounded:true,speedSm:0}; /* spawn just inside the entrance */
+var player={px:42,py:88.5,heading:0,y:0,vy:0,grounded:true,speedSm:0,groundY:0}; /* spawn just inside the entrance */
 var camYaw=0,camPitch=0.34,camDist=5.2,camDistTarget=5.2,camDistAllowed=5.2;
 function collides(px,py,rad,ignoreObj){
   if(px<-18||px>116||py<-2||py>158)return true; /* world edge */
@@ -1216,11 +1216,28 @@ function collides(px,py,rad,ignoreObj){
     var a=-o.rot*Math.PI/180,ox=(px-o.px)*SX,oy=(py-o.py)*SZ;
     var lx=ox*Math.cos(a)-oy*Math.sin(a),ly=ox*Math.sin(a)+oy*Math.cos(a);
     var hw=def.w*o.scale*SX/2,hd=def.d*o.scale*SZ/2;
-    var qx=Math.max(-hw,Math.min(lx,hw)),qy=Math.max(-hd,Math.min(ly,hd));
+    /* v0.9.1 pad machines (DDR/dancewalk): only the cabinet body
+       (back part, ly<=bodyLy) collides; the pad/floor in front
+       (ly>bodyLy, front is +ly) is a walkable platform. */
+    var frontLy=def.pad?def.pad.bodyLy:hd;
+    var qx=Math.max(-hw,Math.min(lx,hw)),qy=Math.max(-hd,Math.min(ly,frontLy));
     var ddx=lx-qx,ddy=ly-qy;
     if(ddx*ddx+ddy*ddy<rr*rr)return true;
   }
   return false;
+}
+/* Height of a walkable pad platform under a plan position
+   (DDR arrow pad / dancewalk LED floor), 0 elsewhere. */
+function platformHeightAt(px,py){
+  for(var j=0;j<OBJECTS.length;j++){
+    var o=OBJECTS[j],def=MODELS[o.model];
+    if(!def||!def.pad)continue;
+    var a=-o.rot*Math.PI/180,ox=(px-o.px)*SX,oy=(py-o.py)*SZ;
+    var lx=ox*Math.cos(a)-oy*Math.sin(a),ly=ox*Math.sin(a)+oy*Math.cos(a);
+    var hw=def.w*o.scale*SX/2,hd=def.d*o.scale*SZ/2;
+    if(Math.abs(lx)<=hw&&ly>=def.pad.bodyLy&&ly<=hd)return def.pad.h;
+  }
+  return 0;
 }
 function tryMove(dx,dy){
   if(!collides(player.px+dx,player.py))player.px+=dx;
@@ -1622,56 +1639,66 @@ function mpLog(nick,msg,sys){
 function mpTextSprite(w,h,scaleX,scaleY){
   var cv=document.createElement('canvas');cv.width=w;cv.height=h;
   var tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;
-  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:true,depthWrite:false}));
+  var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));
   sp.scale.set(scaleX,scaleY,1);sp.renderOrder=20;
   sp.userData={cv:cv,tex:tex};
   return sp;
 }
 function mpDrawName(sp,nick,colorCss){
+  /* Minecraft-style nameplate: square translucent black plate,
+     white text with hard shadow, no rounded bubble / outline */
   var cv=sp.userData.cv,c=cv.getContext('2d');
   c.clearRect(0,0,cv.width,cv.height);
-  c.font='800 40px "PingFang TC","Microsoft JhengHei",sans-serif';
-  var tw=Math.min(cv.width-24,c.measureText(nick).width+36);
-  var x=(cv.width-tw)/2;
-  c.fillStyle='rgba(8,12,26,.72)';
-  c.beginPath();c.roundRect(x,14,tw,52,26);c.fill();
-  c.strokeStyle=colorCss;c.lineWidth=3;c.stroke();
-  c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';
-  c.fillText(nick,cv.width/2,41,tw-20);
+  c.font='700 38px ui-monospace,"Courier New","PingFang TC","Microsoft JhengHei",monospace';
+  var tw=Math.min(cv.width-8,c.measureText(nick).width+18);
+  var x=(cv.width-tw)/2,y=(cv.height-48)/2;
+  c.fillStyle='rgba(0,0,0,.40)';
+  c.fillRect(x,y,tw,48);
+  c.textAlign='center';c.textBaseline='middle';
+  c.fillStyle='rgba(0,0,0,.55)';
+  c.fillText(nick,cv.width/2+3,cv.height/2+3,tw-12);
+  c.fillStyle='#fff';
+  c.fillText(nick,cv.width/2,cv.height/2,tw-12);
   sp.userData.tex.needsUpdate=true;
 }
 function mpDrawBubble(sp,msg){
+  /* Minecraft-style chat line above the nameplate: square
+     translucent black plate, white shadowed text, no tail */
   var cv=sp.userData.cv,c=cv.getContext('2d');
   c.clearRect(0,0,cv.width,cv.height);
-  c.font='600 34px "PingFang TC","Microsoft JhengHei",sans-serif';
+  c.font='700 32px ui-monospace,"Courier New","PingFang TC","Microsoft JhengHei",monospace';
   var lines=[],line='';
   for(var i=0;i<msg.length&&lines.length<3;i++){
     line+=msg[i];
-    if(c.measureText(line).width>cv.width-56||i===msg.length-1){lines.push(line);line='';}
+    if(c.measureText(line).width>cv.width-40||i===msg.length-1){lines.push(line);line='';}
   }
-  var bh=lines.length*44+30,bw=0;
+  var bh=lines.length*40+16,bw=0;
   lines.forEach(function(l){bw=Math.max(bw,c.measureText(l).width);});
-  bw=Math.min(cv.width-16,bw+44);
-  var x=(cv.width-bw)/2,y=cv.height-bh-18;
-  c.fillStyle='rgba(255,255,255,.94)';
-  c.beginPath();c.roundRect(x,y,bw,bh,18);c.fill();
-  c.beginPath();c.moveTo(cv.width/2-12,cv.height-20);c.lineTo(cv.width/2+12,cv.height-20);
-  c.lineTo(cv.width/2,cv.height-2);c.closePath();c.fill();
-  c.fillStyle='#1c2438';c.textAlign='center';c.textBaseline='middle';
-  lines.forEach(function(l,i){c.fillText(l,cv.width/2,y+32+i*44,bw-24);});
+  bw=Math.min(cv.width-8,bw+22);
+  var x=(cv.width-bw)/2,y=cv.height-bh-6;
+  c.fillStyle='rgba(0,0,0,.40)';
+  c.fillRect(x,y,bw,bh);
+  c.textAlign='center';c.textBaseline='middle';
+  lines.forEach(function(l,i){
+    c.fillStyle='rgba(0,0,0,.55)';
+    c.fillText(l,cv.width/2+3,y+28+i*40,bw-14);
+    c.fillStyle='#fff';
+    c.fillText(l,cv.width/2,y+25+i*40,bw-14);
+  });
+  sp.material.opacity=1;
   sp.userData.tex.needsUpdate=true;
 }
-var mpSelfName=mpTextSprite(320,80,1.7,0.43);
+var mpSelfName=mpTextSprite(320,80,1.35,0.34);
 mpSelfName.position.y=2.3;scene.add(mpSelfName);
 mpDrawName(mpSelfName,mpNick,'#ff8fd8');
-var mpSelfBubble=mpTextSprite(384,160,2.0,0.83);
+var mpSelfBubble=mpTextSprite(384,160,1.8,0.75);
 mpSelfBubble.position.y=2.72;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
 var mpSelfBubbleUntil=0;
 function mpShowBubble(remote,msg){
   var sp=remote?remote.bubble:mpSelfBubble;
   mpDrawBubble(sp,msg);sp.visible=true;
-  if(remote)remote.bubbleUntil=performance.now()+4200;
-  else mpSelfBubbleUntil=performance.now()+4200;
+  if(remote)remote.bubbleUntil=performance.now()+6000;
+  else mpSelfBubbleUntil=performance.now()+6000;
 }
 /* ---- MQTT 3.1.1 最小封包編解碼 ---- */
 var mpEnc=new TextEncoder(),mpDec=new TextDecoder();
@@ -1756,9 +1783,9 @@ function mpSpawnRemote(msg){
   av.group.position.set(X(msg.x||42),msg.y||0,Z(msg.z||88.5));
   av.group.rotation.y=Math.PI-(msg.f||0);
   scene.add(av.group);
-  var name=mpTextSprite(320,80,1.7,0.43);name.position.y=2.3;av.group.add(name);
+  var name=mpTextSprite(320,80,1.35,0.34);name.position.y=2.3;av.group.add(name);
   mpDrawName(name,msg.n||'小人','#8fd4ff');
-  var bubble=mpTextSprite(384,160,2.0,0.83);bubble.position.y=2.72;
+  var bubble=mpTextSprite(384,160,1.8,0.75);bubble.position.y=2.72;
   bubble.visible=false;av.group.add(bubble);
   var r={id:msg.id,nick:msg.n||'小人',av:av,name:name,bubble:bubble,bubbleUntil:0,
     px:msg.x||42,py:msg.z||88.5,y:msg.y||0,heading:msg.f||0,
@@ -1857,12 +1884,16 @@ function mpAnimateRemote(r,t,dt){
   if(moving)r.phase+=dt*Math.max(1,r.sp)*2.1;
   animateAvatar(r.av,r.phase,r.blend,r.ground?0:1,t*1000,r.y);
   r.av.group.rotation.y=Math.PI-r.heading+(r.av.emoteRot||0);
-  if(r.bubble.visible&&performance.now()>r.bubbleUntil)r.bubble.visible=false;
+  if(r.bubble.visible){var rb=r.bubbleUntil-performance.now();
+    if(rb<=0)r.bubble.visible=false;
+    else r.bubble.material.opacity=Math.min(1,rb/600);}
 }
 function mpTick(t,dt){
   mpSelfName.position.set(X(player.px),player.y+2.3,Z(player.py));
   mpSelfBubble.position.set(X(player.px),player.y+2.72,Z(player.py));
-  if(mpSelfBubble.visible&&performance.now()>mpSelfBubbleUntil)mpSelfBubble.visible=false;
+  if(mpSelfBubble.visible){var sb=mpSelfBubbleUntil-performance.now();
+    if(sb<=0)mpSelfBubble.visible=false;
+    else mpSelfBubble.material.opacity=Math.min(1,sb/600);}
   if(mpReady){
     mpPubTimer+=dt;mpPingTimer+=dt;
     if(mpPubTimer>=0.1){mpPubTimer=0;mpPublish(mpStatePayload());} /* 10Hz */
@@ -2055,7 +2086,7 @@ function exitVehicle(){
     var ny=v.py+(ry*spots[i][0]+fy*spots[i][1])/SZ;
     if(!collides(nx,ny)){player.px=nx;player.py=ny;break;}
   }
-  riding=null;localAvatar.sit=null;localAvatar.group.scale.setScalar(1);player.y=0;player.grounded=true;
+  riding=null;localAvatar.sit=null;localAvatar.group.scale.setScalar(1);player.y=0;player.groundY=0;player.grounded=true;
   camDistTarget=5.2;camPos=null;
   if(typeof mpPublish==='function')mpPublish(mpStatePayload());
 }
@@ -2170,8 +2201,56 @@ function startPlay(o){
 }
 function stopPlay(){
   if(!playing)return;
+  var o=playing.o,info=playStandInfo(o);
   playing=null;localAvatar.play=null;
+  /* v0.9.1: dance pads (DDR/dancewalk) stand ON the pad inside
+     the cabinet collision OBB, so ending play left the player
+     overlapping the cabinet and tryMove rejected every step --
+     stuck in the model. On exit, if the current spot collides
+     (pad stands, or a fallback stand that ended up overlapping),
+     step back to the nearest clear spot in front of the cabinet.
+     Candidates go from just clear of the footprint outward and
+     sideways; the segment back out must not cross a wall or a
+     neighbouring cabinet (the played cabinet itself is ignored,
+     walking off its pad is the whole point). */
+  if(info&&collides(player.px,player.py)){
+    var def=MODELS[o.model];
+    var halfD=def?def.d*o.scale*SZ/2:0.8;
+    var fx=info.fx,fy=info.fy,rx=fy,ry=-fx,bl=info.lat||0;
+    var gaps=[0.55,0.8,1.1,1.5,2.0,2.6];
+    var lats=[bl,bl+0.5,bl-0.5,bl+1.0,bl-1.0,bl+1.6,bl-1.6];
+    var done=false;
+    for(var gi=0;gi<gaps.length&&!done;gi++){
+      for(var li=0;li<lats.length&&!done;li++){
+        var d=halfD+gaps[gi],lat=lats[li];
+        var nx=o.px+(fx*d+rx*lat)/SX,ny=o.py+(fy*d+ry*lat)/SZ;
+        if(collides(nx,ny))continue;
+        var blocked=false;
+        for(var t=0.2;t<1;t+=0.2){
+          var sx=player.px+(nx-player.px)*t,
+              sy=player.py+(ny-player.py)*t;
+          if(collides(sx,sy,null,o)){blocked=true;break;}
+        }
+        if(blocked)continue;
+        player.px=nx;player.py=ny;done=true;
+      }
+    }
+    camPos=null;
+  }
   if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+}
+/* Safety net: never leave the player embedded in a collider
+   outside play/ride (e.g. a stand fallback). Move to the
+   nearest clear spot within 1.2m. */
+function unstickPlayer(){
+  if(playing||riding||!collides(player.px,player.py))return;
+  for(var r=0.1;r<=1.21;r+=0.1){
+    for(var k=0;k<16;k++){
+      var a=k*Math.PI/8;
+      var nx=player.px+Math.cos(a)*r/SX,ny=player.py+Math.sin(a)*r/SZ;
+      if(!collides(nx,ny)){player.px=nx;player.py=ny;camPos=null;return;}
+    }
+  }
 }
 function togglePlay(){
   if(playing){stopPlay();return;}
@@ -2284,6 +2363,7 @@ function frame(now){
   var moving=Math.hypot(mvx,mvy)>0.08;
   if(playing&&(Math.abs(f)>0.08||Math.abs(r)>0.08||!player.grounded))
     stopPlay();
+  unstickPlayer();
   if(riding){
     updateDriving(dt,f,r);
     moving=false;
@@ -2295,15 +2375,22 @@ function frame(now){
   }
   moveBlend+= ((moving?1:0)-moveBlend)*Math.min(1,dt*8);
   player.speedSm+=(((moving?speedM*Math.min(1,len):0))-player.speedSm)*Math.min(1,dt*8);
-  /* jump physics: gravity, land back on the floor */
+  /* walkable pads: ground height follows the pad surface,
+     smoothed so stepping on/off is a small step, not a pop */
+  if(!riding){
+    var gy=platformHeightAt(player.px,player.py);
+    player.groundY+=(gy-player.groundY)*Math.min(1,dt*10);
+    if(player.grounded)player.y=player.groundY;
+  }
+  /* jump physics: gravity, land back on the floor/pad */
   if(!player.grounded&&!riding){
     player.vy-=22*dt; player.y+=player.vy*dt;
-    if(player.y<=0){player.y=0;player.vy=0;player.grounded=true;}
+    if(player.y<=player.groundY){player.y=player.groundY;player.vy=0;player.grounded=true;}
   }
   /* avatar transform + walk/idle animation */
   avatar.position.set(X(player.px),player.y,Z(player.py));
   var airK=player.grounded?0:1;
-  animateAvatar(localAvatar,walkPhase,moveBlend,airK,now,player.y);
+  animateAvatar(localAvatar,walkPhase,moveBlend,airK,now,Math.max(0,player.y-player.groundY));
   avatar.rotation.y=Math.PI-player.heading+(localAvatar.emoteRot||0);
   /* follow camera: free zoom (wheel/pinch, smoothed) + anti-clip.
      Desired distance eases toward camDistTarget; the actual
@@ -2338,20 +2425,20 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.9',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.9.1',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
   get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
   setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist){camDist=dist;camDistTarget=dist;}camPos=null;},
-  teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;camPos=null;},
-  collides:collides,vehicles:VEHICLES,vehCollides:function(id,px,py,h){var v=VEHICLES.filter(function(x){return x.id===id;})[0];return vehicleCollides(v,px,py,h);},get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},mpReady:function(){return mpReady;},get gameMinutes(){return gameMinutes;},setGameTime:function(m){gameMinutes=((m%1440)+1440)%1440;applyDayNight();},emote:function(id){triggerEmote(id);},get emoteId(){return localAvatar.emoteId||0;},
+  teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;player.groundY=platformHeightAt(px,py);if(player.grounded)player.y=player.groundY;camPos=null;},
+  collides:collides,vehicles:VEHICLES,vehCollides:function(id,px,py,h){var v=VEHICLES.filter(function(x){return x.id===id;})[0];return vehicleCollides(v,px,py,h);},get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},mpReady:function(){return mpReady;},get gameMinutes(){return gameMinutes;},setGameTime:function(m){gameMinutes=((m%1440)+1440)%1440;applyDayNight();},emote:function(id){triggerEmote(id);},chatBubble:function(t){mpShowBubble(null,t);},setNick:function(n){mpNick=n;mpDrawName(mpSelfName,mpNick,'#ff8fd8');},get emoteId(){return localAvatar.emoteId||0;},
   armPos:function(){if(!localAvatar.bones)return null;var o={};
     ['upper_armL','forearmL','upper_armR','forearmR','head'].forEach(function(k){
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.9 正式版] 掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・v12 佈局 34 件・載具可開進店裡・主角 2.0 公尺・動作與67');
+console.log('[靜音堂一號店 v0.9.1 正式版] DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・v12 佈局 34 件・載具可開進店裡・主角 2.0 公尺・動作與67');
 })();
 </script>
 </body>
