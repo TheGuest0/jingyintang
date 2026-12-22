@@ -101,6 +101,8 @@
   <button class="emoteItem" type="button" data-emote="3"><b>3</b>轉圈</button>
   <button class="emoteItem" type="button" data-emote="4"><b>4</b>67</button>
   <button class="emoteItem" type="button" data-emote="5"><b>5</b>跳舞</button>
+  <button class="emoteItem" type="button" data-emote="6"><b>6</b>鞠躬</button>
+  <button class="emoteItem" type="button" data-emote="7"><b>7</b>坐下</button>
 </div>
 <button id="rideBtn" type="button"></button>
 <div id="coinFly">🪙</div>
@@ -121,7 +123,7 @@ window.addEventListener('error',function(e){errBox.style.display='block';errBox.
    approx 228.7坪. Floor rect is 98.1 x 98 plan units. */
 var SX=27/98.1, SZ=28/98;
 var WALL_H=4.0;               /* ceiling height, metres (v10: 天花板 4m) */
-var RADIUS_M=0.34;            /* player collision radius, metres (2.0m hero) */
+var RADIUS_M=0.26;            /* player collision radius, metres (1.40m chibi) */
 var WALK_MS=3.36, FAST_MS=6.24;
 function X(px){return (px-50)*SX;}
 function Z(py){return (py-50)*SZ;}
@@ -719,9 +721,10 @@ fetch('assets/interior-door.glb').then(function(r){
 });
 
 
-/* ============ FIXED CABINETS (v18 layout, uncompressed GLB) ============
-   The user's 44-object layout from test v18 (pasted 2026-12-22 15:02),
-   walls from test v18 (pasted 2026-12-22 15:40, 37 walls),
+/* ============ FIXED CABINETS (v20 layout, uncompressed GLB) ============
+   The user's 45-object layout from test v20 (pasted 2026-12-22 16:30,
+   incl. stretched reception counter scaleX/scaleY), walls from
+   test v18 (pasted 2026-12-22 15:40, 37 walls),
    baked in verbatim (x/y/rot/scale). Only models actually placed ship.
    Loading is sequential so the page stays responsive; a failed model
    shows a clear error and is never replaced by a fake. */
@@ -757,7 +760,9 @@ var MODELS={
   'folding-table-glb':{name:'折疊桌',w:6.6,d:2.8,h:0.741,css:'#d8d3c8',
     file:'assets/folding-table.glb',targetH:0.741,template:null},
   'bathroom-vanity-glb':{name:'浴室洗手台',w:3.3,d:1.9,h:1.95,css:'#bfe0ea',
-    file:'assets/bathroom-vanity.glb',targetH:1.95,template:null}
+    file:'assets/bathroom-vanity.glb',targetH:1.95,template:null},
+  'reception-counter-glb':{name:'實木櫃台',w:8.2,d:5.1,h:1.12,css:'#a9743f',
+    file:'assets/reception-counter.glb',targetH:1.12,template:null}
 };
 function mMat(c,rough,emis,emisI){
   return new THREE.MeshStandardMaterial({color:c,
@@ -813,17 +818,18 @@ var DEFAULT_OBJECTS=[
   {model:'folding-table-glb',x:32,y:78.5,rot:180,scale:1.4},
   {model:'plastic-stool-glb',x:49.5,y:18.5,rot:0,scale:1.75},
   {model:'plastic-stool-glb',x:34,y:74.5,rot:0,scale:1.75},
-  {model:'pc-workstation-glb',x:84,y:27.5,rot:120,scale:1.25}];
+  {model:'pc-workstation-glb',x:84,y:27.5,rot:120,scale:1.25},
+  {model:'reception-counter-glb',x:48.5,y:78.5,rot:90,scale:1.35,scaleX:2.229,scaleY:1.679}];
 var OBJECTS=[];
 var objectsGroup=new THREE.Group(); scene.add(objectsGroup);
 var objectsLoaded=0,objectsFailed=[];
 function applyObjTransform(o){
   o.group.position.set(X(o.px),0,Z(o.py));
   o.group.rotation.y=-o.rot*Math.PI/180;
-  o.group.scale.set(o.scale*SX/0.24,o.scale,o.scale*SZ/0.24);
+  o.group.scale.set(o.scale*(o.sx||1)*SX/0.24,o.scale,o.scale*(o.sy||1)*SZ/0.24); /* v20 scaleX/scaleY footprint stretch */
 }
 DEFAULT_OBJECTS.forEach(function(it){
-  var o={model:it.model,px:it.x,py:it.y,rot:it.rot,scale:it.scale,
+  var o={model:it.model,px:it.x,py:it.y,rot:it.rot,scale:it.scale,sx:it.scaleX||1,sy:it.scaleY||1,
     group:new THREE.Group()};
   OBJECTS.push(o); objectsGroup.add(o.group); applyObjTransform(o);
   var def=MODELS[it.model];
@@ -928,22 +934,24 @@ function drawObjectsMap(g,mx,my,scaleX,scale){
     g.rotate(o.rot*Math.PI/180);
     g.fillStyle=def.css;
     g.globalAlpha=(o.model==='acrylic-partition-glb')?0.55:0.92;
-    var w=def.w*o.scale*scaleX,d=def.d*o.scale*scale;
+    var w=def.w*o.scale*(o.sx||1)*scaleX,d=def.d*o.scale*(o.sy||1)*scale;
     g.fillRect(-w/2,-d/2,Math.max(2,w),Math.max(2,d));
     g.restore();
   });
   g.globalAlpha=1;
 }
 
-/* ============ PLAYER MODEL: 毛絨主角 (muse-character.glb) ============
-   User 2026-12-21: 主角改 2.0 公尺 -> scale 1.25 (1.60m -> ~2.0m tall); v0.2 scale 2.0 was too big.
-   Skinned GLB with 11 bones (hips/spine/head/arms/legs), rigid
-   binding, T-pose rest. Walk/idle/jump are procedural bone poses.
-   Lit only by the room lights (no attached light), blob shadow.
-   Remote players use the same hero, tinted per player. If the GLB
-   fails to load, the error shows inside the fullscreen map and no
-   fake model is substituted (blob shadow only). */
-var HERO_SCALE=1.25, heroTemplate=null, heroLoadFailed=false;
+/* ============ PLAYER MODEL: Q版連帽衫 (chibi-hoodie.glb) ============
+   User 2026-12-22 approved the coloured chibi hoodie character
+   as the player character (replacing the plush hero): 1.40m
+   tall at scale 1.0 (not enlarged), 29 bones, 10 GLB clips
+   (idle/walk/run/jump/wave/heart/spin/dance/bow/sit) driven by
+   an AnimationMixer per avatar; 67 and cabinet-play/riding
+   poses stay procedural on the new skeleton. Lit only by the
+   room lights, blob shadow. Remote players use the same model
+   with a tinted hoodie. Load failure shows in the map, no fake
+   substitute. */
+var HERO_SCALE=1.0, heroTemplate=null, heroClips=[], heroLoadFailed=false;
 var heroAvatars=[];
 function heroClone(tint){
   var root=THREE.SkeletonUtils.clone(heroTemplate);
@@ -955,11 +963,8 @@ function heroClone(tint){
       var mats=Array.isArray(o.material)?o.material:[o.material];
       var cloned=mats.map(function(m){
         var c=m.clone();
-        if(c.color){
-          if(c.name==='PlushFur')c.color.multiplyScalar(1.65);
-          else if(c.name==='FacePlate')c.color.multiplyScalar(1.3);
-          if(tint&&c.name==='PlushFur')c.color.multiply(new THREE.Color(tint));
-        }
+        if(c.color&&tint&&(c.name==='hoodie_cream'||c.name==='skirt_pink'))
+          c.color.multiply(new THREE.Color(tint));
         return c;});
       o.material=Array.isArray(o.material)?cloned:cloned[0];
     }
@@ -970,14 +975,14 @@ function collectBones(root){
   var bones={},rest={};
   root.traverse(function(o){
     if(o.isBone){var k=o.name.replace(/[^A-Za-z0-9_]/g,'');bones[k]=o;rest[k]=o.quaternion.clone();
-      if(o.name==='hips')rest.__hipsY=o.position.y;}
+      if(o.name==='Hips')rest.__hipsY=o.position.y;}
   });
   return {bones:bones,rest:rest};
 }
 function makeAvatar(pal){
   pal=pal||{};
   var group=new THREE.Group();
-  var blob=new THREE.Mesh(new THREE.CircleGeometry(0.43,28),
+  var blob=new THREE.Mesh(new THREE.CircleGeometry(0.32,28),
     new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.18,depthWrite:false}));
   blob.rotation.x=-Math.PI/2; blob.position.y=0.012; group.add(blob);
   var av={group:group,blob:blob,tint:pal.tint||null,model:null,bones:null,rest:null};
@@ -993,9 +998,17 @@ function attachHero(av){
   av.group.add(av.model);
   var cb=collectBones(av.model);
   av.bones=cb.bones;av.rest=cb.rest;
+  av.mixer=new THREE.AnimationMixer(av.model);
+  av.actions={};
+  heroClips.forEach(function(clip){
+    var act=av.mixer.clipAction(clip);
+    if(['jump','heart','spin','bow','sit'].indexOf(clip.name)>=0){
+      act.setLoop(THREE.LoopOnce,1);act.clampWhenFinished=true;}
+    av.actions[clip.name]=act;});
+  av.curClip=null;
 }
 function loadHero(){
-  fetch('assets/muse-character.glb').then(function(r){
+  fetch('assets/chibi-hoodie.glb').then(function(r){
     if(!r.ok)throw new Error('HTTP '+r.status);
     return r.arrayBuffer();
   }).then(function(buf){
@@ -1004,28 +1017,34 @@ function loadHero(){
     });
   }).then(function(gltf){
     heroTemplate=gltf.scene;
+    heroClips=gltf.animations||[];
     heroAvatars.forEach(attachHero);
   }).catch(function(err){
     heroLoadFailed=true;
     var el=document.getElementById('mapLoad');
     el.className='err';el.style.display='block';
-    el.textContent='主角模型載入失敗（assets/muse-character.glb）'+
+    el.textContent='玩家角色模型載入失敗（assets/chibi-hoodie.glb）'+
       ((err&&err.message)||err)+'。沒有放替代模型，重新整理可再試。';
   });
 }
 loadHero();
 var _q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_q3=new THREE.Quaternion(),
     _ax=new THREE.Vector3(1,0,0),_ay=new THREE.Vector3(0,1,0),_az=new THREE.Vector3(0,0,1);
+var BONE_MAP={'upper_arm.L':'UpperArm_L','upper_arm.R':'UpperArm_R',
+  'forearm.L':'LowerArm_L','forearm.R':'LowerArm_R',
+  'thigh.L':'Thigh_L','thigh.R':'Thigh_R','shin.L':'Shin_L','shin.R':'Shin_R',
+  spine:'Spine',head:'Head',hips:'Hips'};
 function bonePose(av,name,rx,rz,ry){
-  var k=name.replace(/[^A-Za-z0-9_]/g,'');
+  var k=(BONE_MAP[name]||name).replace(/[^A-Za-z0-9_]/g,'');
   var b=av.bones&&av.bones[k]; if(!b)return;
   b.quaternion.copy(av.rest[k]);
   if(ry){_q3.setFromAxisAngle(_ay,ry);b.quaternion.multiply(_q3);}
   if(rx){_q1.setFromAxisAngle(_ax,rx);b.quaternion.multiply(_q1);}
   if(rz){_q2.setFromAxisAngle(_az,rz);b.quaternion.multiply(_q2);}
 }
-/* ---- emotes （動作）: 1揮手 2比心 3轉圈 4=67 5跳舞 ---- */
-var EMOTE_DUR={1:2400,2:2600,3:1700,4:3000,5:3000};
+/* ---- emotes （動作）: 1揮手 2比心 3轉圈 4=67(程序) 5跳舞 6鞠躬 7坐下 ---- */
+var EMOTE_DUR={1:2400,2:2400,3:1500,4:3000,5:3000,6:1800,7:3200};
+var EMOTE_CLIP={1:'wave',2:'heart',3:'spin',5:'dance',6:'bow',7:'sit'};
 function playEmote(av,id,now){
   if(!EMOTE_DUR[id])return;
   av.emoteId=id;av.emoteStart=now||performance.now();av.emoteT=0;
@@ -1037,68 +1056,60 @@ function animateAvatar(av,phase,blend,airK,now,y){
   if(!av.bones)return;
   var t=now*0.001;
   var swing=Math.sin(phase)*blend;
-  var idle=Math.sin(t*1.8)*0.03*(1-blend);
-  /* arms: lower from T-pose (local X -1.18), swing fwd/back (local Z),
-     raise in the air */
-  var lower=-1.18+airK*0.85+idle;
-  bonePose(av,'upper_arm.L',lower,swing*0.55*(1-airK)+airK*0.35);
-  bonePose(av,'upper_arm.R',lower,-swing*0.55*(1-airK)+airK*0.35);
-  bonePose(av,'forearm.L',0,-0.25-blend*0.25*(0.5+0.5*Math.sin(phase))-airK*0.4);
-  bonePose(av,'forearm.R',0,-0.25-blend*0.25*(0.5-0.5*Math.sin(phase))-airK*0.4);
-  /* legs: thigh swing (local X, negative = forward), knee bend */
-  bonePose(av,'thigh.L',-swing*0.62*(1-airK)-airK*0.55,0);
-  bonePose(av,'thigh.R',swing*0.62*(1-airK)+airK*0.35,0);
-  bonePose(av,'shin.L',Math.max(0,-Math.cos(phase))*0.75*blend+airK*0.85,0);
-  bonePose(av,'shin.R',Math.max(0,Math.cos(phase))*0.75*blend+airK*0.55,0);
-  /* body: lean, bob, head counter */
-  bonePose(av,'spine',0.10*blend-airK*0.12+idle*0.4,Math.sin(phase)*0.05*blend);
-  bonePose(av,'head',-0.07*blend+airK*0.10,Math.sin(t*0.7)*0.05*(1-blend));
-  bonePose(av,'hips',0,Math.sin(phase)*0.06*blend);
-  var hips=av.bones['hips'];
-  if(hips)hips.position.y=av.rest.__hipsY+
-    (Math.abs(Math.sin(phase))*0.035*blend+Math.sin(t*1.8)*0.008*(1-blend));
-  /* emote override (cancelled by moving or jumping) */
-  av.emoteRot=0;
+  var lower=0; /* procedural override base on the chibi skeleton */
+  var hips=av.bones['Hips'];
   var dtn=av._lastNow?Math.min(50,Math.max(0,now-av._lastNow)):16;
   av._lastNow=now;
+  /* emote timing (cancelled by moving or jumping) */
+  av.emoteRot=0;
   if(av.emoteId){
-    av.emoteT=(av.emoteT||0)+dtn; /* game-time, not wall clock */
-    var el=av.emoteT,dur=EMOTE_DUR[av.emoteId]||0;
-    if(el>dur||blend>0.25||airK>0){av.emoteId=0;}
-    else{
-      var pr=el/dur,env=Math.min(1,el/220,(dur-el)/220);
-      var L=-1.18,R=-1.18,fL=-0.25,fR=-0.25,spRz=0,hdRz=0,bob=0;
-      if(av.emoteId===1){ /* 揮手 */
-        R=1.35;fR=-0.55+Math.sin(t*11)*0.55;hdRz=0.14;
-      }else if(av.emoteId===2){ /* 比心：雙手舉到頭上彎成心 */
-        L=1.55;R=1.55;fL=1.15;fR=-1.15;hdRz=Math.sin(t*3)*0.08;
-        bob=Math.abs(Math.sin(t*4))*0.02;
-      }else if(av.emoteId===3){ /* 轉圈 */
-        L=0.05;R=0.05;fL=-0.2;fR=-0.2;
-        av.emoteRot=pr*Math.PI*2*(0.5-0.5*Math.cos(pr*Math.PI*2))/ (pr>0?1:1);
-        av.emoteRot=(pr-Math.sin(pr*Math.PI*2)/(Math.PI*2))*Math.PI*2;
-        bob=Math.abs(Math.sin(pr*Math.PI*4))*0.03;
-      }else if(av.emoteId===4){ /* 67: 雙手高舉上下交替 + 身體跟節奏晃 */
-        var s67=Math.sin(t*7.6);
-        L=1.25+s67*0.45;R=1.25-s67*0.45;
-        fL=-0.35-s67*0.25;fR=-0.35+s67*0.25;
-        spRz=s67*0.13;hdRz=s67*0.16;bob=Math.abs(Math.cos(t*7.6))*0.045;
-      }else if(av.emoteId===5){ /* 跳舞：左右搖擺 + 擺臂 */
-        var sd=Math.sin(t*4.4);
-        L=0.10+sd*0.65;R=0.10-sd*0.65;
-        fL=-0.7+sd*0.4;fR=-0.7-sd*0.4;
-        spRz=sd*0.16;hdRz=-sd*0.14;bob=Math.abs(Math.sin(t*4.4))*0.04;
-      }
-      var mix=function(base,target){return base+(target-base)*env;};
-      bonePose(av,'upper_arm.L',mix(lower,L),0);
-      bonePose(av,'upper_arm.R',mix(lower,R),0);
-      bonePose(av,'forearm.L',0,mix(-0.25,fL));
-      bonePose(av,'forearm.R',0,mix(-0.25,fR));
-      bonePose(av,'spine',0,spRz*env);
-      bonePose(av,'head',0,hdRz*env);
-      bonePose(av,'hips',0,spRz*0.7*env);
-      if(hips)hips.position.y=av.rest.__hipsY+bob*env;
+    av.emoteT=(av.emoteT||0)+dtn;
+    if(av.emoteT>(EMOTE_DUR[av.emoteId]||0)||blend>0.25||airK>0)
+      av.emoteId=0;
+  }
+  /* GLB clip selection: idle/walk/run/jump + emote clips;
+     riding uses the sit clip as base, cabinet play idle base,
+     then procedural overrides below pose arms/legs. */
+  if(av.mixer){
+    var clipName='idle';
+    if(av.sit)clipName='sit';
+    else if(av.play)clipName='idle';
+    else if(av.emoteId&&EMOTE_CLIP[av.emoteId])
+      clipName=EMOTE_CLIP[av.emoteId];
+    else if(airK>0)clipName='jump';
+    else if(blend>0.15)
+      clipName=(av.speedHint||0)>4.6?'run':'walk';
+    var act=av.actions[clipName];
+    if(act&&av.curClip!==clipName){
+      var prev=av.actions[av.curClip];
+      act.reset();act.enabled=true;
+      act.setEffectiveWeight(1);act.play();
+      if(prev&&prev!==act)prev.crossFadeTo(act,0.18,false);
+      av.curClip=clipName;
     }
+    if(act){
+      if(clipName==='walk')
+        act.timeScale=Math.max(0.7,Math.min(1.6,(av.speedHint||3.36)/3.36));
+      else if(clipName==='run')
+        act.timeScale=Math.max(0.8,Math.min(1.4,(av.speedHint||6.24)/6.24));
+      else act.timeScale=1;
+    }
+    av.mixer.update(dtn/1000);
+  }
+  /* 67 stays procedural (no clip): both hands up alternating */
+  if(av.emoteId===4){
+    var el4=av.emoteT,dur4=EMOTE_DUR[4];
+    var env4=Math.min(1,el4/220,(dur4-el4)/220);
+    var s67=Math.sin(t*7.6);
+    var mix4=function(base,target){return base+(target-base)*env4;};
+    bonePose(av,'upper_arm.L',mix4(0,1.25+s67*0.45),0);
+    bonePose(av,'upper_arm.R',mix4(0,1.25-s67*0.45),0);
+    bonePose(av,'forearm.L',0,mix4(-0.25,-0.35-s67*0.25));
+    bonePose(av,'forearm.R',0,mix4(-0.25,-0.35+s67*0.25));
+    bonePose(av,'spine',0,s67*0.13*env4);
+    bonePose(av,'head',0,s67*0.16*env4);
+    if(hips)hips.position.y=av.rest.__hipsY+
+      Math.abs(Math.cos(t*7.6))*0.045*env4;
   }
   /* ---- riding/driving poses (v0.5 設計騎乘動作) ----
      av.sit = 'car'|'bike', av.sitSeat, av.rideDyn {steer,speed,accel}.
@@ -1317,7 +1328,7 @@ var avatar=localAvatar.group; scene.add(avatar);
    heading/camYaw share one convention: 0 = facing north (-py),
    forward in plan coords = (sin(yaw), -cos(yaw)). */
 var player={px:42,py:88.5,heading:0,y:0,vy:0,grounded:true,speedSm:0,groundY:0}; /* spawn just inside the entrance */
-var camYaw=0,camPitch=0.34,camDist=5.2,camDistTarget=5.2,camDistAllowed=5.2;
+var camYaw=0,camPitch=0.34,camDist=4.4,camDistTarget=4.4,camDistAllowed=4.4;
 function collides(px,py,rad,ignoreObj){
   if(px<-18||px>116||py<-2||py>158)return true; /* world edge */
   var rr=(rad==null?RADIUS_M:rad);
@@ -1359,7 +1370,7 @@ function collides(px,py,rad,ignoreObj){
     if(!def||o===ignoreObj)continue;
     var a=-o.rot*Math.PI/180,ox=(px-o.px)*SX,oy=(py-o.py)*SZ;
     var lx=ox*Math.cos(a)-oy*Math.sin(a),ly=ox*Math.sin(a)+oy*Math.cos(a);
-    var hw=def.w*o.scale*SX/2,hd=def.d*o.scale*SZ/2;
+    var hw=def.w*o.scale*(o.sx||1)*SX/2,hd=def.d*o.scale*(o.sy||1)*SZ/2;
     /* v0.9.1 pad machines (DDR/dancewalk): only the cabinet body
        (back part, ly<=bodyLy) collides; the pad/floor in front
        (ly>bodyLy, front is +ly) is a walkable platform. */
@@ -1378,7 +1389,7 @@ function platformHeightAt(px,py){
     if(!def||!def.pad)continue;
     var a=-o.rot*Math.PI/180,ox=(px-o.px)*SX,oy=(py-o.py)*SZ;
     var lx=ox*Math.cos(a)-oy*Math.sin(a),ly=ox*Math.sin(a)+oy*Math.cos(a);
-    var hw=def.w*o.scale*SX/2,hd=def.d*o.scale*SZ/2;
+    var hw=def.w*o.scale*(o.sx||1)*SX/2,hd=def.d*o.scale*(o.sy||1)*SZ/2;
     if(Math.abs(lx)<=hw&&ly>=def.pad.bodyLy&&ly<=hd)return def.pad.h;
   }
   return 0;
@@ -1396,7 +1407,7 @@ window.addEventListener('keydown',function(e){
     player.vy=5.0; player.grounded=false; /* Space: jump */
   }
   if(e.code==='KeyM'&&!maiFPActive())toggleMap();
-  if(/^Digit[1-5]$/.test(e.code)&&typeof triggerEmote==='function'&&
+  if(/^Digit[1-7]$/.test(e.code)&&typeof triggerEmote==='function'&&
      !maiFPActive())
     triggerEmote(parseInt(e.code.slice(5),10));
   if(e.code==='Escape'){if(maiFPActive())stopPlay();else closeMap();}
@@ -1837,10 +1848,10 @@ function mpDrawBubble(sp,msg){
   sp.userData.tex.needsUpdate=true;
 }
 var mpSelfName=mpTextSprite(320,80,1.35,0.34);
-mpSelfName.position.y=2.3;scene.add(mpSelfName);
+mpSelfName.position.y=1.62;scene.add(mpSelfName);
 mpDrawName(mpSelfName,mpNick,'#ff8fd8');
 var mpSelfBubble=mpTextSprite(384,160,1.8,0.75);
-mpSelfBubble.position.y=2.72;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
+mpSelfBubble.position.y=2.02;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
 var mpSelfBubbleUntil=0;
 function mpShowBubble(remote,msg){
   var sp=remote?remote.bubble:mpSelfBubble;
@@ -1934,9 +1945,9 @@ function mpSpawnRemote(msg){
   av.group.position.set(X(msg.x||42),msg.y||0,Z(msg.z||88.5));
   av.group.rotation.y=Math.PI-(msg.f||0);
   scene.add(av.group);
-  var name=mpTextSprite(320,80,1.35,0.34);name.position.y=2.3;av.group.add(name);
+  var name=mpTextSprite(320,80,1.35,0.34);name.position.y=1.62;av.group.add(name);
   mpDrawName(name,msg.n||'小人','#8fd4ff');
-  var bubble=mpTextSprite(384,160,1.8,0.75);bubble.position.y=2.72;
+  var bubble=mpTextSprite(384,160,1.8,0.75);bubble.position.y=2.02;
   bubble.visible=false;av.group.add(bubble);
   var r={id:msg.id,nick:msg.n||'小人',av:av,name:name,bubble:bubble,bubbleUntil:0,
     px:msg.x||42,py:msg.z||88.5,y:msg.y||0,heading:msg.f||0,
@@ -2019,7 +2030,7 @@ function mpOnMessage(msg){
             msg.tap.cabSide:null);
     }
     var em=msg.e|0;
-    if(em>=1&&em<=5&&r.av.emoteId!==em)playEmote(r.av,em,performance.now());
+    if(em>=1&&em<=7&&r.av.emoteId!==em)playEmote(r.av,em,performance.now());
     if(!em&&r.av.emoteId&&(r.av.emoteT||0)>(EMOTE_DUR[r.av.emoteId]||0))r.av.emoteId=0;
     r.lastSeen=performance.now();
     var nick=String(msg.n||'小人').slice(0,12);
@@ -2050,6 +2061,7 @@ function mpAnimateRemote(r,t,dt){
   var moving=r.sp>0.25;
   r.blend+=((moving?1:0)-r.blend)*Math.min(1,dt*8);
   if(moving)r.phase+=dt*Math.max(1,r.sp)*2.1;
+  r.av.speedHint=r.sp;
   animateAvatar(r.av,r.phase,r.blend,r.ground?0:1,t*1000,r.y);
   r.av.group.rotation.y=Math.PI-r.heading+(r.av.emoteRot||0);
   if(r.bubble.visible){var rb=r.bubbleUntil-performance.now();
@@ -2058,8 +2070,8 @@ function mpAnimateRemote(r,t,dt){
 }
 function mpTick(t,dt){
   if(maiFPActive()){mpSelfName.visible=false;mpSelfBubble.visible=false;}
-  mpSelfName.position.set(X(player.px),player.y+2.3,Z(player.py));
-  mpSelfBubble.position.set(X(player.px),player.y+2.72,Z(player.py));
+  mpSelfName.position.set(X(player.px),player.y+1.62,Z(player.py));
+  mpSelfBubble.position.set(X(player.px),player.y+2.02,Z(player.py));
   if(mpSelfBubble.visible){var sb=mpSelfBubbleUntil-performance.now();
     if(sb<=0)mpSelfBubble.visible=false;
     else mpSelfBubble.material.opacity=Math.min(1,sb/600);}
@@ -2177,7 +2189,7 @@ function cameraAllowedDist(tx,ty,tz,dx,dy,dz,maxDist){
   for(i=0;i<OBJECTS.length;i++){
     var o=OBJECTS[i],def=MODELS[o.model]; if(!def)continue;
     var cx=X(o.px),cz=Z(o.py);
-    var hw=def.w*o.scale*SX/2+0.05,hd=def.d*o.scale*SZ/2+0.05;
+    var hw=def.w*o.scale*(o.sx||1)*SX/2+0.05,hd=def.d*o.scale*(o.sy||1)*SZ/2+0.05;
     var hh=(def.h||2)*o.scale;
     var a=o.rot*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a);
     var ox=tx-cx,oz=tz-cz;
@@ -2256,7 +2268,7 @@ function exitVehicle(){
     if(!collides(nx,ny)){player.px=nx;player.py=ny;break;}
   }
   riding=null;localAvatar.sit=null;localAvatar.group.scale.setScalar(1);player.y=0;player.groundY=0;player.grounded=true;
-  camDistTarget=5.2;camPos=null;
+  camDistTarget=4.4;camPos=null;
   if(typeof mpPublish==='function')mpPublish(mpStatePayload());
 }
 function toggleRide(){
@@ -2869,10 +2881,12 @@ function maiUpdateRings(now){
   }
 }
 function maiMakeArm(){
-  var fur=new THREE.MeshStandardMaterial({color:0xf3aec9,
-    roughness:0.92,emissive:0x8a4a63,emissiveIntensity:0.34});
-  var cream=new THREE.MeshStandardMaterial({color:0xfff0dd,
-    roughness:0.9,emissive:0x7a5c40,emissiveIntensity:0.30});
+  var fur=new THREE.MeshStandardMaterial({color:0xfff1de,
+    roughness:0.85,emissive:0x6b5a44,emissiveIntensity:0.22});
+  var cream=new THREE.MeshStandardMaterial({color:0xffd2b4,
+    roughness:0.8,emissive:0x7a4a3a,emissiveIntensity:0.22});
+  var pink=new THREE.MeshStandardMaterial({color:0xff9fc0,
+    roughness:0.85,emissive:0x7a3550,emissiveIntensity:0.25});
   var grp=new THREE.Group();
   function limb(r){
     var m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.88,1,16),fur);
@@ -2881,9 +2895,9 @@ function maiMakeArm(){
   var elbow=new THREE.Mesh(new THREE.SphereGeometry(0.102,18,14),fur);
   grp.add(elbow);
   var paw=new THREE.Group();
-  var palm=new THREE.Mesh(new THREE.SphereGeometry(0.125,22,16),fur);
+  var palm=new THREE.Mesh(new THREE.SphereGeometry(0.115,22,16),cream);
   palm.scale.set(1,0.82,1.18);paw.add(palm);
-  var pad=new THREE.Mesh(new THREE.SphereGeometry(0.082,18,12),cream);
+  var pad=new THREE.Mesh(new THREE.SphereGeometry(0.082,18,12),pink);
   pad.scale.set(1,0.78,0.42);pad.position.set(0,0.008,-0.118);paw.add(pad);
   [-0.062,0,0.062].forEach(function(dx){
     var toe=new THREE.Mesh(new THREE.SphereGeometry(0.030,12,10),cream);
@@ -3275,6 +3289,7 @@ function frame(now){
   /* avatar transform + walk/idle animation */
   avatar.position.set(X(player.px),player.y,Z(player.py));
   var airK=player.grounded?0:1;
+  localAvatar.speedHint=player.speedSm;
   animateAvatar(localAvatar,walkPhase,moveBlend,airK,now,Math.max(0,player.y-player.groundY));
   avatar.rotation.y=Math.PI-player.heading+(localAvatar.emoteRot||0);
   /* follow camera: free zoom (wheel/pinch, smoothed) + anti-clip.
@@ -3287,7 +3302,7 @@ function frame(now){
   if(!maiCam){
   camDist+=(camDistTarget-camDist)*Math.min(1,dt*7);
   var horiz=Math.cos(camPitch),vert=Math.sin(camPitch);
-  var tx=X(player.px),tz=Z(player.py),ty=riding?1.7:1.45+player.y*0.65;
+  var tx=X(player.px),tz=Z(player.py),ty=riding?1.7:1.05+player.y*0.65;
   if(riding){tx=X(riding.v.px);tz=Z(riding.v.py);}
   var dirx=-fx*horiz,diry=vert,dirz=-fz*horiz;
   var allowed=cameraAllowedDist(tx,ty,tz,dirx,diry,dirz,camDist);
@@ -3368,11 +3383,11 @@ window.__store1={version:'v0.9.7',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       leafDeg:w.leaf?Math.round(w.leaf.rotation.y*180/Math.PI):null};});},
   toggleDoor:function(i){toggleWCDoor(wcDoors[i]);},
   armPos:function(){if(!localAvatar.bones)return null;var o={};
-    ['upper_armL','forearmL','upper_armR','forearmR','head'].forEach(function(k){
+    ['UpperArm_L','LowerArm_L','UpperArm_R','LowerArm_R','Head'].forEach(function(k){
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.9.7 正式版] 更新 v18 地圖（44 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ maimai 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・maimai 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，maimai 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・主角 2.0 公尺・動作與67');
+console.log('[靜音堂一號店 v0.9.7 正式版] 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ maimai 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・maimai 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，maimai 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 1.40 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>
