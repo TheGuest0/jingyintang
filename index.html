@@ -153,7 +153,7 @@ window.addEventListener('error',function(e){errBox.style.display='block';errBox.
    approx 228.7坪. Floor rect is 98.1 x 98 plan units. */
 var SX=27/98.1, SZ=28/98;
 var WALL_H=4.0;               /* ceiling height, metres (v10: 天花板 4m) */
-var RADIUS_M=0.26;            /* player collision radius, metres (1.40m chibi) */
+var RADIUS_M=0.31;            /* player collision radius, metres (1.70m chibi) */
 var WALK_MS=3.36, FAST_MS=6.24;
 function X(px){return (px-50)*SX;}
 function Z(py){return (py-50)*SZ;}
@@ -480,7 +480,7 @@ function buildCar(){
   var v={id:'car',label:'汽車',group:g,wheels:[],frontWheels:[],px:66,py:112,heading:Math.PI/2,
     speed:0,steer:0,maxSpeed:9.5,radius:0.92,sampleOff:1.55,wheelR:0.33,
     steerWheel:null,steerRest:null,
-    seats:{driver:{lat:0.38,fwd:0.15,y:0.46},passenger:{lat:-0.38,fwd:0.15,y:0.46}},
+    seats:{driver:{lat:0.38,fwd:0.15,y:0.42},passenger:{lat:-0.38,fwd:0.15,y:0.42}},
     driverId:null,passengerId:null,lastSync:0};
   loadVehicleModel(v,'assets/hatchback-car.glb',function(inner){
     ['wheel_FL','wheel_FR','wheel_RL','wheel_RR'].forEach(function(name){
@@ -1022,15 +1022,17 @@ function drawObjectsMap(g,mx,my,scaleX,scale){
 
 /* ============ PLAYER MODEL: Q版連帽衫 (chibi-hoodie.glb) ============
    User 2026-12-22 approved the coloured chibi hoodie character
-   as the player character (replacing the plush hero): 1.40m
-   tall at scale 1.0 (not enlarged), 29 bones, 10 GLB clips
+   as the player character (replacing the plush hero): model
+   is 1.40m at scale 1.0; user set character height to 1.70m
+   (2026-12-22), so HERO_SCALE=1.7/1.4 for local + remote.
+   29 bones, 10 GLB clips
    (idle/walk/run/jump/wave/heart/spin/dance/bow/sit) driven by
    an AnimationMixer per avatar; 67 and cabinet-play/riding
    poses stay procedural on the new skeleton. Lit only by the
    room lights, blob shadow. Remote players use the same model
    with a tinted hoodie. Load failure shows in the map, no fake
    substitute. */
-var HERO_SCALE=1.0, heroTemplate=null, heroClips=[], heroLoadFailed=false;
+var HERO_SCALE=1.7/1.4, heroTemplate=null, heroClips=[], heroLoadFailed=false;
 var heroAvatars=[];
 function heroClone(tint){
   var root=THREE.SkeletonUtils.clone(heroTemplate);
@@ -1061,7 +1063,7 @@ function collectBones(root){
 function makeAvatar(pal){
   pal=pal||{};
   var group=new THREE.Group();
-  var blob=new THREE.Mesh(new THREE.CircleGeometry(0.32,28),
+  var blob=new THREE.Mesh(new THREE.CircleGeometry(0.39,28),
     new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.18,depthWrite:false}));
   blob.rotation.x=-Math.PI/2; blob.position.y=0.012; group.add(blob);
   var av={group:group,blob:blob,tint:pal.tint||null,model:null,bones:null,rest:null};
@@ -1407,7 +1409,7 @@ var avatar=localAvatar.group; scene.add(avatar);
    heading/camYaw share one convention: 0 = facing north (-py),
    forward in plan coords = (sin(yaw), -cos(yaw)). */
 var player={px:42,py:88.5,heading:0,y:0,vy:0,grounded:true,speedSm:0,groundY:0}; /* spawn just inside the entrance */
-var camYaw=0,camPitch=0.34,camDist=4.4,camDistTarget=4.4,camDistAllowed=4.4;
+var camYaw=0,camPitch=0.34,camDist=5.0,camDistTarget=5.0,camDistAllowed=5.0;
 function collides(px,py,rad,ignoreObj){
   if(px<-18||px>116||py<-2||py>158)return true; /* world edge */
   var rr=(rad==null?RADIUS_M:rad);
@@ -1936,10 +1938,10 @@ function mpDrawBubble(sp,msg){
   sp.userData.tex.needsUpdate=true;
 }
 var mpSelfName=mpTextSprite(320,80,1.35,0.34);
-mpSelfName.position.y=1.62;scene.add(mpSelfName);
+mpSelfName.position.y=1.92;scene.add(mpSelfName);
 mpDrawName(mpSelfName,mpNick,'#ff8fd8');
 var mpSelfBubble=mpTextSprite(384,160,1.8,0.75);
-mpSelfBubble.position.y=2.02;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
+mpSelfBubble.position.y=2.32;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
 var mpSelfBubbleUntil=0;
 function mpShowBubble(remote,msg){
   var sp=remote?remote.bubble:mpSelfBubble;
@@ -2033,9 +2035,9 @@ function mpSpawnRemote(msg){
   av.group.position.set(X(msg.x||42),msg.y||0,Z(msg.z||88.5));
   av.group.rotation.y=Math.PI-(msg.f||0);
   scene.add(av.group);
-  var name=mpTextSprite(320,80,1.35,0.34);name.position.y=1.62;av.group.add(name);
+  var name=mpTextSprite(320,80,1.35,0.34);name.position.y=1.92;av.group.add(name);
   mpDrawName(name,msg.n||'小人','#8fd4ff');
-  var bubble=mpTextSprite(384,160,1.8,0.75);bubble.position.y=2.02;
+  var bubble=mpTextSprite(384,160,1.8,0.75);bubble.position.y=2.32;
   bubble.visible=false;av.group.add(bubble);
   var r={id:msg.id,nick:msg.n||'小人',av:av,name:name,bubble:bubble,bubbleUntil:0,
     px:msg.x||42,py:msg.z||88.5,y:msg.y||0,heading:msg.f||0,
@@ -2158,8 +2160,8 @@ function mpAnimateRemote(r,t,dt){
 }
 function mpTick(t,dt){
   if(maiFPActive()){mpSelfName.visible=false;mpSelfBubble.visible=false;}
-  mpSelfName.position.set(X(player.px),player.y+1.62,Z(player.py));
-  mpSelfBubble.position.set(X(player.px),player.y+2.02,Z(player.py));
+  mpSelfName.position.set(X(player.px),player.y+1.92,Z(player.py));
+  mpSelfBubble.position.set(X(player.px),player.y+2.32,Z(player.py));
   if(mpSelfBubble.visible){var sb=mpSelfBubbleUntil-performance.now();
     if(sb<=0)mpSelfBubble.visible=false;
     else mpSelfBubble.material.opacity=Math.min(1,sb/600);}
@@ -2399,12 +2401,12 @@ var playing=null; /* {o:object,type} */
    gap = metres from footprint front edge to player centre
    (collision radius 0.34, so 0.36 is the closest stand). */
 var PLAY_CTRL={
-  maimai:{gap:0.42,lat:0},chunithm:{gap:0.40,lat:0},
-  taiko:{gap:0.45,lat:0},sdvx:{gap:0.38,lat:0},
+  maimai:{gap:0.49,lat:0},chunithm:{gap:0.46,lat:0},
+  taiko:{gap:0.51,lat:0},sdvx:{gap:0.44,lat:0},
   ddr:{pad:0.45,lat:0},dancewalk:{dist:0.85,lat:0},
-  'motadora-drum':{gap:0.36,lat:-0.22},
-  'motadora-guitar':{gap:0.40,lat:-0.62},
-  chubeat:{gap:0.36,lat:0},dodu:{gap:0.36,lat:0}};
+  'motadora-drum':{gap:0.42,lat:-0.22},
+  'motadora-guitar':{gap:0.46,lat:-0.62},
+  chubeat:{gap:0.42,lat:0},dodu:{gap:0.42,lat:0}};
 /* maimai is a twin-screen cabinet: one player per round
    screen (v0.9.6). side 'L'/'R' picks that screen's stand,
    coin slot, lit picture and first-person view; the two
@@ -3500,11 +3502,11 @@ function maiMakeArm(){
   function limb(r){
     var m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.88,1,16),fur);
     grp.add(m);return m;}
-  var upper=limb(0.105),fore=limb(0.092);
-  var elbow=new THREE.Mesh(new THREE.SphereGeometry(0.102,18,14),fur);
+  var upper=limb(0.12),fore=limb(0.105);
+  var elbow=new THREE.Mesh(new THREE.SphereGeometry(0.117,18,14),fur);
   grp.add(elbow);
   var paw=new THREE.Group();
-  var palm=new THREE.Mesh(new THREE.SphereGeometry(0.115,22,16),cream);
+  var palm=new THREE.Mesh(new THREE.SphereGeometry(0.132,22,16),cream);
   palm.scale.set(1,0.82,1.18);paw.add(palm);
   var pad=new THREE.Mesh(new THREE.SphereGeometry(0.082,18,12),pink);
   pad.scale.set(1,0.78,0.42);pad.position.set(0,0.008,-0.118);paw.add(pad);
@@ -3535,7 +3537,7 @@ function maiIdlePaw(side,basis,now){
   var s=side==='L'?-1:1;
   var sway=Math.sin(now*0.0022+(side==='L'?0:1.7))*0.012;
   return camera.position.clone()
-    .addScaledVector(basis.right,s*0.47)
+    .addScaledVector(basis.right,s*0.54)
     .addScaledVector(basis.up,-0.33+sway)
     .addScaledVector(basis.fwd,0.58);
 }
@@ -3619,8 +3621,8 @@ function maiUpdateArms(now,dt){
     var arm=maiFP.arms[side],hand=maiFP.hands[side];
     var s=side==='L'?-1:1;
     var shoulder=camera.position.clone()
-      .addScaledVector(basis.right,s*0.37)
-      .addScaledVector(basis.up,-0.46)
+      .addScaledVector(basis.right,s*0.44)
+      .addScaledVector(basis.up,-0.52)
       .addScaledVector(basis.fwd,0.10);
     var idle=maiIdlePaw(side,basis,now);
     var pawPos;
@@ -3677,7 +3679,7 @@ function updateMaimaiFP(dt,now){
   var o=maiFP.o,g=maiScreenGeom(o,maiFP.side);
   /* head-height camera behind the side stand, that side's disc
      framed (the other disc sits at the frame edge) */
-  var fpPos=new THREE.Vector3(X(player.px),1.78+player.y,Z(player.py))
+  var fpPos=new THREE.Vector3(X(player.px),1.86+player.y,Z(player.py))
     .addScaledVector(g.front,0.55);
   var fpLook=g.origin.clone().addScaledVector(g.lat,g.centerLat)
     .addScaledVector(g.planeUp,-0.10);
@@ -3687,13 +3689,13 @@ function updateMaimaiFP(dt,now){
     camera.lookAt(look);
   }else{
     /* blend back toward the pre-FP third-person framing */
-    var backPos=new THREE.Vector3(X(player.px),1.45+player.y,Z(player.py));
+    var backPos=new THREE.Vector3(X(player.px),1.65+player.y,Z(player.py));
     var sy=Math.sin(camYaw),cy=Math.cos(camYaw);
     backPos.x+=-sy*Math.cos(camPitch)*Math.min(camDistTarget,5.2);
     backPos.y+=Math.sin(camPitch)*Math.min(camDistTarget,5.2);
     backPos.z+=cy*Math.cos(camPitch)*Math.min(camDistTarget,5.2);
     var backLook=new THREE.Vector3(X(player.px)+sy*0.9,
-      1.45+player.y,Z(player.py)-cy*0.9);
+      1.65+player.y,Z(player.py)-cy*0.9);
     camera.position.copy(backPos).lerp(maiFP.fromPos,e);
     camera.lookAt(backLook.lerp(maiFP.fromLook,e));
     if(b<0.35&&localAvatar.model)localAvatar.model.visible=true;
@@ -3919,7 +3921,7 @@ function frame(now){
   if(!maiCam){
   camDist+=(camDistTarget-camDist)*Math.min(1,dt*7);
   var horiz=Math.cos(camPitch),vert=Math.sin(camPitch);
-  var tx=X(player.px),tz=Z(player.py),ty=riding?1.7:1.05+player.y*0.65;
+  var tx=X(player.px),tz=Z(player.py),ty=riding?1.85:1.25+player.y*0.65;
   if(riding){tx=X(riding.v.px);tz=Z(riding.v.py);}
   var dirx=-fx*horiz,diry=vert,dirz=-fz*horiz;
   var allowed=cameraAllowedDist(tx,ty,tz,dirx,diry,dirz,camDist);
@@ -3996,6 +3998,7 @@ window.__store1={version:'v0.10.3',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   maiTap:function(side,u,v){maiTapNorm(side,u,v);},
   get maiDisc(){return maiSong&&maiSong.cv?maiSong.cv.toDataURL():null;},
   get maiOutlineReady(){return maiOutlineReady;},
+  get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.4*HERO_SCALE).toFixed(3);},get playerRadiusM(){return RADIUS_M;},
   get maiSong(){if(!maiSong)return null;
     var pos=maiSongPos(),next=null;
     for(var i=0;i<maiSong.notes.length;i++){
@@ -4020,7 +4023,7 @@ window.__store1={version:'v0.10.3',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.3 正式版（miamia XD 判定環 outline）] miamia XD 判定環換使用者 outline 圖（細圓環＋8 小圓點對齊 lane、命中閃爍與節拍呼吸保留）・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創曲 NEON PUDDING、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 1.40 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
+console.log('[靜音堂一號店 v0.10.3 正式版（miamia XD 判定環 outline；角色身高 1.7m）] 角色身高設置 1.70 公尺（scale 1.7/1.4，碰撞/名牌/相機/第一人稱/站位配合，多人遠端同高）・miamia XD 判定環換使用者 outline 圖（細圓環＋8 小圓點對齊 lane、命中閃爍與節拍呼吸保留）・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創曲 NEON PUDDING、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 1.70 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>
