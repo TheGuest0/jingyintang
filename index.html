@@ -2366,14 +2366,21 @@ function clearRemoteCoins(id,r){
     refreshCoinScreen(r.playCab);r.playCab=null;}
 }
 /* procedural game picture per cabinet style (no cabinet name) */
-function coinScreenTexture(type){
-  var cv=document.createElement('canvas');cv.width=512;cv.height=384;
+function coinScreenTexture(type,aspect){
+  var cv=document.createElement('canvas');cv.width=512;
+  cv.height=Math.max(256,Math.min(896,
+    Math.round(512/(aspect||4/3))));
   var g=cv.getContext('2d');
+  /* keep the 512x384 drawing, stretched to the real screen
+     aspect (portrait SDVX, round maimai) so it fills the
+     glass without letterboxing */
+  if(Math.abs(cv.height-512)<24)g.translate(0,(cv.height-384)/2);
+  else g.scale(1,cv.height/384);
   var grad=g.createLinearGradient(0,0,0,384);
   grad.addColorStop(0,'#141a3d');grad.addColorStop(1,'#3d1050');
   g.fillStyle=grad;g.fillRect(0,0,512,384);
   g.strokeStyle='rgba(120,220,255,.55)';g.lineWidth=4;
-  g.strokeRect(10,10,492,364);
+  if(type!=='maimai')g.strokeRect(10,10,492,364);
   var cols=['#ff5fa8','#37c8e8','#ffd23e','#5fe08a','#ff7a3c','#9a6bff'];
   function note(x,y,c,r){g.fillStyle=c;g.beginPath();
     g.arc(x,y,r||13,0,7);g.fill();
@@ -2381,11 +2388,33 @@ function coinScreenTexture(type){
     g.arc(x-4,y-4,(r||13)*0.38,0,7);g.fill();}
   var i,j;
   if(type==='maimai'){
-    g.strokeStyle='#ff8fd8';g.lineWidth=16;
-    g.beginPath();g.arc(256,185,118,0,7);g.stroke();
-    for(i=0;i<8;i++){var a=i*Math.PI/4;
-      note(256+Math.cos(a)*118,185+Math.sin(a)*118,cols[i%6],17);}
-    note(256,185,'#ffffff',30);
+    /* circular-screen UI (user reference sheet): note lanes
+       radiate from the centre combo to the perimeter button
+       ring, filling the round glass -- not a small ring
+       floating in the middle of a rectangle. Drawing centre
+       (256,192) maps to the disc centre. */
+    var cx=256,cy=192;
+    g.fillStyle='#0a0e24';g.beginPath();
+    g.arc(cx,cy,250,0,7);g.fill();
+    for(i=0;i<8;i++){var a=i*Math.PI/4+Math.PI/8;
+      var ca=Math.cos(a),sa=Math.sin(a);
+      g.strokeStyle=i%2?'rgba(255,95,168,.75)':
+        'rgba(55,200,232,.75)';g.lineWidth=13;
+      g.beginPath();g.moveTo(cx+ca*36,cy+sa*36);
+      g.lineTo(cx+ca*196,cy+sa*196);g.stroke();
+      note(cx+ca*82,cy+sa*82,cols[i%6],16);
+      note(cx+ca*138,cy+sa*138,cols[(i+2)%6],19);
+      note(cx+ca*192,cy+sa*192,cols[(i+4)%6],23);}
+    g.strokeStyle='#ff8fd8';g.lineWidth=10;
+    g.beginPath();g.arc(cx,cy,222,0,7);g.stroke();
+    g.strokeStyle='rgba(120,220,255,.8)';g.lineWidth=5;
+    g.beginPath();g.arc(cx,cy,242,0,7);g.stroke();
+    g.fillStyle='rgba(10,14,36,.92)';g.beginPath();
+    g.arc(cx,cy,44,0,7);g.fill();
+    g.strokeStyle='#ffd23e';g.lineWidth=5;g.stroke();
+    g.fillStyle='#ffffff';g.font='900 30px system-ui,sans-serif';
+    g.textAlign='center';g.textBaseline='middle';
+    g.fillText('168',cx,cy+2);
   }else if(type==='chubeat'){
     for(i=0;i<4;i++)for(j=0;j<4;j++){
       g.fillStyle=(i+j)%3?cols[(i*4+j)%6]:'#232a4d';
@@ -2429,7 +2458,9 @@ function coinScreenTexture(type){
     if(type==='sdvx'){note(52,180,'#e23b4e',26);
       note(460,180,'#37c8e8',26);}
   }
-  g.fillStyle='rgba(0,0,0,.45)';g.fillRect(96,318,320,48);
+  g.fillStyle='rgba(0,0,0,.45)';
+  if(type==='maimai')g.fillRect(146,322,220,44);
+  else g.fillRect(96,318,320,48);
   g.fillStyle='#ffffff';g.font='900 34px system-ui,sans-serif';
   g.textAlign='center';g.textBaseline='middle';
   g.fillText('▶ PRESS START',256,343);
@@ -2437,39 +2468,70 @@ function coinScreenTexture(type){
   tex.colorSpace=THREE.SRGBColorSpace;
   return tex;
 }
+/* Screen glass measured from each GLB (v0.9.4): lat/y/z are
+   the screen centre in cabinet template metres (front = +z,
+   origin at footprint centre on the floor), w/h the glass
+   size, tilt = lean-back degrees of the glass plane. The old
+   v0.9.3 config guessed world heights (~1.5-2.0m) while the
+   layout scale puts the real glass at 1.9-2.9m, so the game
+   picture floated across the cabinet front (maimai: between
+   its two round screens). Sources: maimai disc meshes at
+   lat +-0.444; CHUNITHM 'moniter' quad; taiko screen plane;
+   SDVX screen quad (lat +-0.208, y 0.561-1.596); DDR screen
+   quad (lat +-0.478, y 0.987-1.494); dancewalk MainScreen;
+   MOTADORA MainScreenGlass; chubeat DisplayGlassFront;
+   dod'u MainScreen. */
 var SCREEN_CFG={
-  maimai:{w:1.55,h:1.18,y:1.52,k:0.92},
-  chunithm:{w:1.25,h:0.74,y:1.86,k:1.0},
-  taiko:{w:1.2,h:0.72,y:1.88,k:1.0},
-  sdvx:{w:1.05,h:0.68,y:1.80,k:1.0},
-  ddr:{w:1.3,h:0.78,y:1.76,k:-0.42},
-  dancewalk:{w:1.2,h:0.72,y:1.70,k:-0.30},
-  'motadora-drum':{w:1.25,h:0.74,y:1.94,k:1.0},
-  'motadora-guitar':{w:1.25,h:0.74,y:1.94,k:1.0},
-  chubeat:{w:1.0,h:0.62,y:1.98,k:1.0},
-  dodu:{w:1.05,h:0.66,y:1.92,k:1.0}};
+  maimai:{lats:[-0.444,0.444],y:1.108,z:0.140,w:0.45,h:0.45,
+    tilt:18,circle:true},
+  chunithm:{y:1.087,z:-0.058,w:0.70,h:0.40,tilt:45},
+  taiko:{y:1.361,z:-0.315,w:0.80,h:0.616,tilt:0},
+  sdvx:{y:1.079,z:-0.256,w:0.416,h:1.035,tilt:0},
+  ddr:{y:1.240,z:-0.689,w:0.956,h:0.531,tilt:17},
+  dancewalk:{y:1.500,z:-0.320,w:0.88,h:0.62,tilt:0},
+  'motadora-drum':{y:1.420,z:-0.126,w:1.21,h:0.61,tilt:0},
+  'motadora-guitar':{y:1.420,z:-0.030,w:1.21,h:0.61,tilt:0},
+  chubeat:{y:1.894,z:0.115,w:0.46,h:0.445,tilt:15},
+  dodu:{y:1.256,z:0.150,w:0.72,h:0.443,tilt:8}};
 var coinScreenTex={};
 function refreshCoinScreen(o){
   var on=!!(o.ready||o.remotePlay||(playing&&playing.o===o));
   if(!on){if(o.screenMesh)o.screenMesh.visible=false;return;}
   if(!o.screenMesh){
     var type=PLAY_TYPES[o.model];if(!type)return;
-    var cfg=SCREEN_CFG[type]||{w:0.95,h:0.58,y:1.72,k:1.0};
+    var cfg=SCREEN_CFG[type];if(!cfg)return;
     if(!coinScreenTex[type])
-      coinScreenTex[type]=coinScreenTexture(type);
-    var def=MODELS[o.model];
-    var halfD=def?def.d*o.scale*SZ/2:0.8;
-    var footW=def?def.w*o.scale*SX:1.2;
-    var w=Math.min(cfg.w,Math.max(0.5,footW*0.82));
-    var info=playStandInfo(o);
-    var dist=halfD*cfg.k+(cfg.k>0?0.02:0);
-    var m=new THREE.Mesh(new THREE.PlaneGeometry(w,cfg.h),
-      new THREE.MeshBasicMaterial({map:coinScreenTex[type],
-        toneMapped:false}));
-    m.position.set(X(o.px)+info.fx*dist,cfg.y,
-      Z(o.py)+info.fy*dist);
-    m.lookAt(m.position.x+info.fx,cfg.y,m.position.z+info.fy);
-    scene.add(m);o.screenMesh=m;
+      coinScreenTex[type]=coinScreenTexture(type,cfg.w/cfg.h);
+    var rot=o.rot*Math.PI/180;
+    var front=new THREE.Vector3(-Math.sin(rot),0,Math.cos(rot));
+    var lat=new THREE.Vector3(Math.cos(rot),0,Math.sin(rot));
+    var up=new THREE.Vector3(0,1,0);
+    var tilt=(cfg.tilt||0)*Math.PI/180;
+    var planeUp=up.clone().multiplyScalar(Math.cos(tilt))
+      .addScaledVector(front,-Math.sin(tilt));
+    var normal=front.clone().multiplyScalar(Math.cos(tilt))
+      .addScaledVector(up,Math.sin(tilt));
+    var basis=new THREE.Matrix4().makeBasis(lat,planeUp,normal);
+    var quat=new THREE.Quaternion()
+      .setFromRotationMatrix(basis);
+    var origin=new THREE.Vector3(X(o.px),0,Z(o.py));
+    var grp=new THREE.Group();
+    (cfg.lats||[0]).forEach(function(latOff){
+      var geom=cfg.circle?
+        new THREE.CircleGeometry(cfg.w*o.scale/2,48):
+        new THREE.PlaneGeometry(cfg.w*o.scale,cfg.h*o.scale);
+      var m=new THREE.Mesh(geom,
+        new THREE.MeshBasicMaterial({map:coinScreenTex[type],
+          toneMapped:false}));
+      m.position.copy(origin)
+        .addScaledVector(lat,latOff*o.scale)
+        .addScaledVector(up,cfg.y*o.scale)
+        .addScaledVector(front,cfg.z*o.scale)
+        .addScaledVector(normal,0.006*o.scale);
+      m.quaternion.copy(quat);
+      grp.add(m);
+    });
+    scene.add(grp);o.screenMesh=grp;
   }
   o.screenMesh.visible=true;
 }
@@ -2653,7 +2715,7 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.9.3',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.9.4',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -2673,7 +2735,7 @@ window.__store1={version:'v0.9.3',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.9.3 正式版] 機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・v12 佈局 34 件・載具可開進店裡・主角 2.0 公尺・動作與67');
+console.log('[靜音堂一號店 v0.9.4 正式版] 遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，maimai 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・v12 佈局 34 件・載具可開進店裡・主角 2.0 公尺・動作與67');
 })();
 </script>
 </body>
