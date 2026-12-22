@@ -160,7 +160,7 @@ window.addEventListener('error',function(e){errBox.style.display='block';errBox.
    approx 228.7坪. Floor rect is 98.1 x 98 plan units. */
 var SX=27/98.1, SZ=28/98;
 var WALL_H=4.0;               /* ceiling height, metres (v10: 天花板 4m) */
-var RADIUS_M=0.46;            /* player collision radius, metres (2.50m chibi) */
+var RADIUS_M=0.40;            /* player collision radius, metres (2.50m chibi; v0.10.6 0.46->0.40 so WC channels pass) */
 var WALK_MS=3.36, FAST_MS=6.24;
 function X(px){return (px-50)*SX;}
 function Z(py){return (py-50)*SZ;}
@@ -899,8 +899,8 @@ var DEFAULT_OBJECTS=[
   {model:'plastic-stool-glb',x:16,y:22.5,rot:0,scale:1.75},
   {model:'folding-table-glb',x:45.5,y:17,rot:90,scale:1.4},
   {model:'folding-table-glb',x:58,y:35.5,rot:180,scale:1.4},
-  {model:'bathroom-vanity-glb',x:85,y:44,rot:90,scale:1.65},
-  {model:'bathroom-vanity-glb',x:85,y:49,rot:90,scale:1.65},
+  {model:'bathroom-vanity-glb',x:85.6,y:44,rot:90,scale:1.25},
+  {model:'bathroom-vanity-glb',x:85.6,y:49,rot:90,scale:1.25},
   {model:'folding-table-glb',x:32,y:78.5,rot:180,scale:1.4},
   {model:'plastic-stool-glb',x:49.5,y:18.5,rot:0,scale:1.75},
   {model:'plastic-stool-glb',x:34,y:74.5,rot:0,scale:1.75},
@@ -1125,6 +1125,8 @@ var _q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_q3=new THREE.Quaterni
     _ax=new THREE.Vector3(1,0,0),_ay=new THREE.Vector3(0,1,0),_az=new THREE.Vector3(0,0,1);
 var BONE_MAP={'upper_arm.L':'UpperArm_L','upper_arm.R':'UpperArm_R',
   'forearm.L':'LowerArm_L','forearm.R':'LowerArm_R',
+  'hand.L':'Hand_L','hand.R':'Hand_R',
+  'shoulder.L':'Shoulder_L','shoulder.R':'Shoulder_R',
   'thigh.L':'Thigh_L','thigh.R':'Thigh_R','shin.L':'Shin_L','shin.R':'Shin_R',
   spine:'Spine',head:'Head',hips:'Hips'};
 function bonePose(av,name,rx,rz,ry){
@@ -1142,6 +1144,98 @@ function playEmote(av,id,now){
   if(!EMOTE_DUR[id])return;
   av.emoteId=id;av.emoteStart=now||performance.now();av.emoteT=0;
 }
+
+/* ---- v0.10.6 palm IK （手掌貼螢幕） ----
+   Spectators could not see the player's palm reach the disc:
+   the old play pose only swung the upper arm by fixed angles
+   (hand stopped in mid-air, sideways), and a tap was a single
+   av.maiTap slot so simultaneous two-hand taps overwrote each
+   other. Now each hand has its own synced tap state
+   (handSide + u/v + targetWorldPos), and the skeleton itself
+   is posed by two-bone IK: UpperArm/LowerArm aim the wrist so
+   the PALM (measured from chibi-hoodie.glb: palm centre local
+   ~(0.01,0.066,-0.01), fingers +Y, palm face -Z, thickness
+   ~0.059 model units) lands flat on the disc surface at the
+   tapped point, fingers up the disc plane, palm face into the
+   screen. Ready stance hovers both palms at the disc's lower
+   corners so the reach is visible before/after each tap.
+   Avatar meshes already have frustumCulled=false (heroClone),
+   so cabinet frame/glass cannot cull the reaching palm. */
+var _ikV=[0,1,2,3,4,5,6,7,8,9].map(function(){return new THREE.Vector3();});
+var _ikQ=[0,1,2].map(function(){return new THREE.Quaternion();});
+function maiAimBone(bone,child,desired,weight){
+  var bp=_ikV[8],cp=_ikV[9];
+  bone.getWorldPosition(bp);child.getWorldPosition(cp);
+  var cur=cp.sub(bp);if(cur.lengthSq()<1e-8)return;
+  var des=desired.clone().sub(bp);if(des.lengthSq()<1e-8)return;
+  _ikQ[0].setFromUnitVectors(cur.normalize(),des.normalize());
+  bone.getWorldQuaternion(_ikQ[1]);
+  _ikQ[1].premultiply(_ikQ[0]); /* desired world quat */
+  if(bone.parent){bone.parent.getWorldQuaternion(_ikQ[2]);
+    _ikQ[2].invert();_ikQ[1].premultiply(_ikQ[2]);}
+  if(weight>=0.999)bone.quaternion.copy(_ikQ[1]);
+  else bone.quaternion.slerp(_ikQ[1],weight);
+}
+function maiPalmIK(av,side,palmTarget,normal,planeUp,lat,weight){
+  var up=av.bones['UpperArm_'+side],fo=av.bones['LowerArm_'+side],
+      ha=av.bones['Hand_'+side];
+  if(!up||!fo||!ha)return null;
+  var S=_ikV[0],E=_ikV[1],W=_ikV[2];
+  up.getWorldPosition(S);fo.getWorldPosition(E);ha.getWorldPosition(W);
+  var l1=S.distanceTo(E),l2=E.distanceTo(W);
+  if(l1<0.01||l2<0.01)return null;
+  /* wrist sits back from the palm centre along the fingers and
+     off the glass by half the palm thickness: palm face then
+     touches the disc plane without clipping into it */
+  var wrist=palmTarget.clone()
+    .addScaledVector(planeUp,-0.118)
+    .addScaledVector(normal,0.058);
+  var dir=wrist.clone().sub(S),d=dir.length();
+  var maxD=(l1+l2)*0.995,minD=Math.abs(l1-l2)*1.05+0.02;
+  if(d>maxD){wrist.copy(S).addScaledVector(dir.normalize(),maxD);d=maxD;}
+  else if(d<minD){wrist.copy(S).addScaledVector(dir.normalize(),minD);d=minD;}
+  else dir.normalize();
+  var a=(l1*l1-l2*l2+d*d)/(2*d);
+  var h=Math.sqrt(Math.max(0,l1*l1-a*a));
+  var pole=new THREE.Vector3(0,-1,0)
+    .addScaledVector(lat,(side==='L'?-0.5:0.5))
+    .addScaledVector(normal,-0.30);
+  pole.addScaledVector(dir,-pole.dot(dir));
+  if(pole.lengthSq()<1e-6)pole.set(0,-1,0)
+    .addScaledVector(dir,dir.y);
+  pole.normalize();
+  var elbow=S.clone().addScaledVector(dir,a).addScaledVector(pole,h);
+  maiAimBone(up,fo,elbow,weight);
+  av.group.updateMatrixWorld(true);
+  maiAimBone(fo,ha,wrist,weight);
+  av.group.updateMatrixWorld(true);
+  /* orient the palm flat: fingers (+Y) up the disc plane,
+     palm face (-Z) into the screen, i.e. +Z = disc normal */
+  var zAxis=normal.clone().normalize();
+  var yAxis=planeUp.clone().normalize();
+  var xAxis=new THREE.Vector3().crossVectors(yAxis,zAxis).normalize();
+  yAxis.crossVectors(zAxis,xAxis).normalize();
+  var m=new THREE.Matrix4().makeBasis(xAxis,yAxis,zAxis);
+  _ikQ[0].setFromRotationMatrix(m);
+  if(ha.parent){ha.parent.getWorldQuaternion(_ikQ[2]);
+    _ikQ[2].invert();_ikQ[0].premultiply(_ikQ[2]);}
+  if(weight>=0.999)ha.quaternion.copy(_ikQ[0]);
+  else ha.quaternion.slerp(_ikQ[0],weight);
+  av.group.updateMatrixWorld(true);
+  /* measured palm-face centre in world, for verification */
+  var palmFace=ha.localToWorld(new THREE.Vector3(0.01,0.066,-0.040));
+  var wristW=new THREE.Vector3();ha.getWorldPosition(wristW);
+  return {palm:palmFace,wrist:wristW,
+    dist:palmFace.distanceTo(palmTarget)};
+}
+function maiTapEnv(ageMs){
+  /* fast reach, hold the palm on the glass, then return */
+  var t=ageMs/950;
+  if(t>=1)return 0;
+  if(t<0.20){var k=t/0.20;return k*k*(3-2*k);}
+  if(t<0.70)return 1;
+  var k2=(t-0.70)/0.30;return 1-k2*k2*(3-2*k2);
+}
 function animateAvatar(av,phase,blend,airK,now,y){
   av.blob.position.y=0.012-(y||0);
   av.blob.scale.setScalar(1-Math.min(0.45,(y||0)*0.4));
@@ -1151,7 +1245,8 @@ function animateAvatar(av,phase,blend,airK,now,y){
   var swing=Math.sin(phase)*blend;
   var lower=0; /* procedural override base on the chibi skeleton */
   var hips=av.bones['Hips'];
-  var dtn=av._lastNow?Math.min(50,Math.max(0,now-av._lastNow)):16;
+  var rawDt=av._lastNow?Math.max(0,now-av._lastNow):16;
+  var dtn=Math.min(50,rawDt);
   av._lastNow=now;
   /* emote timing (cancelled by moving or jumping) */
   av.emoteRot=0;
@@ -1212,7 +1307,7 @@ function animateAvatar(av,phase,blend,airK,now,y){
      car hands follow the steering wheel angle. */
   var sitTarget=av.sit?1:0;
   av.sitBlend=(av.sitBlend||0)+
-    Math.max(-1,Math.min(1,sitTarget-(av.sitBlend||0)))*Math.min(1,dtn/260);
+    Math.max(-1,Math.min(1,sitTarget-(av.sitBlend||0)))*Math.min(1,rawDt/260);
   if(av.sitBlend>0.001){
     var dyn=av.rideDyn||{steer:0,speed:0,accel:0};
     var d=av._dyn||(av._dyn={steer:0,speed:0,accel:0});
@@ -1274,7 +1369,7 @@ function animateAvatar(av,phase,blend,airK,now,y){
      mechanically. Types cover current + future cabinets. */
   var playTarget=av.play?1:0;
   av.playBlend=(av.playBlend||0)+
-    Math.max(-1,Math.min(1,playTarget-(av.playBlend||0)))*Math.min(1,dtn/240);
+    Math.max(-1,Math.min(1,playTarget-(av.playBlend||0)))*Math.min(1,rawDt/240);
   if(av.playBlend>0.001&&av.play){
     var BPM={maimai:152,chunithm:148,taiko:160,sdvx:168,ddr:150,dancewalk:146,
       'motadora-drum':156,'motadora-guitar':144,chubeat:150,dodu:172};
@@ -1301,24 +1396,8 @@ function animateAvatar(av,phase,blend,airK,now,y){
       P.uaL=[-0.08+bounce*0.05,1.12];P.uaR=[-0.08+bounce*0.05,1.12];
       P.faL=-0.18;P.faR=-0.18;
       P.sp=[0.14,sway*0.08];P.hipY=bounce*0.03;P.ryL=-0.95;P.ryR=0.95;
-      var mt=av.maiTap;
-      if(mt){
-        var mage=(now-mt.since)/460;
-        if(mage>=1)av.maiTap=null;
-        else{
-          var menv=Math.sin(Math.min(1,mage)*Math.PI);
-          /* reach toward the actual tapped spot, crossing the
-             body when the hand taps the far half (u>0 = player's
-             right): left hand's raise angle falls as u grows,
-             right hand's rises, forearm extends at the hit */
-          var mrx=-0.08+mt.v*0.75+menv*0.38;
-          var mfa=-0.18-menv*0.55;
-          if(mt.side==='L'){P.uaL=[mrx,1.12-mt.u*0.85];P.faL=mfa;
-            P.sp[1]+=menv*(0.10+Math.max(0,mt.u)*0.16);}
-          else{P.uaR=[mrx,1.12+mt.u*0.85];P.faR=mfa;
-            P.sp[1]-=menv*(0.10+Math.max(0,-mt.u)*0.16);}
-        }
-      }
+      /* palms are posed by maiPalmIK after the procedural pose
+         (v0.10.6): ready hover + per-hand tap reach */
     }else if(ty==='chunithm'){
       /* 滑條左右滑＋AIR 抬手 */
       var air=(bi%4===3)?Math.sin(bf*Math.PI):0;
@@ -1416,6 +1495,45 @@ function animateAvatar(av,phase,blend,airK,now,y){
     bonePose(av,'head',M(0,P.hd[0]),M(0,P.hd[1]));
     bonePose(av,'hips',0,M(0,sway*0.05));
     if(hips)hips.position.y=av.rest.__hipsY+M(0,P.hipY);
+    if(ty==='maimai'&&av.maiCab&&typeof maiScreenGeom==='function'){
+      var gg=maiScreenGeom(av.maiCab,av.maiSide||'L');
+      var taps=av.maiTaps||{};
+      var maxEnv=0,targets={},hitTargets={};
+      ['L','R'].forEach(function(sd){
+        var ready=maiTargetFromNorm(av.maiCab,
+          sd==='L'?-0.62:0.62,-0.74,av.maiSide||'L')
+          .addScaledVector(gg.normal,0.12);
+        var tp=taps[sd],env=0,tgt=ready;
+        if(tp){
+          /* frame-time age (capped per frame): on a slow
+             spectator device the palm still visibly reaches,
+             holds and returns instead of skipping the contact */
+          tp.age=(tp.age||0)+Math.min(50,rawDt);
+          env=maiTapEnv(tp.age);
+          if(env<=0&&tp.age>=950)taps[sd]=null;
+          else{
+            var hitP=tp.target?tp.target.clone():
+              maiTargetFromNorm(av.maiCab,tp.u,tp.v,av.maiSide||'L');
+            hitTargets[sd]=hitP.clone();
+            tgt=ready.lerp(hitP,env);
+          }
+        }
+        targets[sd]=tgt;
+        if(env>maxEnv)maxEnv=env;
+      });
+      /* lean into the cabinet as the palm reaches */
+      bonePose(av,'spine',M(0,0.18+0.36*maxEnv),M(0,sway*0.05));
+      av.group.updateMatrixWorld(true);
+      av.maiPalm={};
+      ['L','R'].forEach(function(sd){
+        av.maiPalm[sd]=maiPalmIK(av,sd,targets[sd],gg.normal,
+          gg.planeUp,gg.lat,k);
+        if(av.maiPalm[sd]&&hitTargets[sd]){
+          av.maiPalm[sd].hit=hitTargets[sd];
+          av.maiPalm[sd].hitDist=
+            av.maiPalm[sd].palm.distanceTo(hitTargets[sd]);}
+      });
+    }
   }
 }
 var localAvatar=makeAvatar();
@@ -2128,21 +2246,42 @@ function mpOnMessage(msg){
     mpApplyCoins(msg,r); /* v0.9.3 投幣進度/螢幕亮起同步 */
     maiRemoteApply(msg,r); /* v0.10.5 旁觀實時譜面重演 */
     applyDoorState(msg.doors); /* v0.9.5 廁所門開關同步 */
-    /* v0.9.5 maimai tap sync: side + normalised spot + seq dedupe;
-       old clients simply ignore the extra field */
-    if(msg.tap&&isFinite(msg.tap.seq)&&r.lastTapSeq!==msg.tap.seq){
-      r.lastTapSeq=msg.tap.seq;
-      var mtu=Math.max(-1,Math.min(1,+msg.tap.u||0));
-      var mtv=Math.max(-1,Math.min(1,+msg.tap.v||0));
-      r.av.maiTap={side:msg.tap.s==='L'?'L':'R',u:mtu,v:mtv,
-        hit:msg.tap.hit?1:0,since:performance.now()};
-      maiRemoteTapFx(r,mtu,mtv,msg.tap.hit);
-      if(msg.tap.hit&&r.playCab&&
-         PLAY_TYPES[r.playCab.model]==='maimai')
-        maiSpawnRingAt(r.playCab,mtu,mtv,
-          (msg.tap.cabSide==='L'||msg.tap.cabSide==='R')?
-            msg.tap.cabSide:null);
-    }
+    /* v0.10.6 palm tap sync: per-hand state (handSide + u/v +
+       targetWorldPos w), seq dedupe per hand so simultaneous
+       two-hand taps both land; old single-tap packets still
+       accepted. The receiver poses the skeleton palm by IK to
+       the world target and spawns the hit ring on the disc. */
+    if(msg.play&&msg.play.type==='maimai'&&isFinite(msg.play.i)){
+      var pcab=OBJECTS[msg.play.i|0];
+      if(pcab&&PLAY_TYPES[pcab.model]==='maimai'){
+        r.av.maiCab=pcab;
+        r.av.maiSide=(msg.play.side==='R')?'R':'L';}}
+    var tapList=(msg.tap&&Array.isArray(msg.tap.taps)&&msg.tap.taps.length)?
+      msg.tap.taps:(msg.tap?[msg.tap]:[]);
+    tapList.forEach(function(tp){
+      if(!tp||!isFinite(tp.seq))return;
+      var sd=tp.s==='L'?'L':'R';
+      r.lastTapSeqByHand=r.lastTapSeqByHand||{};
+      if(r.lastTapSeqByHand[sd]===tp.seq)return;
+      r.lastTapSeqByHand[sd]=tp.seq;
+      var mtu=Math.max(-1,Math.min(1,+tp.u||0));
+      var mtv=Math.max(-1,Math.min(1,+tp.v||0));
+      var cabSide=(tp.cabSide==='L'||tp.cabSide==='R')?tp.cabSide:
+        ((msg.tap.cabSide==='L'||msg.tap.cabSide==='R')?
+          msg.tap.cabSide:r.av.maiSide);
+      var tgt=null;
+      if(Array.isArray(tp.w)&&tp.w.length===3&&tp.w.every(isFinite))
+        tgt=new THREE.Vector3(tp.w[0],tp.w[1],tp.w[2]);
+      else if(r.av.maiCab)
+        tgt=maiTargetFromNorm(r.av.maiCab,mtu,mtv,cabSide);
+      r.av.maiTaps=r.av.maiTaps||{};
+      r.av.maiTaps[sd]={side:sd,u:mtu,v:mtv,hit:tp.hit?1:0,
+        target:tgt,since:performance.now()};
+      r.av.maiTap=r.av.maiTaps[sd];
+      maiRemoteTapFx(r,mtu,mtv,tp.hit);
+      if(r.playCab&&PLAY_TYPES[r.playCab.model]==='maimai')
+        maiSpawnRingAt(r.playCab,mtu,mtv,cabSide,tp.hit);
+    });
     var em=msg.e|0;
     if(em>=1&&em<=7&&r.av.emoteId!==em)playEmote(r.av,em,performance.now());
     if(!em&&r.av.emoteId&&(r.av.emoteT||0)>(EMOTE_DUR[r.av.emoteId]||0))r.av.emoteId=0;
@@ -2197,10 +2336,11 @@ function mpTick(t,dt){
       try{mpWS.send(new Uint8Array([0xC0,0]));}catch(e){}}
   }
   var now=performance.now();
+  var modelsGone2=(typeof maiModelsRemoved==='function'&&maiModelsRemoved());
   Object.keys(mpRemotes).forEach(function(id){
     var r=mpRemotes[id];
     if(now-r.lastSeen>6000){mpRemoveRemote(id);return;} /* heartbeat 逾時 */
-    try{mpAnimateRemote(r,t,dt);}catch(e){}
+    if(!modelsGone2)try{mpAnimateRemote(r,t,dt);}catch(e){}
   });
 }
 function mpSendChat(){
@@ -2426,7 +2566,7 @@ var playing=null; /* {o:object,type} */
    gap = metres from footprint front edge to player centre
    (collision radius 0.34, so 0.36 is the closest stand). */
 var PLAY_CTRL={ /* gaps widened for the 2.50m character (radius 0.46) */
-  maimai:{gap:0.62,lat:0},chunithm:{gap:0.59,lat:0},
+  maimai:{gap:0.40,lat:0},chunithm:{gap:0.59,lat:0},
   taiko:{gap:0.64,lat:0},sdvx:{gap:0.57,lat:0},
   ddr:{pad:0.45,lat:0},dancewalk:{dist:0.85,lat:0},
   'motadora-drum':{gap:0.55,lat:-0.22},
@@ -2505,7 +2645,11 @@ function startPlay(o,side){
     for(var di=0;di<dds.length&&!placed;di++){
       var d=dist+dds[di],lat=lats[li];
       var nx=o.px+(fx*d+rx*lat)/SX,ny=o.py+(fy*d+ry*lat)/SZ;
-      if(collides(nx,ny,null,onPad?o:null))continue;
+      /* maimai stand is close enough for the palm to reach the
+         glass (v0.10.6): ignore the played cabinet itself and
+         use a tighter radius, other obstacles still block */
+      if(collides(nx,ny,type==='maimai'?0.32:null,
+        (onPad||type==='maimai')?o:null))continue;
       var blocked=false;
       [0.55,0.75,0.9].forEach(function(t){
         var sx=o.px+(nx-o.px)*t,sy=o.py+(ny-o.py)*t;
@@ -3547,6 +3691,7 @@ function maiRemoteApply(msg,r){
   var rp=maiRemoteEnsure(pc,pside);
   if(!rp)return;
   r.maiReplayCab=pc;r.maiReplaySide=pside;
+  r.av.maiCab=pc;r.av.maiSide=pside;
   rp.state=(song.st==='count'||song.st==='result')?song.st:'playing';
   rp.anchorPos=isFinite(song.pos)?+song.pos:0;
   rp.anchorAt=performance.now();
@@ -3653,14 +3798,16 @@ document.getElementById('maiResLeave').addEventListener('click',
    exit button / movement keys end play and blend back to the
    third-person camera. Taps sync to other players (side +
    normalised u/v + seq in the state payload). */
-var maiFP={active:false,blend:0,o:null,side:null,seq:0,lastTap:null,
+var maiFP={active:false,blend:0,o:null,side:null,seq:0,lastTap:null,taps:{},
   fromPos:null,fromLook:null,arms:null,rings:[],
   hands:{L:{anim:null,pos:new THREE.Vector3()},
          R:{anim:null,pos:new THREE.Vector3()}}};
 function maiFPActive(){return maiFP.active;}
 function maiTapPayload(){
-  return (playing&&playing.type==='maimai'&&maiFP.lastTap)?
-    Object.assign({cabSide:maiFP.side},maiFP.lastTap):null;}
+  if(!(playing&&playing.type==='maimai'&&maiFP.lastTap))return null;
+  var taps=['L','R'].map(function(sd){return maiFP.taps[sd];})
+    .filter(Boolean);
+  return Object.assign({cabSide:maiFP.side,taps:taps},maiFP.lastTap);}
 function maiScreenGeom(o,side){
   var cfg=SCREEN_CFG.maimai,rot=o.rot*Math.PI/180;
   var front=new THREE.Vector3(-Math.sin(rot),0,Math.cos(rot));
@@ -3690,20 +3837,20 @@ function maiTargetFromNorm(o,u,v,side){
     .addScaledVector(g.planeUp,upOff)
     .addScaledVector(g.normal,0.035);
 }
-function maiSpawnRing(target,normal){
-  var m=new THREE.Mesh(new THREE.RingGeometry(0.055,0.082,40),
-    new THREE.MeshBasicMaterial({color:0xff8fd8,transparent:true,
-      opacity:0.95,side:THREE.DoubleSide,depthWrite:false,
-      toneMapped:false}));
+function maiSpawnRing(target,normal,hit){
+  var m=new THREE.Mesh(new THREE.RingGeometry(0.060,0.090,40),
+    new THREE.MeshBasicMaterial({color:hit===0?0x9fb7ff:0xff8fd8,
+      transparent:true,opacity:0.95,side:THREE.DoubleSide,
+      depthWrite:false,depthTest:false,toneMapped:false}));
   m.position.copy(target).addScaledVector(normal,0.012);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
-  m.renderOrder=15;
+  m.renderOrder=16;
   scene.add(m);
   maiFP.rings.push({m:m,t0:performance.now()});
 }
-function maiSpawnRingAt(o,u,v,side){
+function maiSpawnRingAt(o,u,v,side,hit){
   var g=maiScreenGeom(o,side);
-  maiSpawnRing(maiTargetFromNorm(o,u,v,side),g.normal);
+  maiSpawnRing(maiTargetFromNorm(o,u,v,side),g.normal,hit);
 }
 function maiUpdateRings(now){
   for(var i=maiFP.rings.length-1;i>=0;i--){
@@ -3791,10 +3938,16 @@ function maiThrowHand(side,target,hit,u,v){
   hand.anim={elapsed:0,from:hand.pos.clone(),
     to:target.clone(),hit:!!hit,rung:false};
   maiFP.seq++;
+  var w=[+target.x.toFixed(3),+target.y.toFixed(3),
+    +target.z.toFixed(3)];
   maiFP.lastTap={s:side,u:+u.toFixed(3),v:+v.toFixed(3),
-    hit:hit?1:0,seq:maiFP.seq};
-  localAvatar.maiTap={side:side,u:u,v:v,hit:hit?1:0,
-    since:performance.now()};
+    hit:hit?1:0,seq:maiFP.seq,w:w};
+  maiFP.taps[side]=maiFP.lastTap;
+  localAvatar.maiTaps=localAvatar.maiTaps||{};
+  localAvatar.maiTaps[side]={side:side,u:u,v:v,hit:hit?1:0,
+    target:target.clone(),since:performance.now()};
+  localAvatar.maiTap=localAvatar.maiTaps[side];
+  localAvatar.maiCab=maiFP.o;localAvatar.maiSide=maiFP.side;
   if(typeof mpPublish==='function')mpPublish(mpStatePayload());
 }
 function maiTap(clientX,clientY){
@@ -3852,6 +4005,12 @@ function maiTapNorm(side,u,v){
    either-hand allocation. Desktop keeps 3D first person. */
 var maiTouchForce=false;
 function maiTouchFull(){return !!(isTouch||maiTouchForce);}
+/* v0.10.6: on phone/tablet the fullscreen 2D game replaces the
+   3D scene -- remove every model from rendering (scene hidden +
+   render/anim skipped in frame()) so it does not lag; GLB
+   resources stay loaded, multiplayer packets keep flowing so
+   spectators still see the live disc + palm. Restored on exit. */
+function maiModelsRemoved(){return !!(maiFP.active&&maiTouchFull());}
 var maiFullCv=document.getElementById('maiFull');
 function maiFullGeom(){
   var w=window.innerWidth,h=window.innerHeight;
@@ -3916,6 +4075,7 @@ function enterMaimaiFP(o,side){
   joyVec.x=joyVec.y=0;
   document.body.classList.add('maimaiFP');
   if(maiTouchFull()){
+    scene.visible=false; /* all models removed while playing */
     document.body.classList.add('maiTouchFull');
     try{var de=document.documentElement;
       if(de.requestFullscreen&&!document.fullscreenElement){
@@ -3931,6 +4091,7 @@ function enterMaimaiFP(o,side){
 function exitMaimaiFP(){
   maiSongStop(); /* mid-song exit: no result screen */
   maiFP.active=false;
+  scene.visible=true; /* models back, no GLB reload */
   document.body.classList.remove('maiTouchFull');
   maiFP.fromPos=camera.position.clone();
   var dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
@@ -4028,7 +4189,7 @@ function updateMaimaiFP(dt,now){
       if(maiFP.arms){maiFP.arms.L.grp.visible=false;
         maiFP.arms.R.grp.visible=false;}
       camPos=camera.position.clone();
-      maiFP.o=null;maiFP.side=null;maiFP.lastTap=null;
+      maiFP.o=null;maiFP.side=null;maiFP.lastTap=null;maiFP.taps={};
       resize();
       return false;
     }
@@ -4233,7 +4394,9 @@ function frame(now){
   avatar.position.set(X(player.px),player.y,Z(player.py));
   var airK=player.grounded?0:1;
   localAvatar.speedHint=player.speedSm;
-  animateAvatar(localAvatar,walkPhase,moveBlend,airK,now,Math.max(0,player.y-player.groundY));
+  var modelsGone=(typeof maiModelsRemoved==='function'&&maiModelsRemoved());
+  if(!modelsGone)
+    animateAvatar(localAvatar,walkPhase,moveBlend,airK,now,Math.max(0,player.y-player.groundY));
   avatar.rotation.y=Math.PI-player.heading+(localAvatar.emoteRot||0);
   /* follow camera: free zoom (wheel/pinch, smoothed) + anti-clip.
      Desired distance eases toward camDistTarget; the actual
@@ -4269,10 +4432,10 @@ function frame(now){
     if(mapOpen)drawFull();else drawMinimap();}
   /* fullscreen map covers the scene: skip the 3D render so map
      zoom/pan stays smooth (game logic above still runs) */
-  if(!mapOpen)renderer.render(scene,camera);
+  if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.5',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.6',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -4327,6 +4490,39 @@ window.__store1={version:'v0.10.5',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       r.av.play={type:'maimai',since:performance.now()};}
     return !!r;},
   simRemotePlayClear:function(){mpRemoveRemote('sim-spectator',true);},
+  /* verification: send a tap packet through the real receive
+     path (mpOnMessage), with world target, as a peer would */
+  simRemoteTap:function(tapSide,tu,tv,hit){
+    var r=mpRemotes['sim-spectator'];if(!r||!r.av.maiCab)return false;
+    var tgt=maiTargetFromNorm(r.av.maiCab,tu,tv,r.av.maiSide);
+    var seq=100000+Math.floor(Math.random()*800000);
+    mpOnMessage({t:'s',id:'sim-spectator',n:'旁觀測試',c:1,
+      x:r.tx,z:r.tz,y:0,f:r.tface,
+      play:{type:'maimai',i:OBJECTS.indexOf(r.av.maiCab),
+        side:r.av.maiSide,song:{pos:32,st:'playing',sc:123456,cb:42}},
+      coins:[[OBJECTS.indexOf(r.av.maiCab),3,1,r.av.maiSide]],
+      tap:{s:tapSide,u:tu,v:tv,hit:hit?1:0,seq:seq,
+        cabSide:r.av.maiSide,
+        w:[+tgt.x.toFixed(3),+tgt.y.toFixed(3),+tgt.z.toFixed(3)],
+        taps:[{s:tapSide,u:tu,v:tv,hit:hit?1:0,seq:seq,
+          cabSide:r.av.maiSide,
+          w:[+tgt.x.toFixed(3),+tgt.y.toFixed(3),+tgt.z.toFixed(3)]}]}});
+    r.lastSeen=performance.now()+60000;
+    return true;},
+  get maiPalmState(){
+    var r=mpRemotes['sim-spectator']||
+      mpRemotes[Object.keys(mpRemotes)[0]];
+    var av=r?r.av:localAvatar;if(!av||!av.maiPalm)return null;
+    var o={};
+    ['L','R'].forEach(function(sd){
+      var p=av.maiPalm[sd];if(!p){o[sd]=null;return;}
+      o[sd]={palm:p.palm.toArray().map(function(n){return +n.toFixed(3);}),
+        wrist:p.wrist.toArray().map(function(n){return +n.toFixed(3);}),
+        dist:+p.dist.toFixed(3),
+        hit:p.hit?p.hit.toArray().map(function(n){return +n.toFixed(3);}):null,
+        hitDist:p.hitDist!=null?+p.hitDist.toFixed(3):null};});
+    return o;},
+  get modelsRemoved(){return maiModelsRemoved()&&!scene.visible;},
   rideBtnText:function(){return rideBtn.style.display==='none'?
     '':rideBtn.textContent;},mpReady:function(){return mpReady;},get gameMinutes(){return gameMinutes;},setGameTime:function(m){gameMinutes=((m%1440)+1440)%1440;applyDayNight();},emote:function(id){triggerEmote(id);},chatBubble:function(t){mpShowBubble(null,t);},setNick:function(n){mpNick=n;mpDrawName(mpSelfName,mpNick,'#ff8fd8');},get emoteId(){return localAvatar.emoteId||0;},
   get maiFP(){return {active:maiFP.active,side:maiFP.side,
@@ -4382,7 +4578,7 @@ window.__store1={version:'v0.10.5',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.5 正式版（miamia XD 左右手可點整圈螢幕；副螢幕歌曲資訊；身高 2.5m；手機平板全螢幕遊玩；多人實時畫面與手臂同步修復）] 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名 NEON PUDDING、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創曲 NEON PUDDING、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
+console.log('[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名 NEON PUDDING、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創曲 NEON PUDDING、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>
