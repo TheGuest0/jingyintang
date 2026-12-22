@@ -2934,11 +2934,19 @@ MAI_SONG.beat=60/MAI_SONG.bpm;
 MAI_SONG.duration=MAI_SONG.bars*4*MAI_SONG.beat;
 var MAI_JUDGE={perfect:0.05,great:0.10,good:0.18};
 var maiSong=null;
-/* judgement-ring outline supplied by the user (2026-12-22):
-   980x980 white-on-transparent, thin ring + 8 small dots.
-   Measured: ring centre ~(490,490), ring radius ~480px, dots
-   sit halfway between lanes (22.5 deg offset), so the image
-   is rotated 22.5 deg when drawn to land the dots on lanes. */
+/* Judgement ring rebuilt around the user's outline
+   (2026-12-22, "按照我的判定環造"): 980x980 white-on-
+   transparent, thin ring + 8 small dots. Measured on the
+   original image: ring centre (490,490), ring radius 480px,
+   dot centres at image angles 22.5+45k degrees (clockwise
+   from east). The image is drawn UNROTATED and the lanes
+   are rebuilt to the dots instead: lane 0 is the upper-
+   right dot, then clockwise every 45 degrees, i.e. canvas
+   math angle (67.5-dir*45) degrees (y up). Note tracks,
+   Tap judgement sectors, hit flash and effects all use
+   maiLaneAng so notes expand onto the dots. Chart lane
+   numbers are unchanged; only the angle mapping moved. */
+function maiLaneAng(dir){return (67.5-dir*45)*Math.PI/180;}
 var maiOutlineImg=new Image(),maiOutlineReady=false;
 maiOutlineImg.onload=function(){maiOutlineReady=true;
   if(maiSong)maiSongDraw();};
@@ -2981,7 +2989,7 @@ function maiChartBuild(){
 }
 function maiNoteXY(n){
   if(n.type==='touch')return {x:n.x,y:n.y};
-  var a=(90-n.dir*45)*Math.PI/180;
+  var a=maiLaneAng(n.dir);
   return {x:Math.cos(a)*0.88,y:Math.sin(a)*0.88};
 }
 function maiSongAudio(){
@@ -3166,7 +3174,7 @@ function maiSongJudge(u,v){
     if(dt<-MAI_JUDGE.good)break;
     var cost=Math.abs(dt);
     if(n.type==='tap'){
-      var na=(90-n.dir*45)*Math.PI/180;
+      var na=maiLaneAng(n.dir);
       var da=Math.abs(((tapAng-na+Math.PI*3)%(Math.PI*2))-Math.PI);
       if(da>0.55||tapRad<0.40)continue;
       cost+=da*0.05;
@@ -3194,8 +3202,8 @@ function maiSongHud(){
 function maiSongDraw(){
   /* Presentation follows MajdataPlay/maimai (user reference
      2026-12-22): notes are born small at the centre and expand
-     outward with growing speed/size to a thin white judgement
-     ring; Tap = hollow pink ring (yellow when simultaneous),
+     outward with growing speed/size to the dots on the
+     user's outline judgement ring; Tap = hollow pink ring (yellow when simultaneous),
      Touch = four triangles closing onto its point; combo sits
      in the centre. All drawing is our own canvas code; chart,
      timing windows and scoring are unchanged from v0.10. */
@@ -3212,34 +3220,35 @@ function maiSongDraw(){
     g.strokeStyle='rgba(140,170,255,.10)';g.beginPath();
     g.arc(cx,cy,ringR*f,0,7);g.stroke();});
   for(i=0;i<8;i++){
-    a=(90-i*45)*Math.PI/180;
+    a=maiLaneAng(i);
     g.strokeStyle='rgba(255,255,255,.13)';g.lineWidth=2;
     g.beginPath();
     g.moveTo(cx+Math.cos(a)*16,cy-Math.sin(a)*16);
     g.lineTo(cx+Math.cos(a)*ringR,cy-Math.sin(a)*ringR);g.stroke();
-    a=(90-i*45-22.5)*Math.PI/180;
+    a=(45-i*45)*Math.PI/180; /* halfway between lanes */
     g.strokeStyle='rgba(140,170,255,.07)';g.lineWidth=1.5;
     g.beginPath();
     g.moveTo(cx+Math.cos(a)*ringR*0.34,cy-Math.sin(a)*ringR*0.34);
     g.lineTo(cx+Math.cos(a)*ringR,cy-Math.sin(a)*ringR);g.stroke();}
-  /* judgement ring: user-supplied outline image (thin ring +
-     8 dots), breathing faintly on the beat; lane hit flash
-     glows behind the dot that was hit */
+  /* judgement ring: user-supplied outline image drawn
+     unrotated (thin ring + 8 dots = the lanes), breathing
+     faintly on the beat; lane hit flash glows behind the
+     dot that was hit */
   var pulse=pos>0?Math.max(0,1-(pos/MAI_SONG.beat%1)*2.2):0;
   for(i=0;i<8;i++){
     var fl=nowMs-(s.flash[i]||0);
     if(fl<220){
-      a=(90-i*45)*Math.PI/180;
+      a=maiLaneAng(i);
       g.fillStyle='rgba(255,95,168,'+(0.75*(1-fl/220))+')';
       g.beginPath();
       g.arc(cx+Math.cos(a)*ringR,cy-Math.sin(a)*ringR,24,0,7);
       g.fill();}}
   if(maiOutlineReady){
     /* image ring radius is 480/980 of its width: scale so the
-       drawn ring lands exactly on ringR; rotate 22.5 deg so
-       the 8 dots sit on the 8 lanes */
+       drawn ring lands exactly on ringR; NO rotation - the
+       dots already sit on the rebuilt lane angles */
     var ow=ringR*2*980/960*(1+pulse*0.006);
-    g.save();g.translate(cx,cy);g.rotate(-Math.PI/8);
+    g.save();g.translate(cx,cy);
     g.globalAlpha=Math.min(1,0.92+pulse*0.08);
     g.shadowColor='rgba(255,143,216,'+(0.35+pulse*0.45)+')';
     g.shadowBlur=6+pulse*16;
@@ -3251,7 +3260,7 @@ function maiSongDraw(){
     g.strokeStyle='rgba(255,255,255,.92)';g.lineWidth=3.5;
     g.beginPath();g.arc(cx,cy,ringR,0,7);g.stroke();
     for(i=0;i<8;i++){
-      a=(90-i*45)*Math.PI/180;
+      a=maiLaneAng(i);
       g.fillStyle='rgba(255,255,255,.75)';g.beginPath();
       g.arc(cx+Math.cos(a)*ringR,cy-Math.sin(a)*ringR,4,0,7);
       g.fill();}
@@ -3278,7 +3287,7 @@ function maiSongDraw(){
     var alpha=Math.min(1,p/0.10)*(rm<0?Math.max(0,1+rm/0.18):1);
     g.save();g.globalAlpha=alpha;
     if(nt.type==='tap'){
-      a=(90-nt.dir*45)*Math.PI/180;
+      a=maiLaneAng(nt.dir);
       var rr=pe*ringR;
       var x=cx+Math.cos(a)*rr,y=cy-Math.sin(a)*rr;
       var rad=6+pe*22;
@@ -3948,7 +3957,7 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.3',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.4',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -3998,6 +4007,7 @@ window.__store1={version:'v0.10.3',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   maiTap:function(side,u,v){maiTapNorm(side,u,v);},
   get maiDisc(){return maiSong&&maiSong.cv?maiSong.cv.toDataURL():null;},
   get maiOutlineReady(){return maiOutlineReady;},
+  get maiLaneDeg(){var o=[];for(var i=0;i<8;i++)o.push(+(maiLaneAng(i)*180/Math.PI).toFixed(1));return o;},
   get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.4*HERO_SCALE).toFixed(3);},get playerRadiusM(){return RADIUS_M;},
   get maiSong(){if(!maiSong)return null;
     var pos=maiSongPos(),next=null;
@@ -4023,7 +4033,7 @@ window.__store1={version:'v0.10.3',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.3 正式版（miamia XD 判定環 outline；角色身高 1.7m）] 角色身高設置 1.70 公尺（scale 1.7/1.4，碰撞/名牌/相機/第一人稱/站位配合，多人遠端同高）・miamia XD 判定環換使用者 outline 圖（細圓環＋8 小圓點對齊 lane、命中閃爍與節拍呼吸保留）・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創曲 NEON PUDDING、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 1.70 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
+console.log('[靜音堂一號店 v0.10.4 正式版（按照使用者判定環重造）] miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 1.70 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創曲 NEON PUDDING、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 1.70 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>
