@@ -130,7 +130,7 @@
 <div id="maiJudge"></div><div id="maiFastLate"></div>
 <div id="maiCount"></div>
 <div id="maiResult"><div id="maiResultCard">
-<div id="maiResTitle">miamia ・ NEON PUDDING ・ RESULT</div>
+<div id="maiResTitle">miamia XD ・ NEON PUDDING ・ RESULT</div>
 <div id="maiResGrade">S</div>
 <div id="maiResScore">0000000</div>
 <div id="maiResMeta">準確率 <span id="maiResAcc">100.00%</span>　最大連擊 <span id="maiResCombo">0</span></div>
@@ -808,7 +808,7 @@ fetch('assets/interior-door.glb').then(function(r){
    Loading is sequential so the page stays responsive; a failed model
    shows a clear error and is never replaced by a fake. */
 var MODELS={
-  'maimai-glb':{name:'miamia',w:6.3,d:2.2,h:1.95,css:'#ff5fa8',
+  'maimai-glb':{name:'miamia XD',w:6.3,d:2.2,h:1.95,css:'#ff5fa8',
     file:'assets/maimai.glb',targetH:1.95,
     fixMatrix:[0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1],template:null},
   'chunithm-glb':{name:'chunisum',w:3,d:3.6,h:2.22,css:'#9a6bff',
@@ -2713,11 +2713,11 @@ function clearRemoteCoins(id,r){
     refreshCoinScreen(r.playCab);r.playCab=null;r.playSide=null;}
 }
 /* procedural game picture per cabinet style; display names
-   renamed as a set (user 2026-12-22): miamia / chunisum /
+   renamed as a set (user 2026-12-22): miamia XD / chunisum /
    大鼓の達入 / dance dance evolution (DDE) / Skibidi Voltex
    (SBVX); chubeat, MOTADORA, dod'u music, dancewalk stepdoom
    unchanged. Internal model ids and layout format untouched. */
-var CAB_DISPLAY={maimai:'miamia',chunithm:'chunisum',
+var CAB_DISPLAY={maimai:'miamia XD',chunithm:'chunisum',
   taiko:'大鼓の達入',ddr:'dance dance evolution',
   sdvx:'Skibidi Voltex',chubeat:'chubeat',
   'motadora-drum':'MOTADORA','motadora-guitar':'MOTADORA',
@@ -3337,7 +3337,7 @@ function maiSongDraw(){
   }
   g.font='800 19px system-ui,sans-serif';
   g.fillStyle='rgba(255,215,236,.55)';
-  g.fillText('miamia ・ '+MAI_SONG.title,cx,cy+R*0.74);
+  g.fillText('miamia XD ・ '+MAI_SONG.title,cx,cy+R*0.74);
   if(s.tex)s.tex.needsUpdate=true;
 }
 function maiSongFinish(){
@@ -3923,7 +3923,7 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.1',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.2',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -3996,7 +3996,7 @@ window.__store1={version:'v0.10.1',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.1 正式版] 店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia 一首歌原型（原創曲 NEON PUDDING、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 1.40 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
+console.log('[靜音堂一號店 v0.10.2 正式版（miamia XD）] 店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創曲 NEON PUDDING、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（點螢幕左半左手右半右手拍打、命中光圈、多人同步拍擊）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 1.40 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>
