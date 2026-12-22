@@ -32,6 +32,11 @@
   .emoteItem{min-width:118px;min-height:42px;border-radius:999px;border:1.5px solid rgba(255,255,255,.5);background:rgba(10,14,28,.92);color:#fff;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;padding:8px 16px;text-align:left}
   .emoteItem b{color:#ff9fd8;margin-right:7px}
   #rideBtn{position:fixed;z-index:22;left:50%;transform:translateX(-50%);bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:none;min-height:46px;padding:10px 22px;border-radius:999px;border:1.5px solid rgba(140,220,255,.7);background:rgba(8,20,34,.92);color:#dff3ff;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit}
+  #rideBtn.pop{animation:coinPop .28s ease}
+  @keyframes coinPop{40%{transform:translateX(-50%) scale(1.14)}}
+  #coinFly{position:fixed;z-index:23;left:50%;bottom:calc(74px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));font-size:34px;pointer-events:none;opacity:0;transform:translateX(-50%)}
+  #coinFly.fly{animation:coinFly .55s ease-out}
+  @keyframes coinFly{0%{opacity:1;transform:translateX(-50%) translateY(26px) scale(1.25) rotateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(-96px) scale(.55) rotateY(540deg)}}
   #err{position:fixed;inset:auto 12px 70px 12px;z-index:50;background:#5b1414;color:#fff;border-radius:8px;padding:10px 12px;font-size:13px;display:none;white-space:pre-wrap}
   /* 多人公開房 UI（v0.8）：只在全螢幕地圖裡面，桌面靠左上側欄 */
   #mpPanel{position:absolute;z-index:5;box-sizing:border-box;left:12px;top:calc(12px + env(safe-area-inset-top,0px));width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 130px);overflow-y:auto;touch-action:pan-y;background:rgba(8,12,26,.88);border:1.5px solid rgba(140,200,255,.45);border-radius:14px;padding:10px 12px;backdrop-filter:blur(6px);box-shadow:0 8px 26px rgba(0,0,0,.5)}
@@ -93,6 +98,7 @@
   <button class="emoteItem" type="button" data-emote="5"><b>5</b>跳舞</button>
 </div>
 <button id="rideBtn" type="button"></button>
+<div id="coinFly">🪙</div>
 <div id="err"></div>
 
 <script src="assets/vendor.js"></script>
@@ -168,7 +174,7 @@ var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.02;
+renderer.toneMappingExposure=1.06;
 var scene=new THREE.Scene();
 scene.background=new THREE.Color(0x8fb4c7); /* daytime sky outside */
 var camera=new THREE.PerspectiveCamera(72,1,0.05,80);
@@ -324,12 +330,12 @@ slab.rotation.x=-Math.PI/2; slab.position.y=-0.02; scene.add(slab);
    only in the fullscreen map. Player carries no light. */
 var gameMinutes=600, timeSynced=false; /* fixed speed (v0.9: no pause/fast-forward) */
 var DN_KEYS=[ /* hour, sky, sunI, sunCol, hemiI, night01 */
- [0,0x0b1026,0,0x8fb4ff,0.055,1],[4.5,0x0d142e,0,0x8fb4ff,0.055,1],
- [6,0x51648c,0.08,0xffb37a,0.09,0.75],[7,0xf2a56b,0.35,0xffc38a,0.14,0.25],
- [8.5,0xa8c8dd,0.55,0xfff1dd,0.21,0],[12,0x8fb4c7,0.65,0xffffff,0.22,0],
- [16.5,0x93b6c9,0.55,0xfff0d8,0.21,0],[18,0xe8845a,0.32,0xffab6e,0.13,0.3],
- [19.2,0x3a4470,0.06,0xff9a66,0.08,0.8],[20.5,0x0d142e,0,0x8fb4ff,0.055,1],
- [24,0x0b1026,0,0x8fb4ff,0.055,1]];
+ [0,0x0b1026,0,0x8fb4ff,0.078,1],[4.5,0x0d142e,0,0x8fb4ff,0.078,1],
+ [6,0x51648c,0.08,0xffb37a,0.126,0.75],[7,0xf2a56b,0.35,0xffc38a,0.196,0.25],
+ [8.5,0xa8c8dd,0.55,0xfff1dd,0.294,0],[12,0x8fb4c7,0.65,0xffffff,0.308,0],
+ [16.5,0x93b6c9,0.55,0xfff0d8,0.294,0],[18,0xe8845a,0.32,0xffab6e,0.182,0.3],
+ [19.2,0x3a4470,0.06,0xff9a66,0.112,0.8],[20.5,0x0d142e,0,0x8fb4ff,0.078,1],
+ [24,0x0b1026,0,0x8fb4ff,0.078,1]]; /* v0.9.3 hemi +40%: 室內提亮 */
 var _dnA=new THREE.Color(),_dnB=new THREE.Color();
 function dnLerp(h){
   for(var i=0;i<DN_KEYS.length-1;i++){
@@ -359,7 +365,7 @@ function applyDayNight(){
   hemiLight.intensity=k.hemi;
   streetLights.forEach(function(l){l.intensity=65*k.night;});
   if(streetLampMat)streetLampMat.emissiveIntensity=0.15+2.6*k.night;
-  indoorLights.forEach(function(l){l.intensity=(15+11*k.night)*l.userData.pool;});
+  indoorLights.forEach(function(l){l.intensity=(21+15*k.night)*l.userData.pool;}); /* v0.9.3 燈池 +40% */
   MAT.glass.opacity=0.22+0.16*k.night;
   MAT.glass.color.setHex(0xbfe0ea).lerp(new THREE.Color(0x5a7690),k.night);
   var m=Math.floor(gameMinutes)%1440;
@@ -490,7 +496,7 @@ for(var lx=8;lx<96;lx+=12)for(var ly=8;ly<96;ly+=12){
   }else{
     box(X(lx),WALL_H-0.005,Z(ly),0.84,0.02,0.84,MAT.alum);
     /* v0.9.2: only ~1 in 3 panels lit (photo light pools) */
-    var litPanel=((lx*7+ly*13)%5)<2;
+    var litPanel=((lx*7+ly*13)%5)<3; /* v0.9.3 亮燈板比例略增 */
     box(X(lx),WALL_H-0.03,Z(ly),0.74,0.04,0.74,litPanel?MAT.led:MAT.ledOff);
   }
 }
@@ -1728,7 +1734,8 @@ function mpStatePayload(){
     f:+player.heading.toFixed(2),sp:+player.speedSm.toFixed(2),
     g:player.grounded?1:0,
     e:(performance.now()<localEmoteUntil)?localEmoteId:0,
-    play:playing?{type:playing.type}:null,gt:+gameMinutes.toFixed(1),
+    play:playing?{type:playing.type,i:OBJECTS.indexOf(playing.o)}:null,
+    coins:coinPayload(),gt:+gameMinutes.toFixed(1),
     veh:riding?{id:riding.v.id,seat:riding.seat,
       x:+riding.v.px.toFixed(2),z:+riding.v.py.toFixed(2),
       f:+riding.v.heading.toFixed(3),sp:+riding.v.speed.toFixed(2),
@@ -1810,6 +1817,7 @@ function mpSpawnRemote(msg){
 }
 function mpRemoveRemote(id,quiet){
   var r=mpRemotes[id];if(!r)return;
+  clearRemoteCoins(id,r);
   VEHICLES.forEach(function(v){
     if(v.driverId===id)v.driverId=null;
     if(v.passengerId===id)v.passengerId=null;
@@ -1862,6 +1870,7 @@ function mpOnMessage(msg){
       if(!r.av.play||r.av.play.type!==msg.play.type)
         r.av.play={type:String(msg.play.type).slice(0,20),since:performance.now()};
     }else r.av.play=null;
+    mpApplyCoins(msg,r); /* v0.9.3 投幣進度/螢幕亮起同步 */
     var em=msg.e|0;
     if(em>=1&&em<=5&&r.av.emoteId!==em)playEmote(r.av,em,performance.now());
     if(!em&&r.av.emoteId&&(r.av.emoteT||0)>(EMOTE_DUR[r.av.emoteId]||0))r.av.emoteId=0;
@@ -2207,6 +2216,7 @@ function startPlay(o){
   camYaw=player.heading;camPos=null;
   if(camDistTarget<3.4)camDistTarget=3.8; /* never start play with the camera inside the hero */
   playing={o:o,type:type};
+  refreshCoinScreen(o); /* 螢幕遊戲畫面遊玩中保持亮著 */
   localAvatar.play={type:type,since:performance.now()};
   localAvatar.emoteId=0;
   if(typeof mpPublish==='function')mpPublish(mpStatePayload());
@@ -2215,6 +2225,10 @@ function stopPlay(){
   if(!playing)return;
   var o=playing.o,info=playStandInfo(o);
   playing=null;localAvatar.play=null;
+  /* v0.9.3: 遊玩結束螢幕熄滅、投幣歸零，再玩重新投 */
+  o.coins=0;o.ready=false;
+  if(o.coinOwner==='self')o.coinOwner=null;
+  refreshCoinScreen(o);
   /* v0.9.1: dance pads (DDR/dancewalk) stand ON the pad inside
      the cabinet collision OBB, so ending play left the player
      overlapping the cabinet and tryMove rejected every step --
@@ -2264,11 +2278,207 @@ function unstickPlayer(){
     }
   }
 }
+/* ---- coin system (v0.9.3 機台投幣) ----
+   No cabinet-name prompt. Walk up to a cabinet: insert 10元
+   coins (E / big button) up to its price -- every cabinet
+   10x3 except chubeat 10x2 and SDVX 10x4. Full payment lights
+   the cabinet screen with a procedural game picture and the
+   button becomes 開始遊玩; pressing it starts the existing
+   play pose. Ending play turns the screen off and zeroes the
+   coins. Walking away keeps that cabinet's coins (come back
+   and continue). Coin/screen state syncs in multiplayer. */
+var COIN_PRICE={chubeat:2,sdvx:4};
+function coinPrice(o){
+  var t=PLAY_TYPES[o.model];return COIN_PRICE[t]||3;}
+var coinAudio=null;
+function coinTone(f,t0,dur){
+  try{
+    if(!coinAudio)coinAudio=new (window.AudioContext||
+      window.webkitAudioContext)();
+    if(coinAudio.state==='suspended')coinAudio.resume();
+    var o=coinAudio.createOscillator(),g=coinAudio.createGain();
+    o.type='square';o.frequency.value=f;
+    g.gain.setValueAtTime(0.06,coinAudio.currentTime+t0);
+    g.gain.exponentialRampToValueAtTime(0.0001,
+      coinAudio.currentTime+t0+dur);
+    o.connect(g);g.connect(coinAudio.destination);
+    o.start(coinAudio.currentTime+t0);
+    o.stop(coinAudio.currentTime+t0+dur+0.02);
+  }catch(e){}
+}
+function coinSound(full){
+  coinTone(1568,0,0.09);coinTone(2093,0.07,0.16);
+  if(full){coinTone(1319,0.18,0.12);coinTone(1760,0.30,0.12);
+    coinTone(2637,0.42,0.28);}
+}
+var coinFlyEl=document.getElementById('coinFly');
+function coinFlyAnim(){
+  coinFlyEl.classList.remove('fly');void coinFlyEl.offsetWidth;
+  coinFlyEl.classList.add('fly');
+  rideBtn.classList.remove('pop');void rideBtn.offsetWidth;
+  rideBtn.classList.add('pop');
+}
+function insertCoin(o){
+  var price=coinPrice(o);
+  if(o.ready)return;
+  o.coins=Math.min(price,(o.coins||0)+1);
+  o.coinOwner='self';
+  if(o.coins>=price)o.ready=true;
+  coinSound(o.ready);coinFlyAnim();
+  refreshCoinScreen(o);updateRidePrompt();
+  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+}
+function coinPayload(){
+  var out=[];
+  OBJECTS.forEach(function(o,i){
+    if(o.coinOwner==='self'&&((o.coins||0)>0||o.ready))
+      out.push([i,o.coins||0,o.ready?1:0]);});
+  return out;
+}
+function mpApplyCoins(msg,r){
+  var list=Array.isArray(msg.coins)?msg.coins:[],seen={};
+  list.slice(0,8).forEach(function(e){
+    if(!Array.isArray(e))return;
+    var i=e[0]|0;
+    if(i<0||i>=OBJECTS.length)return;
+    var o=OBJECTS[i];
+    if(!PLAY_TYPES[o.model]||o.coinOwner==='self')return;
+    o.coinOwner=msg.id;
+    o.coins=Math.max(0,Math.min(4,e[1]|0));
+    o.ready=!!e[2];seen[i]=1;refreshCoinScreen(o);});
+  OBJECTS.forEach(function(o,i){
+    if(o.coinOwner===msg.id&&!seen[i]){
+      o.coinOwner=null;o.coins=0;o.ready=false;
+      refreshCoinScreen(o);}});
+  /* remote playing cabinet: keep its screen lit */
+  var pc=(msg.play&&isFinite(msg.play.i))?OBJECTS[msg.play.i|0]:null;
+  if(r.playCab&&r.playCab!==pc){
+    r.playCab.remotePlay=false;refreshCoinScreen(r.playCab);}
+  r.playCab=(pc&&PLAY_TYPES[pc.model])?pc:null;
+  if(r.playCab){r.playCab.remotePlay=true;
+    refreshCoinScreen(r.playCab);}
+}
+function clearRemoteCoins(id,r){
+  OBJECTS.forEach(function(o){
+    if(o.coinOwner===id){o.coinOwner=null;o.coins=0;o.ready=false;
+      refreshCoinScreen(o);}});
+  if(r&&r.playCab){r.playCab.remotePlay=false;
+    refreshCoinScreen(r.playCab);r.playCab=null;}
+}
+/* procedural game picture per cabinet style (no cabinet name) */
+function coinScreenTexture(type){
+  var cv=document.createElement('canvas');cv.width=512;cv.height=384;
+  var g=cv.getContext('2d');
+  var grad=g.createLinearGradient(0,0,0,384);
+  grad.addColorStop(0,'#141a3d');grad.addColorStop(1,'#3d1050');
+  g.fillStyle=grad;g.fillRect(0,0,512,384);
+  g.strokeStyle='rgba(120,220,255,.55)';g.lineWidth=4;
+  g.strokeRect(10,10,492,364);
+  var cols=['#ff5fa8','#37c8e8','#ffd23e','#5fe08a','#ff7a3c','#9a6bff'];
+  function note(x,y,c,r){g.fillStyle=c;g.beginPath();
+    g.arc(x,y,r||13,0,7);g.fill();
+    g.fillStyle='rgba(255,255,255,.85)';g.beginPath();
+    g.arc(x-4,y-4,(r||13)*0.38,0,7);g.fill();}
+  var i,j;
+  if(type==='maimai'){
+    g.strokeStyle='#ff8fd8';g.lineWidth=16;
+    g.beginPath();g.arc(256,185,118,0,7);g.stroke();
+    for(i=0;i<8;i++){var a=i*Math.PI/4;
+      note(256+Math.cos(a)*118,185+Math.sin(a)*118,cols[i%6],17);}
+    note(256,185,'#ffffff',30);
+  }else if(type==='chubeat'){
+    for(i=0;i<4;i++)for(j=0;j<4;j++){
+      g.fillStyle=(i+j)%3?cols[(i*4+j)%6]:'#232a4d';
+      g.beginPath();g.roundRect(96+i*82,42+j*72,70,60,10);g.fill();}
+  }else if(type==='dodu'){
+    for(i=0;i<3;i++)for(j=0;j<3;j++)
+      note(146+i*110,82+j*92,cols[(i*3+j)%6],38);
+  }else if(type==='taiko'){
+    g.fillStyle='#f4ead8';g.beginPath();g.arc(256,185,112,0,7);g.fill();
+    g.strokeStyle='#c22e2e';g.lineWidth=22;
+    g.beginPath();g.arc(256,185,112,0,7);g.stroke();
+    note(120,90,'#e23b2e',26);note(392,90,'#2e9be6',26);
+    note(392,280,'#e23b2e',26);note(120,280,'#2e9be6',26);
+  }else if(type==='ddr'||type==='dancewalk'){
+    for(i=0;i<4;i++){
+      g.fillStyle='rgba(255,255,255,.10)';
+      g.fillRect(86+i*88,30,72,270);
+      g.fillStyle=cols[i];
+      g.save();g.translate(122+i*88,120+((i*67)%130));
+      g.rotate([Math.PI,Math.PI/2,-Math.PI/2,0][i]);
+      g.beginPath();g.moveTo(0,-34);g.lineTo(26,6);g.lineTo(9,6);
+      g.lineTo(9,34);g.lineTo(-9,34);g.lineTo(-9,6);g.lineTo(-26,6);
+      g.closePath();g.fill();g.restore();}
+  }else if(type==='motadora-drum'){
+    note(256,150,'#e8e2d4',62);note(140,210,'#d8d2c4',46);
+    note(372,210,'#d8d2c4',46);note(110,105,'#ffd23e',40);
+    note(402,105,'#ffd23e',40);note(256,272,'#c22e2e',52);
+  }else if(type==='motadora-guitar'){
+    g.save();g.translate(256,195);g.rotate(-0.6);
+    g.fillStyle='#8a5a2e';g.fillRect(-16,-170,32,240);
+    g.fillStyle='#e23b4e';g.beginPath();g.arc(0,105,78,0,7);g.fill();
+    g.fillStyle='#fff';g.beginPath();g.arc(0,105,30,0,7);g.fill();
+    g.restore();
+    for(i=0;i<5;i++)note(90+i*84,52,cols[i],14);
+  }else{ /* chunithm / sdvx lanes */
+    for(i=0;i<6;i++){
+      g.fillStyle=i%2?'rgba(255,255,255,.07)':'rgba(255,255,255,.13)';
+      g.fillRect(66+i*65,26,56,280);
+      note(94+i*65,70+((i*53)%190),cols[i],15);}
+    g.fillStyle='#ffd23e';g.fillRect(56,300,400,10);
+    if(type==='sdvx'){note(52,180,'#e23b4e',26);
+      note(460,180,'#37c8e8',26);}
+  }
+  g.fillStyle='rgba(0,0,0,.45)';g.fillRect(96,318,320,48);
+  g.fillStyle='#ffffff';g.font='900 34px system-ui,sans-serif';
+  g.textAlign='center';g.textBaseline='middle';
+  g.fillText('▶ PRESS START',256,343);
+  var tex=new THREE.CanvasTexture(cv);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  return tex;
+}
+var SCREEN_CFG={
+  maimai:{w:1.55,h:1.18,y:1.52,k:0.92},
+  chunithm:{w:1.25,h:0.74,y:1.86,k:1.0},
+  taiko:{w:1.2,h:0.72,y:1.88,k:1.0},
+  sdvx:{w:1.05,h:0.68,y:1.80,k:1.0},
+  ddr:{w:1.3,h:0.78,y:1.76,k:-0.42},
+  dancewalk:{w:1.2,h:0.72,y:1.70,k:-0.30},
+  'motadora-drum':{w:1.25,h:0.74,y:1.94,k:1.0},
+  'motadora-guitar':{w:1.25,h:0.74,y:1.94,k:1.0},
+  chubeat:{w:1.0,h:0.62,y:1.98,k:1.0},
+  dodu:{w:1.05,h:0.66,y:1.92,k:1.0}};
+var coinScreenTex={};
+function refreshCoinScreen(o){
+  var on=!!(o.ready||o.remotePlay||(playing&&playing.o===o));
+  if(!on){if(o.screenMesh)o.screenMesh.visible=false;return;}
+  if(!o.screenMesh){
+    var type=PLAY_TYPES[o.model];if(!type)return;
+    var cfg=SCREEN_CFG[type]||{w:0.95,h:0.58,y:1.72,k:1.0};
+    if(!coinScreenTex[type])
+      coinScreenTex[type]=coinScreenTexture(type);
+    var def=MODELS[o.model];
+    var halfD=def?def.d*o.scale*SZ/2:0.8;
+    var footW=def?def.w*o.scale*SX:1.2;
+    var w=Math.min(cfg.w,Math.max(0.5,footW*0.82));
+    var info=playStandInfo(o);
+    var dist=halfD*cfg.k+(cfg.k>0?0.02:0);
+    var m=new THREE.Mesh(new THREE.PlaneGeometry(w,cfg.h),
+      new THREE.MeshBasicMaterial({map:coinScreenTex[type],
+        toneMapped:false}));
+    m.position.set(X(o.px)+info.fx*dist,cfg.y,
+      Z(o.py)+info.fy*dist);
+    m.lookAt(m.position.x+info.fx,cfg.y,m.position.z+info.fy);
+    scene.add(m);o.screenMesh=m;
+  }
+  o.screenMesh.visible=true;
+}
 function togglePlay(){
   if(playing){stopPlay();return;}
-  var o=nearCabinet();if(o)startPlay(o);
+  var o=nearCabinet();if(!o)return;
+  if(o.ready)startPlay(o);else insertCoin(o);
 }
-/* E: ride first if near vehicle, else cabinet play */
+/* E: ride first if near vehicle, else coin / start at cabinet */
 function interactE(){
   if(riding){exitVehicle();return;}
   if(playing){stopPlay();return;}
@@ -2337,7 +2547,13 @@ function updateRidePrompt(){
   }else{
     var cab=nearCabinet();
     if(cab){rideBtn.style.display='block';
-      rideBtn.textContent='遊玩 '+MODELS[cab.model].name+'（E）';}
+      if(cab.ready)rideBtn.textContent='▶ 開始遊玩（E）';
+      else{
+        var price=coinPrice(cab),dots='';
+        for(var ci=0;ci<price;ci++)
+          dots+=(ci<(cab.coins||0)?'●':'○');
+        rideBtn.textContent='🪙 投幣 10元 '+dots+' '+
+          (cab.coins||0)+'/'+price+'（E）';}}
     else rideBtn.style.display='none';
   }
 }
@@ -2437,20 +2653,27 @@ function frame(now){
   if(!mapOpen)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.9.2',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.9.3',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
   get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
   setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist){camDist=dist;camDistTarget=dist;}camPos=null;},
   teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;player.groundY=platformHeightAt(px,py);if(player.grounded)player.y=player.groundY;camPos=null;},
-  collides:collides,vehicles:VEHICLES,vehCollides:function(id,px,py,h){var v=VEHICLES.filter(function(x){return x.id===id;})[0];return vehicleCollides(v,px,py,h);},get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},mpReady:function(){return mpReady;},get gameMinutes(){return gameMinutes;},setGameTime:function(m){gameMinutes=((m%1440)+1440)%1440;applyDayNight();},emote:function(id){triggerEmote(id);},chatBubble:function(t){mpShowBubble(null,t);},setNick:function(n){mpNick=n;mpDrawName(mpSelfName,mpNick,'#ff8fd8');},get emoteId(){return localAvatar.emoteId||0;},
+  collides:collides,vehicles:VEHICLES,vehCollides:function(id,px,py,h){var v=VEHICLES.filter(function(x){return x.id===id;})[0];return vehicleCollides(v,px,py,h);},get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},
+  coinState:function(){return OBJECTS.map(function(o,i){
+    return PLAY_TYPES[o.model]?{i:i,type:PLAY_TYPES[o.model],
+      coins:o.coins||0,price:coinPrice(o),ready:!!o.ready,
+      screen:!!(o.screenMesh&&o.screenMesh.visible)}:null;})
+    .filter(Boolean);},
+  rideBtnText:function(){return rideBtn.style.display==='none'?
+    '':rideBtn.textContent;},mpReady:function(){return mpReady;},get gameMinutes(){return gameMinutes;},setGameTime:function(m){gameMinutes=((m%1440)+1440)%1440;applyDayNight();},emote:function(id){triggerEmote(id);},chatBubble:function(t){mpShowBubble(null,t);},setNick:function(n){mpNick=n;mpDrawName(mpSelfName,mpNick,'#ff8fd8');},get emoteId(){return localAvatar.emoteId||0;},
   armPos:function(){if(!localAvatar.bones)return null;var o={};
     ['upper_armL','forearmL','upper_armR','forearmR','head'].forEach(function(k){
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.9.2 正式版] 室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・v12 佈局 34 件・載具可開進店裡・主角 2.0 公尺・動作與67');
+console.log('[靜音堂一號店 v0.9.3 正式版] 機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDR/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・v12 佈局 34 件・載具可開進店裡・主角 2.0 公尺・動作與67');
 })();
 </script>
 </body>
