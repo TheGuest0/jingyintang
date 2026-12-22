@@ -88,6 +88,12 @@
   .maiMenuBtn{min-height:52px;padding:12px 30px;border-radius:999px;border:1.5px solid rgba(140,220,255,.8);background:rgba(8,20,34,.95);color:#dff3ff;font-size:17px;font-weight:900;cursor:pointer;font-family:inherit}
   .maiMenuBtn.primary{background:rgba(255,95,168,.85);border-color:#ff8fd8;color:#fff}
   #maiConfirmSong{font-size:21px;font-weight:900;margin:4px 0}
+  .maiSongItem{display:flex;gap:14px;align-items:center}
+  .maiSongCover{width:74px;height:74px;border-radius:10px;object-fit:cover;flex:none;background:#1a1030}
+  #maiConfirmCover{width:150px;height:150px;border-radius:14px;object-fit:cover;margin:2px auto 6px;display:none}
+  #maiDiffRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+  .maiDiffBtn{min-height:48px;padding:8px 14px;border-radius:12px;border:1.5px solid rgba(140,220,255,.7);background:rgba(8,20,34,.95);color:#dff3ff;font-size:15px;font-weight:900;cursor:pointer;font-family:inherit}
+  .maiDiffBtn.sel{background:rgba(255,95,168,.9);border-color:#ff8fd8;color:#fff}
   #maiConfirmMeta{font-size:14px;font-weight:700;color:#ffd7ec;margin-bottom:8px}
   #viewBtn{position:fixed;z-index:22;right:14px;bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:none;min-height:44px;padding:9px 16px;border-radius:999px;border:1.5px solid rgba(140,220,255,.7);background:rgba(8,20,34,.92);color:#dff3ff;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit}
   body.touch #viewBtn{display:block}
@@ -178,7 +184,7 @@
 <div id="maiSelectView"><div id="maiSongList"></div>
 <div class="maiMenuBtns"><button class="maiMenuBtn" id="maiMenuLeave" type="button">離開（保留剩餘首數）</button></div></div>
 <div id="maiConfirmView" style="display:none">
-<div id="maiConfirmSong"></div><div id="maiConfirmMeta"></div>
+<img id="maiConfirmCover" alt=""><div id="maiConfirmSong"></div><div id="maiConfirmMeta"></div><div id="maiDiffRow"></div>
 <div class="maiSetRow"><span>TAP 速度</span><span class="maiSetCtl"><button class="maiSetBtn" id="maiTapMinus" type="button">−</button><span class="maiSetVal" id="maiTapVal"></span><button class="maiSetBtn" id="maiTapPlus" type="button">＋</button></span></div>
 <div class="maiSetRow"><span>TOUCH 速度</span><span class="maiSetCtl"><button class="maiSetBtn" id="maiTouchMinus" type="button">−</button><span class="maiSetVal" id="maiTouchVal"></span><button class="maiSetBtn" id="maiTouchPlus" type="button">＋</button></span></div>
 <div class="maiMenuBtns"><button class="maiMenuBtn" id="maiConfirmBack" type="button">返回選歌</button><button class="maiMenuBtn primary" id="maiConfirmStart" type="button">開始遊玩</button></div>
@@ -1098,7 +1104,15 @@ function drawObjectsMap(g,mx,my,scaleX,scale){
    room lights, blob shadow. Remote players use the same model
    with a tinted hoodie. Load failure shows in the map, no fake
    substitute. */
-var HERO_SCALE=2.5/1.7, /* mannequin 1.70m -> 2.50m in game */ heroTemplate=null, heroClips=[], heroLoadFailed=false;
+var HERO_SCALE=1.0, /* catnanora native size: 1.944m tall, not scaled up */
+  heroTemplate=null, heroClips=[], heroLoadFailed=false;
+/* v0.10.12 cat body colours: one random colour per player,
+   drawn once and kept for the room (synced in the state
+   packet field c); tint multiplies the white body texture,
+   so the dark face features stay dark. Clerk stays white. */
+var CAT_COLORS=[0xffb7d5,0xa8d8ff,0xb5e7a0,0xffe29a,0xd3b8ff,
+  0xffc4a3,0x9fe8dd,0xf9f871,0xff9e9e,0xa3c8ff];
+var localCatColorIdx=Math.floor(Math.random()*CAT_COLORS.length);
 var heroAvatars=[];
 function heroClone(tint){
   var root=THREE.SkeletonUtils.clone(heroTemplate);
@@ -1110,7 +1124,7 @@ function heroClone(tint){
       var mats=Array.isArray(o.material)?o.material:[o.material];
       var cloned=mats.map(function(m){
         var c=m.clone();
-        if(c.color&&tint&&!/hand|black/i.test(c.name||''))
+        if(c.color&&tint)
           c.color.multiply(new THREE.Color(tint));
         return c;});
       o.material=Array.isArray(o.material)?cloned:cloned[0];
@@ -1145,6 +1159,7 @@ function attachHero(av){
   av.group.add(av.model);
   var cb=collectBones(av.model);
   av.bones=cb.bones;av.rest=cb.rest;
+  catArmDownBase(av);
   av.mixer=new THREE.AnimationMixer(av.model);
   av.actions={};
   heroClips.forEach(function(clip){
@@ -1155,7 +1170,7 @@ function attachHero(av){
   av.curClip=null;
 }
 function loadHero(){
-  fetch('assets/mannequin.glb').then(function(r){
+  fetch('assets/catnanora.glb').then(function(r){
     if(!r.ok)throw new Error('HTTP '+r.status);
     return r.arrayBuffer();
   }).then(function(buf){
@@ -1170,23 +1185,270 @@ function loadHero(){
     heroLoadFailed=true;
     var el=document.getElementById('mapLoad');
     el.className='err';el.style.display='block';
-    el.textContent='玩家角色模型載入失敗（assets/mannequin.glb）'+
+    el.textContent='玩家角色模型載入失敗（assets/catnanora.glb）'+
       ((err&&err.message)||err)+'。沒有放替代模型，重新整理可再試。';
   });
 }
 loadHero();
+
+/* Cat T-pose arms point sideways; record a local "arms down"
+   base quaternion per arm bone by aiming at a down target
+   once at attach time. bonePose then composes procedural
+   rotations on that base instead of the T-pose rest. */
+function catArmDownBase(av){
+  av.armDown={};
+  if(!av.bones||!av.model)return;
+  av.group.updateMatrixWorld(true);
+  ['L','R'].forEach(function(side){
+    var up=av.bones['Apperarm_'+side],fo=av.bones['Arm_'+side],
+        ha=av.bones['Hand_'+side];
+    if(!up||!fo)return;
+    var sgn=side==='L'?1:-1,v=new THREE.Vector3();
+    /* model faces +Z in group space at attach time for the
+       local/remote/NPC groups before heading is applied to
+       the model itself; aim in world space using the group's
+       current orientation axes. */
+    var fwd=new THREE.Vector3(0,0,1).applyQuaternion(
+      av.group.getWorldQuaternion(new THREE.Quaternion()));
+    var sideV=new THREE.Vector3(1,0,0).applyQuaternion(
+      av.group.getWorldQuaternion(new THREE.Quaternion()));
+    up.getWorldPosition(v);
+    maiAimBone(up,fo,v.clone().addScaledVector(sideV,sgn*0.16)
+      .addScaledVector(fwd,0.05).add(new THREE.Vector3(0,-0.40,0)),1);
+    av.group.updateMatrixWorld(true);
+    av.armDown['upper_arm.'+side]=up.quaternion.clone();
+    if(ha){
+      fo.getWorldPosition(v);
+      maiAimBone(fo,ha,v.clone().addScaledVector(sideV,sgn*0.05)
+        .addScaledVector(fwd,0.12).add(new THREE.Vector3(0,-0.34,0)),1);
+      av.group.updateMatrixWorld(true);
+      av.armDown['forearm.'+side]=fo.quaternion.clone();
+    }
+    up.quaternion.copy(av.rest['Apperarm_'+side]);
+    fo.quaternion.copy(av.rest['Arm_'+side]);
+    av.group.updateMatrixWorld(true);
+  });
+}
+/* ---- wandering cat NPCs (v0.10.12) ----
+   Four catnanora cats stroll between open-floor waypoints
+   and idle, each a fixed-seed random colour (same on every
+   client). No colliders, no interaction; plain scene
+   children so desktop solo play hides them too. */
+var CAT_NPC_NODES=[[36,90],[60,90],[78,88],[80,72],[70,58],
+  [60,68],[72,42],[58,50],[66,80],[48,92]];
+var catNpcs=[];
+function catNpcSegmentClear(a,b){
+  var steps=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2));
+  for(var i=1;i<steps;i++){
+    var t=i/steps;
+    if(collides(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,0.35))
+      return false;}
+  return true;
+}
+function makeCatNpcs(){
+  if(catNpcs.length)return;
+  var seeds=[2,5,7,9];
+  var starts=[[60,90],[78,88],[70,58],[36,90]];
+  for(var i=0;i<4;i++){
+    var tint=CAT_COLORS[seeds[i]%CAT_COLORS.length];
+    var av=makeAvatar({tint:tint});
+    av.group.position.set(X(starts[i][0]),0,Z(starts[i][1]));
+    scene.add(av.group);
+    var bubble=mpTextSprite(384,160,1.5,0.62);
+    bubble.position.y=2.45;bubble.visible=false;av.group.add(bubble);
+    catNpcs.push({av:av,px:starts[i][0],py:starts[i][1],
+      tx:starts[i][0],ty:starts[i][1],heading:0,phase:i*1.7,
+      state:'idle',timer:2+i*2.5,speed:1.15+ (i%3)*0.18,
+      colorIdx:seeds[i]%CAT_COLORS.length,bubble:bubble,
+      interactUntil:0,hopT:0,line:''});
+  }
+}
+makeCatNpcs();
+function updateCatNpcs(dt,now,visible){
+  catNpcs.forEach(function(n){
+    n.timer-=dt;
+    var blend=0;
+    if(performance.now()<n.interactUntil){
+      /* interacting: stop, face the player, hop + bubble */
+      n.state='idle';n.timer=Math.max(n.timer,1.2);
+      n.heading=Math.atan2(player.px-n.px,-(player.py-n.py));
+      n.hopT+=dt;
+      if(n.bubble)n.bubble.visible=true;
+    }else if(n.bubble)n.bubble.visible=false;
+    if(n.state==='idle'){
+      if(n.timer<=0){
+        var opts=CAT_NPC_NODES.filter(function(nd){
+          return Math.hypot(nd[0]-n.px,nd[1]-n.py)>8&&
+            catNpcSegmentClear([n.px,n.py],nd);});
+        if(opts.length){
+          var nd=opts[Math.floor(Math.random()*opts.length)];
+          n.tx=nd[0];n.ty=nd[1];n.state='walk';
+        }else n.timer=2;
+      }
+    }else{
+      var dx=n.tx-n.px,dy=n.ty-n.py,d=Math.hypot(dx,dy);
+      if(d<0.6){n.state='idle';n.timer=3+Math.random()*5;}
+      else{
+        var step=n.speed*dt;
+        var nx=n.px+dx/d*step/SX*SX,ny=n.py+dy/d*step/SZ*SZ;
+        /* px/py are plan units; convert speed m/s to plan */
+        nx=n.px+(dx/d)*step/SX;ny=n.py+(dy/d)*step/SZ;
+        if(collides(nx,ny,0.35)){n.state='idle';n.timer=1.5;}
+        else{n.px=nx;n.py=ny;blend=1;
+          n.heading=Math.atan2(dx,-dy);
+          n.phase+=dt*n.speed*2.4;}
+      }
+    }
+    var hop=(performance.now()<n.interactUntil)?
+      Math.abs(Math.sin(n.hopT*7))*0.14:0;
+    n.av.group.position.set(X(n.px),hop,Z(n.py));
+    var targetRot=Math.PI-n.heading;
+    var cur=n.av.group.rotation.y;
+    var dd=(targetRot-cur)%(Math.PI*2);
+    if(dd>Math.PI)dd-=Math.PI*2;if(dd<-Math.PI)dd+=Math.PI*2;
+    n.av.group.rotation.y=cur+dd*Math.min(1,dt*5);
+    n.av.speedHint=blend?n.speed:0;
+    if(visible&&n.av.group.visible)
+      animateAvatar(n.av,n.phase,blend,0,now,0);
+  });
+}
+
+/* ============ CAT CLERK NPC (v0.10.12) ============
+   User: 「可以，貓店員進正式版站櫃台」. cat-clerk.glb
+   (uncompressed, 1.70m wide x 1.944m tall x 0.862m deep,
+   22 bones, no clips, facing +Z) stands at a fixed spot in
+   the staff pocket behind the stretched reception counter
+   (counter plan 48.5,78.5 rot90: long arm faces west to the
+   entrance, staff pocket is its north-east quadrant), facing
+   west toward customers. Same fixed position on every client
+   (no sync needed); idle is procedural -- breathing, gentle
+   sway, and a wave every 12s, phase from Date.now so clients
+   agree. Arms are aimed down with the same bone-aim helper
+   as the palm IK so the T-pose never shows. No collider and
+   no interaction: it cannot block movement (the counter OBB
+   already covers the pocket). The group is a plain scene
+   child, so desktop solo play (maiSoloApply) hides it with
+   every other non-miamia model and restores it on exit;
+   phone fullscreen already skips the whole scene. */
+var CAT_CLERK_PLAN={px:51.3,py:76.0};
+var catClerk={group:new THREE.Group(),model:null,bones:null,rest:null,
+  loaded:false,failed:false,waveEnv:0};
+/* counter was stretched by the user (top ~1.9m), so Yu stands
+   on a staff step behind it: torso + wave visible to customers */
+catClerk.group.position.set(X(CAT_CLERK_PLAN.px),0.55,Z(CAT_CLERK_PLAN.py));
+catClerk.group.rotation.y=-Math.PI/2; /* +Z model front -> west */
+scene.add(catClerk.group);
+(function(){
+  var blob=new THREE.Mesh(new THREE.CircleGeometry(0.55,28),
+    new THREE.MeshBasicMaterial({color:0x000000,transparent:true,
+      opacity:0.18,depthWrite:false}));
+  blob.rotation.x=-Math.PI/2;blob.position.y=0.012;
+  catClerk.group.add(blob);
+  /* the clerk is Yu: player-style Minecraft nameplate */
+  var yu=mpTextSprite(320,80,1.05,0.26);
+  yu.position.y=2.16;catClerk.group.add(yu);
+  mpDrawName(yu,'Yu');
+  catClerk.nameplate=yu;
+  var yb=mpTextSprite(384,160,1.6,0.67);
+  yb.position.y=2.44;yb.visible=false;catClerk.group.add(yb);
+  catClerk.bubble=yb;catClerk.interactUntil=0;catClerk.line='';
+})();
+function loadCatClerk(){
+  fetch('assets/cat-clerk.glb').then(function(r){
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return r.arrayBuffer();
+  }).then(function(buf){
+    return new Promise(function(resolve,reject){
+      new THREE.GLTFLoader().parse(buf,'',resolve,reject);});
+  }).then(function(gltf){
+    catClerk.model=gltf.scene;
+    catClerk.model.traverse(function(m){
+      if(m.isMesh){m.castShadow=false;m.receiveShadow=false;
+        m.frustumCulled=false;}});
+    catClerk.group.add(catClerk.model);
+    var cb=collectBones(catClerk.model);
+    catClerk.bones=cb.bones;catClerk.rest=cb.rest;
+    catClerk.loaded=true;
+    updateCatClerk(Date.now());
+  }).catch(function(err){
+    catClerk.failed=true;
+    var el=document.getElementById('mapLoad');
+    el.className='err';el.style.display='block';
+    el.textContent='貓店員模型載入失敗（assets/cat-clerk.glb）'+
+      ((err&&err.message)||err)+'。沒有放替代模型，重新整理可再試。';
+  });
+}
+loadCatClerk();
+var _catV=new THREE.Vector3(),_catT=new THREE.Vector3();
+function catAimArm(side,waveEnv,t){
+  var up=catClerk.bones['Apperarm_'+side],
+      fo=catClerk.bones['Arm_'+side],
+      ha=catClerk.bones['Hand_'+side];
+  if(!up||!fo)return;
+  var sgn=side==='L'?1:-1; /* L arm points +Z world (south) */
+  up.getWorldPosition(_catV);
+  /* elbow target: down and slightly out/forward (west) */
+  _catT.set(_catV.x-0.06,_catV.y-0.40,_catV.z+sgn*0.16);
+  if(side==='R'&&waveEnv>0){
+    /* wave: right elbow up-out, blended by envelope */
+    _catT.x+=(-0.10+0.06)*waveEnv;
+    _catT.y+=0.78*waveEnv;
+    _catT.z-=0.14*waveEnv; /* further out to the north */
+  }
+  maiAimBone(up,fo,_catT.clone(),1);
+  catClerk.group.updateMatrixWorld(true);
+  if(ha){
+    fo.getWorldPosition(_catV);
+    if(side==='R'&&waveEnv>0){
+      /* forearm up, hand sways side to side */
+      _catT.set(_catV.x-0.05,_catV.y+0.34,
+        _catV.z-0.10+Math.sin(t*7.0)*0.13*waveEnv);
+      var down=new THREE.Vector3(_catV.x-0.10,_catV.y-0.34,
+        _catV.z+sgn*0.05);
+      _catT.lerpVectors(down,_catT,waveEnv);
+    }else{
+      _catT.set(_catV.x-0.10,_catV.y-0.34,_catV.z+sgn*0.05);
+    }
+    maiAimBone(fo,ha,_catT.clone(),1);
+    catClerk.group.updateMatrixWorld(true);
+  }
+}
+function updateCatClerk(nowMs){
+  if(!catClerk.loaded||!catClerk.group.visible)return;
+  var t=nowMs*0.001;
+  /* wave window: last 2.4s of every 12s, smooth envelope */
+  var cyc=t%12,waveEnv=0;
+  if(cyc>9.6)waveEnv=Math.min(1,(cyc-9.6)/0.45,(12-cyc)/0.45);
+  if(performance.now()<(catClerk.interactUntil||0))waveEnv=1;
+  if(catClerk.bubble)
+    catClerk.bubble.visible=
+      performance.now()<(catClerk.interactUntil||0);
+  catClerk.waveEnv=waveEnv;
+  for(var bk in catClerk.bones)
+    catClerk.bones[bk].quaternion.copy(catClerk.rest[bk]);
+  /* breathing + gentle sway on the group (no bone-axis risk) */
+  var br=Math.sin(t*1.7);
+  catClerk.model.scale.set(1+br*0.006,1+br*0.010,1+br*0.006);
+  catClerk.group.position.y=0.55+Math.abs(Math.sin(t*1.7))*0.008;
+  catClerk.group.rotation.y=-Math.PI/2+Math.sin(t*0.45)*0.07;
+  catClerk.group.rotation.z=Math.sin(t*0.9)*0.012;
+  catClerk.group.updateMatrixWorld(true);
+  catAimArm('L',0,t);
+  catAimArm('R',waveEnv,t);
+}
 var _q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_q3=new THREE.Quaternion(),
     _ax=new THREE.Vector3(1,0,0),_ay=new THREE.Vector3(0,1,0),_az=new THREE.Vector3(0,0,1);
-var BONE_MAP={'upper_arm.L':'UpperArm_L','upper_arm.R':'UpperArm_R',
-  'forearm.L':'LowerArm_L','forearm.R':'LowerArm_R',
+var BONE_MAP={'upper_arm.L':'Apperarm_L','upper_arm.R':'Apperarm_R',
+  'forearm.L':'Arm_L','forearm.R':'Arm_R',
   'hand.L':'Hand_L','hand.R':'Hand_R',
   'shoulder.L':'Shoulder_L','shoulder.R':'Shoulder_R',
-  'thigh.L':'Thigh_L','thigh.R':'Thigh_R','shin.L':'Shin_L','shin.R':'Shin_R',
-  spine:'Spine',head:'Head',hips:'Hips'};
+  'thigh.L':'Upperleg_L','thigh.R':'Upperleg_R',
+  'shin.L':'Leg_L','shin.R':'Reg_R',
+  spine:'Spine',chest:'chest',head:'Head',hips:'Hips'};
 function bonePose(av,name,rx,rz,ry){
   var k=(BONE_MAP[name]||name).replace(/[^A-Za-z0-9_]/g,'');
   var b=av.bones&&av.bones[k]; if(!b)return;
-  b.quaternion.copy(av.rest[k]);
+  b.quaternion.copy((av.armDown&&av.armDown[name])||av.rest[k]);
   if(ry){_q3.setFromAxisAngle(_ay,ry);b.quaternion.multiply(_q3);}
   if(rx){_q1.setFromAxisAngle(_ax,rx);b.quaternion.multiply(_q1);}
   if(rz){_q2.setFromAxisAngle(_az,rz);b.quaternion.multiply(_q2);}
@@ -1231,7 +1493,7 @@ function maiAimBone(bone,child,desired,weight){
   else bone.quaternion.slerp(_ikQ[1],weight);
 }
 function maiPalmIK(av,side,palmTarget,normal,planeUp,lat,weight){
-  var up=av.bones['UpperArm_'+side],fo=av.bones['LowerArm_'+side],
+  var up=av.bones['Apperarm_'+side],fo=av.bones['Arm_'+side],
       ha=av.bones['Hand_'+side];
   if(!up||!fo||!ha)return null;
   var S=_ikV[0],E=_ikV[1],W=_ikV[2];
@@ -1246,7 +1508,7 @@ function maiPalmIK(av,side,palmTarget,normal,planeUp,lat,weight){
      at the hit point, offset out by the cap radius (~0.06m
      at 2.50m scale) so the cap surface touches the glass. */
   var wrist=palmTarget.clone()
-    .addScaledVector(normal,0.060);
+    .addScaledVector(normal,0.050); /* cat paw tip radius */
   var dir=wrist.clone().sub(S),d=dir.length();
   var maxD=(l1+l2)*0.995,minD=Math.abs(l1-l2)*1.05+0.02;
   if(d>maxD){wrist.copy(S).addScaledVector(dir.normalize(),maxD);d=maxD;}
@@ -1382,6 +1644,27 @@ function animateAvatar(av,phase,blend,airK,now,y){
         if(hips)hips.position.y=av.rest.__hipsY-0.34*env;
       }
     }
+  }
+  if(av.sitPose){ /* sitting on a plastic stool */
+    bonePose(av,'thigh.L',-1.35,0.10);
+    bonePose(av,'thigh.R',-1.35,-0.10);
+    bonePose(av,'shin.L',1.25,0);
+    bonePose(av,'shin.R',1.25,0);
+    bonePose(av,'upper_arm.L',-0.35,0.12);
+    bonePose(av,'upper_arm.R',-0.35,-0.12);
+    bonePose(av,'forearm.L',0,-0.30);
+    bonePose(av,'forearm.R',0,0.30);
+    bonePose(av,'spine',0.08,0);
+    if(hips)hips.position.y=av.rest.__hipsY-0.38;
+  }
+  if(av.washPose){ /* washing hands: both paws forward scrubbing */
+    var scrub=Math.sin(t*11);
+    bonePose(av,'upper_arm.L',-0.95+scrub*0.16,0.18);
+    bonePose(av,'upper_arm.R',-0.95-scrub*0.16,-0.18);
+    bonePose(av,'forearm.L',0,-0.55+scrub*0.30);
+    bonePose(av,'forearm.R',0,0.55+scrub*0.30);
+    bonePose(av,'spine',0.22,scrub*0.05);
+    bonePose(av,'head',0.18,0);
   }
   /* emote timing (cancelled by moving or jumping) */
   av.emoteRot=0;
@@ -1681,7 +1964,7 @@ function animateAvatar(av,phase,blend,airK,now,y){
     }
   }
 }
-var localAvatar=makeAvatar();
+var localAvatar=makeAvatar({tint:CAT_COLORS[localCatColorIdx]});
 var avatar=localAvatar.group; scene.add(avatar);
 
 
@@ -1689,7 +1972,7 @@ var avatar=localAvatar.group; scene.add(avatar);
    heading/camYaw share one convention: 0 = facing north (-py),
    forward in plan coords = (sin(yaw), -cos(yaw)). */
 var player={px:42,py:88.5,heading:0,y:0,vy:0,grounded:true,speedSm:0,groundY:0}; /* spawn just inside the entrance */
-var camYaw=0,camPitch=0.34,camDist=7.0,camDistTarget=7.0,camDistAllowed=7.0;
+var camYaw=0,camPitch=0.34,camDist=5.6,camDistTarget=5.6,camDistAllowed=5.6;
 /* v0.10.8: V toggles first/third person (walking + miamia play;
    touch devices get the 視角 button). Typing in inputs is
    excluded by the keydown handler's INPUT/TEXTAREA guard. */
@@ -2216,18 +2499,8 @@ var mpNick='';
 try{mpNick=localStorage.getItem('jingyintang-store1-nick')||'';}catch(e){}
 if(!mpNick)mpNick=MP_NAMES[Math.floor(Math.random()*MP_NAMES.length)]+
   Math.floor(10+Math.random()*90);
-var MP_PALETTE=[
-  {jacket:0xe05f9e,accent:0xffd7ec,pack:0x3a6ea8,hair:0x4a2a3a,pants:0x333a55,tint:0xffc9dd},
-  {jacket:0x3a6ea8,accent:0x8fd4ff,pack:0xe05f9e,hair:0x22242a,pants:0x2b3350,tint:0xbcd8ff},
-  {jacket:0x3f9e63,accent:0xc9f0d4,pack:0xd88a2e,hair:0x3a2a1a,pants:0x2e3a2b,tint:0xc4f0d2},
-  {jacket:0xd88a2e,accent:0xffe3b8,pack:0x3f9e63,hair:0x22242a,pants:0x3a332b,tint:0xffe0ae},
-  {jacket:0x7a4fd0,accent:0xd8c9ff,pack:0xff4d8d,hair:0x2a1a4a,pants:0x2b2b45,tint:0xdcc8ff},
-  {jacket:0xc25e3a,accent:0xffd0b8,pack:0x2e9ea8,hair:0x3a2015,pants:0x35302b,tint:0xffcdb4},
-  {jacket:0x2e9ea8,accent:0xb8f0ee,pack:0xc2a82e,hair:0x1a2a2a,pants:0x2b353a,tint:0xb8f0ea},
-  {jacket:0xc2a82e,accent:0xfff3b8,pack:0x7a4fd0,hair:0x332a10,pants:0x3a352b,tint:0xfff0ae}];
-function mpColorOf(id){var s=0;for(var i=0;i<id.length;i++)s=(s*31+id.charCodeAt(i))>>>0;
-  return s%MP_PALETTE.length;}
-var mpColor=mpColorOf(mpId);
+var MP_PALETTE=CAT_COLORS.map(function(c){return {tint:c};});
+var mpColor=localCatColorIdx; /* drawn once, fixed in room */
 var mpWS=null,mpReady=false,mpBrokerIdx=0,mpReconnectMs=2000,mpPubTimer=0,mpPingTimer=0,
     mpLastChatSend=0,mpBuf=new Uint8Array(0),mpClosed=false,mpStarted=false;
 var mpRemotes={}; /* id -> remote */
@@ -2310,10 +2583,10 @@ function mpDrawBubble(sp,msg){
   sp.userData.tex.needsUpdate=true;
 }
 var mpSelfName=mpTextSprite(320,80,1.35,0.34);
-mpSelfName.position.y=2.72;scene.add(mpSelfName);
+mpSelfName.position.y=2.14;scene.add(mpSelfName);
 mpDrawName(mpSelfName,mpNick,'#ff8fd8');
 var mpSelfBubble=mpTextSprite(384,160,1.8,0.75);
-mpSelfBubble.position.y=3.12;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
+mpSelfBubble.position.y=2.54;mpSelfBubble.visible=false;scene.add(mpSelfBubble);
 var mpSelfBubbleUntil=0;
 function mpShowBubble(remote,msg){
   var sp=remote?remote.bubble:mpSelfBubble;
@@ -2348,7 +2621,7 @@ function mpStatePayload(){
       song:(playing.type==='maimai'&&typeof maiSong!=='undefined'&&maiSong)?
         {pos:+maiSongPos().toFixed(2),st:maiSong.state,
          sc:maiSong.score,cb:maiSong.combo}:null}:null,
-    tap:maiTapPayload(),doors:doorPayload(),
+    tap:maiTapPayload(),doors:doorPayload(),sit:sitting?sitting.i:null,
     coins:coinPayload(),gt:+gameMinutes.toFixed(1),
     veh:riding?{id:riding.v.id,seat:riding.seat,
       x:+riding.v.px.toFixed(2),z:+riding.v.py.toFixed(2),
@@ -2416,9 +2689,9 @@ function mpSpawnRemote(msg){
   av.group.position.set(X(msg.x||42),msg.y||0,Z(msg.z||88.5));
   av.group.rotation.y=Math.PI-(msg.f||0);
   scene.add(av.group);
-  var name=mpTextSprite(320,80,1.35,0.34);name.position.y=2.72;av.group.add(name);
+  var name=mpTextSprite(320,80,1.35,0.34);name.position.y=2.14;av.group.add(name);
   mpDrawName(name,msg.n||'小人','#8fd4ff');
-  var bubble=mpTextSprite(384,160,1.8,0.75);bubble.position.y=3.12;
+  var bubble=mpTextSprite(384,160,1.8,0.75);bubble.position.y=2.54;
   bubble.visible=false;av.group.add(bubble);
   var r={id:msg.id,nick:msg.n||'小人',av:av,name:name,bubble:bubble,bubbleUntil:0,
     px:msg.x||42,py:msg.z||88.5,y:msg.y||0,heading:msg.f||0,
@@ -2484,6 +2757,7 @@ function mpOnMessage(msg){
       if(!r.av.play||r.av.play.type!==msg.play.type)
         r.av.play={type:String(msg.play.type).slice(0,20),since:performance.now()};
     }else r.av.play=null;
+    r.av.sitPose=(msg.sit!=null);
     mpApplyCoins(msg,r); /* v0.9.3 投幣進度/螢幕亮起同步 */
     maiRemoteApply(msg,r); /* v0.10.5 旁觀實時譜面重演 */
     applyDoorState(msg.doors); /* v0.9.5 廁所門開關同步 */
@@ -2570,7 +2844,7 @@ function mpAnimateRemote(r,t,dt){
 function mpTick(t,dt){
   if(typeof maiRemoteUpdate==='function')maiRemoteUpdate(performance.now());
   if(maiFPActive()){mpSelfName.visible=false;mpSelfBubble.visible=false;}
-  mpSelfName.position.set(X(player.px),player.y+2.72,Z(player.py));
+  mpSelfName.position.set(X(player.px),player.y+2.14,Z(player.py));
   mpSelfBubble.position.set(X(player.px),player.y+3.12,Z(player.py));
   if(mpSelfBubble.visible){var sb=mpSelfBubbleUntil-performance.now();
     if(sb<=0)mpSelfBubble.visible=false;
@@ -2830,6 +3104,8 @@ function maiSides(o){
 }
 function maiSideSign(side){return side==='R'?1:-1;}
 function maiSideLabel(side){return side==='R'?'右邊':'左邊';}
+function isSidedType(type){
+  return type==='maimai'||type==='ddr'||type==='taiko';}
 function maiSideTaken(o,side){
   var st=maiSides(o)[side];
   return !!(st.owner&&st.owner!=='self'&&
@@ -2849,6 +3125,10 @@ function playStandInfo(o,side){
   var lat=ctrl.lat||0;
   if(type==='maimai'&&side)
     lat=maiSideSign(side)*Math.abs(SCREEN_CFG.maimai.lats[0])*o.scale;
+  else if(type==='ddr'&&side)
+    lat=maiSideSign(side)*0.48*o.scale; /* left/right pad centre */
+  else if(type==='taiko'&&side)
+    lat=maiSideSign(side)*0.42*o.scale; /* left/right drum */
   return {type:type,side:side||null,fx:fx,fy:fy,onPad:onPad,dist:dist,lat:lat,
     nx:o.px+(fx*dist+rx*lat)/SX,ny:o.py+(fy*dist+ry*lat)/SZ};
 }
@@ -2862,7 +3142,7 @@ function nearCabinetInfo(){
   var best=null,bd=1e9;
   OBJECTS.forEach(function(o){
     var type=PLAY_TYPES[o.model];if(!type)return;
-    var sides=(type==='maimai')?['L','R']:[null];
+    var sides=isSidedType(type)?['L','R']:[null];
     sides.forEach(function(side){
       var info=playStandInfo(o,side);if(!info)return;
       var dd=distM(player.px,player.py,info.nx,info.ny);
@@ -2922,11 +3202,11 @@ function stopPlay(){
   playing=null;localAvatar.play=null;
   /* 遊玩結束該邊螢幕熄滅、投幣歸零，再玩重新投；
      maimai 另一邊（可能有人同玩）不受影響 */
-  if(PLAY_TYPES[o.model]==='maimai'&&side){
+  if(isSidedType(PLAY_TYPES[o.model])&&side){
     var st=maiSides(o)[side];
     if(st.inSong){st.credit=Math.max(0,(st.credit||0)-1);st.inSong=false;}
     st.phase=null;
-    if((st.credit||0)>0){
+    if(PLAY_TYPES[o.model]==='maimai'&&(st.credit||0)>0){
       /* leaving keeps the remaining songs on this side;
          screen stays lit, come back and press E to continue */
       st.ready=true;st.coins=coinPrice(o);st.owner='self';
@@ -2979,7 +3259,7 @@ function stopPlay(){
    outside play/ride (e.g. a stand fallback). Move to the
    nearest clear spot within 1.2m. */
 function unstickPlayer(){
-  if(playing||riding||!collides(player.px,player.py))return;
+  if(playing||riding||sitting||!collides(player.px,player.py))return;
   for(var r=0.1;r<=1.21;r+=0.1){
     for(var k=0;k<16;k++){
       var a=k*Math.PI/8;
@@ -3030,12 +3310,13 @@ function coinFlyAnim(){
 }
 function insertCoin(o,side){
   var price=coinPrice(o);
-  if(PLAY_TYPES[o.model]==='maimai'&&side){
+  if(isSidedType(PLAY_TYPES[o.model])&&side){
     var st=maiSides(o)[side];
     if(st.ready||maiSideTaken(o,side))return;
     st.coins=Math.min(price,(st.coins||0)+1);
     st.owner='self';
-    if(st.coins>=price&&!st.ready){st.ready=true;st.credit=3;/* 1道=3首 */}
+    if(st.coins>=price&&!st.ready){st.ready=true;
+      if(PLAY_TYPES[o.model]==='maimai')st.credit=3;/* 1道=3首 */}
     coinSound(st.ready);coinFlyAnim();
     refreshCoinScreen(o);updateRidePrompt();
     if(typeof mpPublish==='function')mpPublish(mpStatePayload());
@@ -3052,7 +3333,7 @@ function insertCoin(o,side){
 function coinPayload(){
   var out=[];
   OBJECTS.forEach(function(o,i){
-    if(PLAY_TYPES[o.model]==='maimai'){
+    if(isSidedType(PLAY_TYPES[o.model])){
       /* per-side entry: [index, coins, ready, 'L'|'R'] */
       ['L','R'].forEach(function(side){
         var st=maiSides(o)[side];
@@ -3070,7 +3351,7 @@ function mpApplyCoins(msg,r){
     if(i<0||i>=OBJECTS.length)return;
     var o=OBJECTS[i];
     if(!PLAY_TYPES[o.model])return;
-    if(PLAY_TYPES[o.model]==='maimai'){
+    if(isSidedType(PLAY_TYPES[o.model])){
       /* side entry from a v0.9.6+ client; a side-less entry is
          an old client occupying the whole cabinet -> both sides */
       var sides=(e[3]==='L'||e[3]==='R')?[e[3]]:['L','R'];
@@ -3087,7 +3368,7 @@ function mpApplyCoins(msg,r){
     o.coins=Math.max(0,Math.min(4,e[1]|0));
     o.ready=!!e[2];seen[i]=1;refreshCoinScreen(o);});
   OBJECTS.forEach(function(o,i){
-    if(PLAY_TYPES[o.model]==='maimai'){
+    if(isSidedType(PLAY_TYPES[o.model])){
       var changed=false;
       ['L','R'].forEach(function(side){
         var st=maiSides(o)[side];
@@ -3102,7 +3383,7 @@ function mpApplyCoins(msg,r){
   var pside=(msg.play&&(msg.play.side==='L'||msg.play.side==='R'))?
     msg.play.side:null;
   if(r.playCab&&(r.playCab!==pc||r.playSide!==pside)){
-    if(PLAY_TYPES[r.playCab.model]==='maimai'){
+    if(isSidedType(PLAY_TYPES[r.playCab.model])){
       var sides2=r.playSide?[r.playSide]:['L','R'];
       sides2.forEach(function(sd){
         maiSides(r.playCab)[sd].remotePlay=false;});
@@ -3111,7 +3392,7 @@ function mpApplyCoins(msg,r){
   r.playCab=(pc&&PLAY_TYPES[pc.model])?pc:null;
   r.playSide=r.playCab?pside:null;
   if(r.playCab){
-    if(PLAY_TYPES[r.playCab.model]==='maimai'){
+    if(isSidedType(PLAY_TYPES[r.playCab.model])){
       var sides3=pside?[pside]:['L','R'];
       sides3.forEach(function(sd){
         var _rst=maiSides(r.playCab)[sd];
@@ -3125,7 +3406,7 @@ function clearRemoteCoins(id,r){
   if(r&&r.maiReplayCab){maiRemoteClear(r.maiReplayCab,r.maiReplaySide);
     r.maiReplayCab=null;r.maiReplaySide=null;}
   OBJECTS.forEach(function(o){
-    if(PLAY_TYPES[o.model]==='maimai'){
+    if(isSidedType(PLAY_TYPES[o.model])){
       var changed=false;
       ['L','R'].forEach(function(side){
         var st=maiSides(o)[side];
@@ -3135,7 +3416,7 @@ function clearRemoteCoins(id,r){
     }else if(o.coinOwner===id){o.coinOwner=null;o.coins=0;
       o.ready=false;refreshCoinScreen(o);}});
   if(r&&r.playCab){
-    if(PLAY_TYPES[r.playCab.model]==='maimai'){
+    if(isSidedType(PLAY_TYPES[r.playCab.model])){
       var sides=r.playSide?[r.playSide]:['L','R'];
       sides.forEach(function(sd){
         maiSides(r.playCab)[sd].remotePlay=false;});
@@ -3283,9 +3564,9 @@ var SCREEN_CFG={
   maimai:{lats:[-0.444,0.444],y:1.108,z:0.140,w:0.45,h:0.45,
     tilt:18,circle:true},
   chunithm:{y:1.087,z:-0.058,w:0.70,h:0.40,tilt:45},
-  taiko:{y:1.361,z:-0.315,w:0.80,h:0.616,tilt:0},
+  taiko:{lats:[-0.20,0.20],y:1.361,z:-0.315,w:0.40,h:0.616,tilt:0},
   sdvx:{y:1.079,z:-0.256,w:0.416,h:1.035,tilt:0},
-  ddr:{y:1.240,z:-0.689,w:0.956,h:0.531,tilt:17},
+  ddr:{lats:[-0.239,0.239],y:1.240,z:-0.689,w:0.478,h:0.531,tilt:17},
   dancewalk:{y:1.500,z:-0.320,w:0.88,h:0.62,tilt:0},
   'motadora-drum':{y:1.420,z:-0.126,w:1.21,h:0.61,tilt:0},
   'motadora-guitar':{y:1.420,z:-0.030,w:1.21,h:0.61,tilt:0},
@@ -3293,7 +3574,7 @@ var SCREEN_CFG={
   dodu:{y:1.256,z:0.150,w:0.72,h:0.443,tilt:8}};
 var coinScreenTex={};
 function refreshCoinScreen(o){
-  var isMai=PLAY_TYPES[o.model]==='maimai';
+  var isMai=isSidedType(PLAY_TYPES[o.model]);
   var sideOn=null,on;
   if(isMai){
     sideOn={};
@@ -3337,7 +3618,7 @@ function refreshCoinScreen(o){
         .addScaledVector(front,cfg.z*o.scale)
         .addScaledVector(normal,0.006*o.scale);
       m.quaternion.copy(quat);
-      if(isMai)m.name=(li===0?'L':'R'); /* lats [-x,+x] = left,right disc */
+      if(isMai)m.name=(li===0?'L':'R'); /* lats [-x,+x] = left,right side */
       grp.add(m);
     });
     scene.add(grp);o.screenMesh=grp;
@@ -3346,7 +3627,8 @@ function refreshCoinScreen(o){
   if(isMai){
     o.screenMesh.children.forEach(function(m){
       m.visible=!!sideOn[m.name];});
-    maiSubEnsure(o);maiSubDraw(o);
+    if(PLAY_TYPES[o.model]==='maimai'){
+      maiSubEnsure(o);maiSubDraw(o);}
   }
 }
 /* ---- miamia XD sub-screen (upper horizontal monitor) ----
@@ -3394,7 +3676,7 @@ function maiSubDraw(o){
   var durTxt=Math.floor(dur/60)+':'+
     ('0'+Math.round(dur%60)).slice(-2);
   var notesN=(typeof maiChartBuild==='function')?
-    maiChartBuild().length:190; /* cached parse, cheap */
+    maiChartBuild(maiCurSong(),maiDiffIdx).length:190;
   g.textAlign='left';g.textBaseline='middle';
   g.fillStyle='#ff8fd8';g.font='800 34px system-ui,sans-serif';
   g.fillText('miamia XD',28,36);
@@ -3539,6 +3821,11 @@ var MAI_SIMAI=[
 '8-6[2:1]*-3[2:1],,,,',
 '1h[4:1]/5h[4:1],,,,',
 'E'].join('\n');
+/* Space Harrier Main Theme [Reborn]: user-uploaded 114.zip
+   (maidata.txt + bg.png + track.mp3), parsed from maidata
+   title/artist/first/wholebpm/demo_seek/demo_len/lv/des/inote;
+   source kept at assets/space-harrier-maidata.txt */
+var MAI_HARRIER={"title": "Space Harrier Main Theme [Reborn]", "artist": "佐野 信義「スペースハリアー」", "bpm": 125.0, "offset": 0.0, "demoSeek": 59.0, "demoLen": 16.0, "diffs": [{"lv": 6.0, "des": "-", "simai": "(125){1},,,\n{2}2,2,\n3,3,\n{4}2,2,1,1,\n8,8,7,7,\n8,8,1,1,\n2,2,3,3,\n4,4,5,5,\n4,4,5,5,\n6,6,7,7,\n8,8,1,1,\n3,3,6,6,\n{1}8b,\n2-6[2:1],\n{4},,6,5,\n{1}4-8[2:1],,\n1-5[2:1],\n{4},,6,5,\n{1}4-8[2:1],\n8-5[2:1],\n{4}1,2,3,4,\n5,6,7,8,\n8,7,6,5,\n4,3,2,1,\n1,2,1,2,\n3,4,3,4,\n5,5,6,6,\n7,7,8,8b,\n{1}1-4[2:1],\n{4},,6,7,\n{1}8-5[2:1],,\n{4}1,1,3,3,\n5,5,7,7,\n8,8,6,6,\n4,4,2,2b,\n{1}1h[4:3],\n8h[4:3],\n7h[4:3],\n6h[4:3],\n{4}7,7,8,8,\n7,7,8,8,\n1,1,2,2,\n3,3,4,4,\n{1}3-8[2:1],,\n{4}8,8,7,7,\n6,6,5,5,\n4,5,6,7,\n7,6,5,4,\n3,3,2,2,\n1,1,8,8b,\n{1}7-3[2:1],,\n{4}4,4,5,5,\n6,6,7,7,\n8b,\nE"}, {"lv": 8.3, "des": "-", "simai": "(125){1},,,\n{4}3,3,1,1,\n7,7,5,5,\n4,4,6,6,\n8,8,2,2,\n1,8,1h[4:1],8,\n4,5,3h[4:1],6,\n4,5,2h[4:1],8,\n1,1,3h[4:1],4,\n5,5,7-2[8:1],,\n6,6,4-1[8:1],,\n2,2,8-5[8:1],,\n2,3,4,1b,\n{8}6h[8:3],,,8h[8:7],,,,,\n{4},,3,1,\n{8}2h[8:3],,,3h[8:7],,,,,\n{1}1-4[2:1],\n{8}5h[8:3],,,6h[8:7],,,,,\n{4},,7,7,\n{1}8h[4:3],\n{4}3h[2:1],,4,5,\n{128}6h[8:3],,,,,{12},{4},{384}7h[384:337],,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\n{1},\n{4}1,1,1,8,\n7,6,6,5,\n{8}4,5,4,,2,7,2,,\n3,6,3,,1,8,1,,\n{4}3,4,5,6,\n{16}3/6,,,3/6,,,,,1/8,,,1/8,,,,,\n{8}1h[8:3],,,3h[8:7],,,,,\n{4},,5,5,\n{8}7h[8:3],,,2h[8:7],,,,,\n{1}8-5[2:1],\n{8}5h[8:3],,,4h[8:7],,,,,\n{4},,1,8,\n{1}3h[4:3],\n{4}6h[2:1],,5,4,\n{1}2-7[4:3],,\n{4}1,1,8,8,\n4,4,5,5,\n1,2,3,4,\n5,6,7,8,\n{2}1-6[8:1],2-5[8:1],\n7-4[8:1],8-3[8:1],\n{1}6h[4:7],\n{4},5,,3,\n8,1,2,6,\n7,3,5,2,\n8,4,5,3,\n6,4,2,6,\n2/8,3/4,1/7,5/6,\n2/4,7/8,5/7,1/2,\n{1}3h[4:7],,\n{4}3,4,3,4,\n5,6,5,6,\n2/7,\nE"}, {"lv": 11.7, "des": "譜面-100号", "simai": "(125){1},,,\n{24}3,,,,,3,,,,,,,3,,,,,3,,,,,,,\n6,,,,,6,,,,,,,6,,,,,6,,,,,,,\n{2}3h[24:5],3h[24:5],\n6h[24:5],6h[24:5],\n{24}3h[24:5],,,,,7,,,,7,,,3h[24:5],,,,,7,,,,7,,,\n6h[24:5],,,,,2,,,,2,,,6h[24:5],,,,,2,,,,2,,,\n3h[24:5],,,,,7h[6:1],,,,,,,3h[24:5],,,,,7h[6:1],,,,,,,\n6h[24:5],,,,,2h[6:1],,,,,,,6h[24:5],,,,,2h[6:1],,,,,,,\n3h[24:5],,,,,7h[6:1],,,,5,,,6h[24:5],,,,,2h[6:1],,,,4,,,\n3h[24:5],,,,,7h[6:1],,,,5,,,6h[24:5],,,,,2h[6:1],,,,4,,,\n3h[24:5],,,,,7h[6:1],,,,5h[8:1],,,6h[24:5],,,,,2h[6:1],,,,4h[8:1],,,\n1h[24:5],,,,,5h[6:1],,,,3h[8:1],,,8h[24:5],,,,,4h[6:1],,,,6h[8:1],,,\n{8}1h[2:3],,,2-6[8:3],,,,,\n{4},,6h[4:1],7h[4:1],\n{8}8h[1:2],,,7-3[8:3],,,,,\n{1},\n{8}2h[2:3],,,1<6[8:3],,,,,\n{4},,5h[4:1],6h[4:1],\n{1}7h[1:2],\n1-4[2:1],\n{24}2h[24:5],,,,,3h[24:7],,,,,,,2h[24:5],,,,,3h[24:7],,,,,,,\n2h[24:5],{6},{8}3h[24:7],{6},{24}2h[24:5],{6},3h[6:1],{8}4h[8:1],\n{24}7h[24:5],,,,,6h[24:7],,,,,,,7h[24:5],,,,,6h[24:7],,,,,,,\n7h[24:5],{6},{8}6h[24:7],{6},{24}7h[24:5],{6},6h[6:1],{8}5h[8:1],\n{24}3h[24:5],,,,,4h[24:7],,,,3,,,3h[24:5],,,,,4h[24:7],,,,3,,,\n3h[24:5],,,,,4h[24:7],,,,3,,,3h[24:5],,,,,4h[6:1],,,,5h[8:1],,,\n6h[24:5],,,,,5h[24:7],,,,6,,,6h[24:5],,,,,5h[24:7],,,,6,,,\n7h[2:1],,,,,4,,,,4,,,2h[2:1],,,,,5,,,,5,,,\n{8}8h[8:11],,,7h[4:5],,,,,\n{4},,5h[8:3],4h[2:1],\n{8}2h[4:9],,,1h[2:3],,,,,\n{1},\n{384},1h[384:623],,,{32},{12},{4},{8}2h[1:1],,,,,\n{4},,6h[8:3],7h[8:9],\n{1}8h[1:2],\n{8}7b,6b,5b,4b,3b,2b,1b,,\n{4}1h[4:1],2h[4:1],4h[4:1],3h[4:1],\n8h[4:1],7h[4:1],5h[4:1],6h[4:1],\n2h[4:1],4h[4:1],5h[4:1],7h[4:1],\n3h[4:1],1h[4:1],8h[4:1],6h[4:1],\n7h[4:1],5h[4:1],3h[4:1],1h[4:1],\n2h[4:1],4h[4:1],6h[4:1],8h[4:1],\n7h[4:1],6h[4:1],5h[4:1],4h[4:1],\n3h[4:1],2h[4:1],1h[4:1],8h[4:3],\n1-4[4:3],,,8-5[4:3],\n{128},,,,,{24},,,,,{384}4h[384:577],,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,\n{1}5h[1:1],\n{8}4h[8:1],3h[8:1],2h[8:1],1h[8:1],8h[8:1],7h[8:1],6h[8:1],5h[8:1],\n{4}4h[2:1],6,5h[2:1],3,\n{6}4h[3:1],6,5h[3:1],3,4h[3:1],6,\n{4}7h[2:1],6,2h[2:1],3,\n{24}8h[8:3],{6},7-2[24:7],{8}1h[8:5],,,,,\n{2}8h[24:5],8h[24:5],\n1h[24:5],1h[24:5],\n{24}8h[8:1],,,,,8,,,,,,,8h[8:1],,,,,8,,,,,,,\n1h[8:1],,,,,1,,,,,,,1h[8:1],,,,,1,\nE"}, {"lv": 13.6, "des": "チャン@DP皆伝", "simai": "(125){1},\n{24}8,,,,,8,,,,,,,7,,,,,7,,,,,,,\n6,,,,,6,,,,,,,5,,,,,5,,,,,,,\n4,,,,,4,{4}3,{24}3,,,,,3,{4}2,\n{12}2,{8},{24}2,{8}1,,{12}1,{8},{24}1,{8}8,8,\n{24}8,,,,,8,{4}7,{24}7,,,,,7,{4}6,\n{12}6,{8},{24}6,{8}5,,{12}5,{8},{24}5,{8}4,4,\n{24}4,,,,,4,{4}3,{24}3,,,,,3,{4}2,\n{12}2,{8},{24}2,{8}1,,{12}1,{8},{24}1,{8}8,8,\n{24}8h[24:5],,,,,7,{4}8,{24}6h[24:5],,,,,5,{4}6,\n{12}4h[24:5],{8},{24}3,{8}4,,{12}2h[24:5],{8},{24}1,{8}2,2,\n{24}1h[24:5],,,,,2,{4}1,{24}3h[24:5],,,,,4,{4}3,\n{12}5h[24:5],{8},{24}6,{8}5,,{12}7h[24:5],{8},{24}8,{8}7,7,\n{24}8h[24:5],,,,,1,{4}2,{24}1h[24:5],,,,,8,{4}7,\n{24}4,,,,,4,,,,,,,8,,,,,8,,,,,,,\n{8}1h[4:1]/8-5[16:13],,,2h[8:5],,,,,\n{4},,2,1,\n{8}1-4[4:3]/8h[4:1],,,7h[8:5],,,,,\n{1},\n{8}1h[4:1]/6-3[4:3],,,2h[8:5],,,,,\n{4},,6,7,\n{1}8h[4:3],\n{8}1h[8:3],,,2h[8:3],,,3,,\n{24}3,,,3,,4,3,,,3,,,3,,,3,,,3,,,3/4,,,\n6,,,6,,5,6,,,6,,,6,,,6,,,6,,,5/6,,,\n8,,,8,,7,8,,,8,,,8,,,8,,,8,,,7/8,,,\n1,,,1,,2,1,,,1,,,1,,,1,,,1,,,1/2,,,\n8,,,8,,4,8,,,8,,,8,,,8,,,8,,,4/8,,,\n2,,,2,,6,2,,,2,,,2,,,2,,,2,,,2/6,,,\n{12}1,{24}8,{12}1,{24}8,{12}1,{24}8,{12}1,{24}8,{12}1,{24}8,{12}1,{24}8,{12}1,{24}8,{12}1,{24}8,\n1b/8b,,,,,1b/8b,,,,,,,2b/7b,,,,,2b/7b,,,,,,,\n1/8<5[4:3],,,,,2,,,,,,,3,,,,,4,,,,,,,\n4,,,,,3,,,,,,,2/6,,,,,1,{4}7,\n{24}1>4[4:3]/8,,,,,7,,,,,,,6,,,,,5,,,,,,,\n5,,,,,6,,,,,,,7,,,,,8,,,,,,,\n1/8<5[4:3],,,,,1,,,,,,,3,,,,,3,,,,,,,\n8,,,,,8,,,,,,,{4}6,5,\n{1}4h[4:3],\n{8}3h[8:3],,,2h[8:3],,,3h[4:1],,\n{24}8,,,8,,1,8,,,8,,,8,,,8,,1,8,,,1/8,,,\n4,,,4,,5,4,,,4,,,4,,,4,,5,4,,,4/5,,,\n6,,,6,,7,6,,,6,,,6,,,6,,7,6,,,6/7,,,\n3,,,3,,2,3,,,3,,,3,,,3,,2,3,,,2/3,,,\n7,,8,7,,8,7,,,7,,,7,,8,7,,8,7,,,7/8,,,\n2,,1,2,,1,2,,,2,,,2,,1,2,,1,2,,,1/2,,,\n{12}4,{24}5,{12}4,{24}5,{12}4,{24}5,{12}4,{24}5,{12}3,{24}6,{12}3,{24}6,{12}3,{24}6,{12}3,{24}6,\n{12}2,{24}7,{12}2,{24}7,{12}2,{24}7,{12}2,{24}7,{12}1,{24}8,{12}1,{24}8,{12}1,{24}8,{12}1,{24}8,\n{1}1b,\n{4},7b,5b,3b,\n{24}1,,2,1,,2,1,,2,1/2,,,3,,4,3,,4,3,,4,3/4,,,\n6,,5,6,,5,6,,5,5/6,,,8,,7,8,,7,8,,7,7/8,,,\n4,,5,4,,5,4,,5,4/5,,,1,,8,1,,8,1,,8,1/8,,,\n6,,7,6,,7,6,,7,6/7,,,3,,2,3,,2,3,,2,2/3,,,\n{12}1,{24}1,{12}2,{24}2,{12}3,{24}3,{12}4,{24}4,{12}5,{24}5,{12}6,{24}6,{12}7,{24}7,{12}8,{24}8,\n{12}1,{24}8,{12}2,{24}7,{12}3,{24}6,{12}4,{24}5,4,5,4,6,3,6,2,7,2,8,1,8,\n1/8,,,,,8,,,,,,,7,,,,,7,,,,,,,\n6,,,,,6,,,,,,,5,,,,,5,,,,,,,\n3,,,3,,2,3,,,3,,,3,,,3,,2,3,,2,2/3,,,\n6,,,6,,7,6,,,6,,,6,,,6,,7,6,,7,6/7,,,\n7b,,,,,7b,\nE"}]};
 /* ---- ChartModel (sensor map + slide geometry) ---- */
 function maiSensorXY(sensor){
   if(sensor==='C')return {x:0,y:0};
@@ -3931,23 +4218,35 @@ function maiSlidePointAt(n,frac){
       y:pts[k-1].y+(pts[k].y-pts[k-1].y)*t};}
   return pts[pts.length-1];
 }
-var maiChartCache=null;
-function maiChartBuild(){
-  if(!maiChartCache){
-    maiChartCache=maiParseSimai(MAI_SIMAI);
-    if(maiChartCache.errors.length)
-      console.warn('[miamia simai] parse errors',
-        maiChartCache.errors);
+var maiChartCache={};
+function maiChartEntry(song,diffIdx){
+  var key=song.id+':'+(diffIdx||0);
+  if(!maiChartCache[key]){
+    var simai=song.diffs?song.diffs[diffIdx||0].simai:MAI_SIMAI;
+    maiChartCache[key]=maiParseSimai(simai);
+    if(maiChartCache[key].errors.length)
+      console.warn('[miamia simai] parse errors '+key,
+        maiChartCache[key].errors);
   }
+  return maiChartCache[key];
+}
+function maiChartBuild(song,diffIdx){
+  song=song||maiCurSong();diffIdx=diffIdx||0;
+  var entry=maiChartEntry(song,diffIdx);
   /* fresh mutable copy per play / spectator replay */
-  var notes=JSON.parse(JSON.stringify(maiChartCache.notes));
+  var notes=JSON.parse(JSON.stringify(entry.notes));
   notes.forEach(function(n){
-    n.t+=MAI_SONG.offset;
-    if(n.slideStart!=null)n.slideStart+=MAI_SONG.offset;
-    if(n.slideEnd!=null)n.slideEnd+=MAI_SONG.offset;
+    n.t+=song.offset;
+    if(n.slideStart!=null)n.slideStart+=song.offset;
+    if(n.slideEnd!=null)n.slideEnd+=song.offset;
     if(n.type==='slide')maiSlidePrepare(n);});
   return notes;
 }
+function maiCurSong(){
+  return (typeof MAI_SONGS!=='undefined'&&MAI_SONGS[maiSongIdx])||
+    MAI_SONG;
+}
+var maiSongIdx=0,maiDiffIdx=0;
 function maiChartUnits(notes){
   return notes.reduce(function(a,n){return a+(n.units||1);},0);
 }
@@ -3972,25 +4271,29 @@ function maiSongAudio(){
 /* ---- AudioClock: CRIMSON OVERDRIVE mp3 (original track,
    BPM 200, first beat offset 0.25s; test chart uses the
    front 31 bars, ~37s, then fades out) ---- */
-var maiAudioBuf=null,maiAudioLoading=false;
-function maiLoadAudio(){
-  if(maiAudioBuf||maiAudioLoading)return;
-  maiAudioLoading=true;
-  fetch(MAI_SONG.audio).then(function(r){return r.arrayBuffer();})
+var maiAudioBufs={},maiAudioLoading={};
+function maiLoadAudio(path){
+  path=path||maiCurSong().audio;
+  if(maiAudioBufs[path]||maiAudioLoading[path])return;
+  maiAudioLoading[path]=true;
+  fetch(path).then(function(r){return r.arrayBuffer();})
    .then(function(ab){
      var ctx=maiSongAudio();
      return ctx.decodeAudioData(ab);})
-   .then(function(buf){maiAudioBuf=buf;maiAudioLoading=false;
-     if(maiSong&&!maiSong.src)maiStartAudioSrc(maiSong);})
-   .catch(function(e){maiAudioLoading=false;
+   .then(function(buf){maiAudioBufs[path]=buf;
+     maiAudioLoading[path]=false;
+     if(maiSong&&!maiSong.src&&maiSong.song.audio===path)
+       maiStartAudioSrc(maiSong);})
+   .catch(function(e){maiAudioLoading[path]=false;
      console.warn('[miamia] audio load failed',e);});
 }
 function maiStartAudioSrc(s){
-  if(!maiAudioBuf||s.src)return;
+  var buf=maiAudioBufs[s.song.audio];
+  if(!buf||s.src)return;
   var ctx=s.ctx,src=ctx.createBufferSource();
-  src.buffer=maiAudioBuf;
+  src.buffer=buf;
   var g=ctx.createGain();g.gain.value=0.9;
-  var end=s.startTime+MAI_SONG.duration;
+  var end=s.startTime+s.song.duration;
   g.gain.setValueAtTime(0.9,Math.max(ctx.currentTime,end-1.2));
   g.gain.linearRampToValueAtTime(0.0001,end);
   src.connect(g);g.connect(s.master);
@@ -3999,7 +4302,7 @@ function maiStartAudioSrc(s){
   try{src.stop(end+0.1);}catch(e){}
   s.src=src;
 }
-maiLoadAudio();
+maiLoadAudio(MAI_SONG.audio);
 function maiTone(ctx,dest,freq,t,dur,type,vol,slideTo){
   var o=ctx.createOscillator(),g=ctx.createGain();
   o.type=type;o.frequency.setValueAtTime(freq,t);
@@ -4009,16 +4312,29 @@ function maiTone(ctx,dest,freq,t,dur,type,vol,slideTo){
   g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
   o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+0.05);
 }
-function maiSongStart(o,side){
-  maiSongStop(true);
+function maiSongStart(o,side,songIdx,diffIdx){
+  maiSongStop(true);maiPreviewStop();
+  if(songIdx!=null)maiSongIdx=songIdx;
+  if(diffIdx!=null)maiDiffIdx=diffIdx;
+  var song=maiCurSong();
+  /* current-song globals for HUD / sub-screen / disc draw */
+  MAI_SONG.title=song.title;MAI_SONG.bpm=song.bpm;
+  MAI_SONG.offset=song.offset;MAI_SONG.audio=song.audio;
+  MAI_SONG.beat=60/song.bpm;MAI_SONG.duration=song.duration;
   maiSides(o)[side].inSong=true;maiSides(o)[side].phase='playing';
+  document.getElementById('maiSongInfo').innerHTML=
+    'miamia XD<br>'+song.title+(song.diffs?
+    ' Lv'+song.diffs[maiDiffIdx].lv:'')+'<br>BPM '+song.bpm;
   var ctx=maiSongAudio();
   var master=ctx.createGain();master.gain.value=0.85;
   var comp=ctx.createDynamicsCompressor();
   master.connect(comp);comp.connect(ctx.destination);
-  var notes=maiChartBuild(); /* embedded simai (v0.10.7);
-     EACH notes already carry the yellow both flag */
+  var notes=maiChartBuild(song,maiDiffIdx);
   maiSong={o:o,side:side,ctx:ctx,master:master,notes:notes,
+    song:song,songIdx:maiSongIdx,diffIdx:maiDiffIdx,
+    breakTotal:notes.reduce(function(a,n){
+      return a+(n.break?(n.units||1):0);},0),
+    breakPerfect:0,breakJudged:0,
     totalUnits:maiChartUnits(notes),
     typeCounts:{hold:{perfect:0,great:0,good:0,miss:0},
       slide:{perfect:0,great:0,good:0,miss:0},
@@ -4033,7 +4349,7 @@ function maiSongStart(o,side){
   for(var i=0;i<4;i++)
     maiTone(ctx,master,i===3?1568:1046,
       maiSong.startTime-MAI_SONG.beat*(4-i),0.09,'sine',0.16);
-  maiLoadAudio();maiStartAudioSrc(maiSong);
+  maiLoadAudio(song.audio);maiStartAudioSrc(maiSong);
   /* dynamic picture on the played side's disc */
   if(o.screenMesh){
     var mesh=o.screenMesh.children.filter(function(m){
@@ -4096,11 +4412,18 @@ function maiSongApplyJudge(kind,note,dt,part){
     s.typeCounts[note.type][kind]++;
   var w={perfect:1,great:0.8,good:0.5,miss:0}[kind];
   s.weighted+=w;
-  s.score=Math.round(1000000*s.weighted/(s.totalUnits||s.notes.length));
+  /* BREAK: full weight + bonus pool 10000 split over break
+     units (perfect only), max score 1010000 */
+  if(note&&note.break){
+    s.breakJudged=(s.breakJudged||0)+1;
+    if(kind==='perfect')s.breakPerfect=(s.breakPerfect||0)+1;}
+  s.score=Math.round(1000000*s.weighted/(s.totalUnits||s.notes.length)+
+    (s.breakTotal?10000*(s.breakPerfect||0)/s.breakTotal:0));
   if(kind==='miss'){s.combo=0;
     maiSongShowJudge('MISS','#9aa3b8',null);}
   else{s.combo++;s.maxCombo=Math.max(s.maxCombo,s.combo);
     maiSongShowJudge(kind.toUpperCase(),
+      (note&&note.break&&kind==='perfect')?'#ff8c1a':
       kind==='perfect'?'#ffd23e':kind==='great'?'#5fe08a':'#37c8e8',dt);}
   /* hit burst at the note's spot + button-ring flash */
   if(note){
@@ -4570,7 +4893,7 @@ function maiSongDraw(song,posOverride){
       if(nt.type==='slide'&&m.type==='tap'&&m.star&&m.dir===nt.dir)return false;
       if(nt.type==='tap'&&nt.star&&m.type==='slide'&&m.dir===nt.dir)return false;
       return true;});
-    var col=isEach?'#ffd23e':'#ff4fa3';
+    var col=nt.break?'#ff8c1a':isEach?'#ffd23e':'#ff4fa3';
     /* same-start multi-slide (branches share t+dir) = double star */
     nt._skinDouble=(nt.type==='slide'||(nt.type==='tap'&&nt.star))&&
       s.notes.filter(function(m){return m.type==='slide'&&
@@ -4945,6 +5268,9 @@ function maiSongFinish(){
   if(s.timer)clearInterval(s.timer);
   var acc=maiSongAcc();
   var grade=acc>=95?'S':acc>=90?'A':acc>=80?'B':acc>=70?'C':'D';
+  document.getElementById('maiResTitle').textContent=
+    'miamia XD ・ '+s.song.title+
+    (s.song.diffs?' Lv'+s.song.diffs[s.diffIdx].lv:'')+' ・ RESULT';
   document.getElementById('maiResGrade').textContent=grade;
   document.getElementById('maiResScore').textContent=
     ('0000000'+s.score).slice(-7);
@@ -4959,7 +5285,9 @@ function maiSongFinish(){
     '　GOOD '+s.counts.good+'　MISS '+s.counts.miss+
     '<br><span style="font-size:12.5px;opacity:.85">'+
     [tcTxt('hold','HOLD'),tcTxt('touchHold','TOUCH HOLD'),
-     tcTxt('slide','SLIDE')].filter(Boolean).join('　')+'</span>';
+     tcTxt('slide','SLIDE'),
+     s.breakTotal?('BREAK '+(s.breakPerfect||0)+'/'+s.breakTotal):'']
+     .filter(Boolean).join('　')+'</span>';
   document.getElementById('maiResult').style.display='flex';
   document.getElementById('maiCount').style.display='none';
   maiSongDraw();
@@ -5091,8 +5419,10 @@ function maiUpdateRings(now){
 function maiMakeArm(){
   /* v0.10.10 final mannequin view-model: grey limbs ending in
      a round grey forearm cap -- no palm, no wrist ring */
-  var grey=new THREE.MeshStandardMaterial({color:0x9aa0a8,
-    roughness:0.85,emissive:0x555a60,emissiveIntensity:0.18});
+  var grey=new THREE.MeshStandardMaterial(
+    {color:CAT_COLORS[localCatColorIdx],
+    roughness:0.85,emissive:CAT_COLORS[localCatColorIdx],
+    emissiveIntensity:0.10});
   var grp=new THREE.Group();
   function limb(r){
     var m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.88,1,16),grey);
@@ -5456,11 +5786,28 @@ window.addEventListener('resize',function(){maiFullDraw();});
    consumes that song. */
 var MAI_SONGS=[
   {id:'crimson-test',title:'CRIMSON OVERDRIVE（測試譜面）',
-   bpm:200,len:'約 0:37',notes:81}];
-var maiSettings={tapSpeed:1,touchSpeed:1};
+   artist:'原創程序曲',bpm:200,offset:0.25,
+   audio:'assets/crimson-overdrive.mp3',duration:37.45,
+   len:'約 0:37',notes:81,cover:null,diffs:null},
+  {id:'space-harrier',title:MAI_HARRIER.title,
+   artist:MAI_HARRIER.artist,bpm:MAI_HARRIER.bpm,
+   offset:MAI_HARRIER.offset,audio:'assets/space-harrier.mp3',
+   duration:115.5,len:'1:55',cover:'assets/space-harrier-bg.png',
+   demoSeek:MAI_HARRIER.demoSeek,demoLen:MAI_HARRIER.demoLen,
+   diffs:MAI_HARRIER.diffs}];
+function maiSongNotes(song,diffIdx){
+  var e=maiChartEntry(song,diffIdx||0);
+  return {notes:e.notes.length,units:e.units,errors:e.errors.length};}
+function maiDiffDefault(song){
+  if(!song.diffs)return 0;
+  var saved=maiSettings.diffBySong&&maiSettings.diffBySong[song.id];
+  if(saved!=null&&song.diffs[saved])return saved;
+  return song.diffs.length-1; /* default highest */}
+var maiSettings={tapSpeed:1,touchSpeed:1,diffBySong:{}};
 try{var _ms=JSON.parse(localStorage.getItem('miamiaSettings')||'null');
   if(_ms){maiSettings.tapSpeed=Math.min(2,Math.max(0.5,+_ms.tapSpeed||1));
-    maiSettings.touchSpeed=Math.min(2,Math.max(0.5,+_ms.touchSpeed||1));}
+    maiSettings.touchSpeed=Math.min(2,Math.max(0.5,+_ms.touchSpeed||1));
+    if(_ms.diffBySong)maiSettings.diffBySong=_ms.diffBySong;}
 }catch(e){}
 function maiSettingsSave(){
   try{localStorage.setItem('miamiaSettings',
@@ -5482,21 +5829,69 @@ function maiMenuRender(){
   MAI_SONGS.forEach(function(song,idx){
     var b=document.createElement('button');
     b.type='button';b.className='maiSongItem';
-    b.innerHTML='<b></b><span></span>';
+    b.innerHTML=(song.cover?'<img class="maiSongCover" alt="">':'')+
+      '<span style="flex:1"><b></b><span></span></span>';
+    if(song.cover)b.querySelector('img').src=song.cover;
     b.querySelector('b').textContent=song.title;
-    b.querySelector('span').textContent='BPM '+song.bpm+'・'+
-      song.len+'・'+song.notes+' NOTES';
+    var lvTxt=song.diffs?('・Lv '+song.diffs.map(function(d){
+      return d.lv;}).join('/')):'';
+    b.querySelector('span span').textContent=song.artist+
+      '・BPM '+song.bpm+'・'+song.len+lvTxt;
     b.addEventListener('click',function(){
-      st.songIdx=idx;maiMenuOpen('confirm');});
+      st.songIdx=idx;maiSongIdx=idx;
+      maiDiffIdx=maiDiffDefault(song);
+      maiMenuOpen('confirm');});
     list.appendChild(b);});
   var song=MAI_SONGS[st.songIdx||0];
+  maiSongIdx=st.songIdx||0;
+  if(!song.diffs)maiDiffIdx=0;
+  else if(maiDiffIdx>=song.diffs.length)
+    maiDiffIdx=maiDiffDefault(song);
+  var cov=document.getElementById('maiConfirmCover');
+  if(song.cover){cov.src=song.cover;cov.style.display='block';}
+  else cov.style.display='none';
   document.getElementById('maiConfirmSong').textContent=song.title;
+  var nn=maiSongNotes(song,maiDiffIdx);
   document.getElementById('maiConfirmMeta').textContent=
-    'BPM '+song.bpm+'・'+song.len+'・'+song.notes+' NOTES';
+    song.artist+'・BPM '+song.bpm+'・'+song.len+'・'+
+    nn.notes+' NOTES'+(song.diffs?
+      '・Lv '+song.diffs[maiDiffIdx].lv:'');
+  var drow=document.getElementById('maiDiffRow');
+  drow.innerHTML='';
+  if(song.diffs)song.diffs.forEach(function(d,di){
+    var db=document.createElement('button');
+    db.type='button';
+    db.className='maiDiffBtn'+(di===maiDiffIdx?' sel':'');
+    db.textContent='Lv '+d.lv+(d.des&&d.des!=='-'?'・'+d.des:'');
+    db.addEventListener('click',function(){
+      maiDiffIdx=di;
+      maiSettings.diffBySong[song.id]=di;maiSettingsSave();
+      maiMenuRender();});
+    drow.appendChild(db);});
   document.getElementById('maiTapVal').textContent=
     maiSettings.tapSpeed.toFixed(2).replace(/0$/,'')+'x';
   document.getElementById('maiTouchVal').textContent=
     maiSettings.touchSpeed.toFixed(2).replace(/0$/,'')+'x';
+}
+var maiPreviewEl=null,maiPreviewTimer=null;
+function maiPreviewStop(){
+  if(maiPreviewTimer){clearTimeout(maiPreviewTimer);
+    maiPreviewTimer=null;}
+  if(maiPreviewEl){try{maiPreviewEl.pause();}catch(e){}
+    maiPreviewEl=null;}}
+function maiPreviewStart(song){
+  maiPreviewStop();
+  if(!song||song.demoSeek==null)return;
+  try{
+    var el=new Audio(song.audio);el.volume=0.7;
+    el.addEventListener('loadedmetadata',function(){
+      el.currentTime=song.demoSeek;
+      var pr=el.play();if(pr&&pr.catch)pr.catch(function(){});
+      maiPreviewTimer=setTimeout(function(){
+        maiPreviewStart(song); /* loop demo segment */
+      },(song.demoLen||16)*1000);});
+    maiPreviewEl=el;
+  }catch(e){}
 }
 function maiMenuOpen(phase){
   var st=maiCurSide();if(!st)return;
@@ -5504,11 +5899,14 @@ function maiMenuOpen(phase){
   document.getElementById('maiMenu').style.display='flex';
   document.getElementById('maiResult').style.display='none';
   maiMenuRender();
+  if(phase==='confirm')maiPreviewStart(MAI_SONGS[st.songIdx||0]);
+  else maiPreviewStop();
   if(maiFP.o)maiSubDraw(maiFP.o);
   maiFullDraw();
   if(typeof mpPublish==='function')mpPublish(mpStatePayload());
 }
 function maiMenuClose(){
+  maiPreviewStop();
   maiMenuPhase=null;
   document.getElementById('maiMenu').style.display='none';
 }
@@ -5542,7 +5940,7 @@ document.getElementById('maiConfirmStart').addEventListener('click',
   function(){
     var st=maiCurSide();if(!st||st.credit<=0)return;
     maiMenuClose();
-    maiSongStart(maiFP.o,maiFP.side);
+    maiSongStart(maiFP.o,maiFP.side,st.songIdx||0,maiDiffIdx);
     maiFullDraw();
     if(typeof mpPublish==='function')mpPublish(mpStatePayload());
   });
@@ -5668,7 +6066,7 @@ function updateMaimaiFP(dt,now){
   var o=maiFP.o,g=maiScreenGeom(o,maiFP.side);
   /* head-height camera behind the side stand, that side's disc
      framed (the other disc sits at the frame edge) */
-  var fpPos=new THREE.Vector3(X(player.px),2.20+player.y,Z(player.py)) /* 2.50m eye, disc still framed */
+  var fpPos=new THREE.Vector3(X(player.px),1.72+player.y,Z(player.py)) /* cat eye height, disc still framed */
     .addScaledVector(g.front,0.55);
   var fpLook=g.origin.clone().addScaledVector(g.lat,g.centerLat)
     .addScaledVector(g.planeUp,-0.10);
@@ -5722,11 +6120,154 @@ function updateMaimaiFP(dt,now){
   return true;
 }
 
+
+/* ---- interactions (v0.10.12): wandering cats, Yu, stools,
+   vanities. E / touch button (rideBtn) prompts by proximity. */
+var sitting=null; /* {o:stool object, i:index} */
+var washing=null; /* {o:vanity, until} */
+var CAT_LINES=['喵～','今天也要打機！','你好呀！','這台超好玩的',
+  '喵喵喵♪','一起玩吧！'];
+var YU_LINES=['歡迎光臨！','投幣在櫃台這邊喔','今天想玩哪台？',
+  '歡迎來到靜音堂！','慢慢玩，不急喔'];
+function nearInteract(){
+  var best=null,bd=1e9;
+  function consider(kind,obj,dist,label){
+    if(dist<bd){bd=dist;best={kind:kind,obj:obj,dist:dist,
+      label:label};}}
+  catNpcs.forEach(function(n){
+    var d=distM(player.px,player.py,n.px,n.py);
+    if(d<2.4)consider('cat',n,d,'與路人貓互動（E）');});
+  var yd=distM(player.px,player.py,CAT_CLERK_PLAN.px,CAT_CLERK_PLAN.py);
+  if(yd<3.4&&player.px<CAT_CLERK_PLAN.px)
+    consider('yu',null,yd,'與 Yu 互動（E）');
+  OBJECTS.forEach(function(o,i){
+    if(o.model==='plastic-stool-glb'){
+      var d=distM(player.px,player.py,o.px,o.py);
+      if(d<1.7)consider('stool',{o:o,i:i},d,'坐下（E）');
+    }else if(o.model==='bathroom-vanity-glb'){
+      var d2=distM(player.px,player.py,o.px,o.py);
+      if(d2<2.1)consider('vanity',{o:o,i:i},d2,'洗手（E）');
+    }});
+  return best;
+}
+function doInteract(it){
+  if(!it)return false;
+  if(it.kind==='cat'){
+    var n=it.obj;
+    n.interactUntil=performance.now()+5200;
+    n.hopT=0;n.state='idle';
+    n.line=CAT_LINES[Math.floor(Math.random()*CAT_LINES.length)];
+    if(n.bubble){mpDrawBubble(n.bubble,n.line);
+      n.bubble.visible=true;}
+    playEmote(n.av,1,performance.now());
+    return true;
+  }
+  if(it.kind==='yu'){
+    catClerk.interactUntil=performance.now()+6200;
+    catClerk.line=YU_LINES[Math.floor(Math.random()*YU_LINES.length)];
+    if(catClerk.bubble){mpDrawBubble(catClerk.bubble,catClerk.line);
+      catClerk.bubble.visible=true;}
+    return true;
+  }
+  if(it.kind==='stool'){
+    var o=it.obj.o;
+    sitting={o:o,i:it.obj.i};
+    player.px=o.px;player.py=o.py;
+    player.y=0.18;player.groundY=0.18;player.vy=0;
+    player.heading=Math.PI; /* face south, out into the room */
+    camYaw=player.heading;camPos=null;
+    localAvatar.sitPose=true;localAvatar.emoteId=0;
+    if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+    return true;
+  }
+  if(it.kind==='vanity'){
+    var v=it.obj.o;
+    var rot=v.rot*Math.PI/180;
+    var fx=-Math.sin(rot),fy=Math.cos(rot);
+    var def=MODELS[v.model];
+    var dist=(def?def.d*v.scale*SZ/2:0.35)+0.42;
+    player.px=v.px+fx*dist/SX;player.py=v.py+fy*dist/SZ;
+    player.heading=Math.atan2(-fx,fy);camYaw=player.heading;
+    camPos=null;
+    washing={o:v,until:performance.now()+6500};
+    localAvatar.washPose=true;
+    washFxStart(v,fx,fy);
+    washSound();
+    return true;
+  }
+  return false;
+}
+function standUp(){
+  if(!sitting)return;
+  sitting=null;localAvatar.sitPose=false;
+  player.y=0;player.groundY=0;camPos=null;
+  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+}
+/* wash water: falling droplet points + filtered noise */
+var washFx=null;
+function washFxStart(v,fx,fy){
+  washFxStop();
+  var N=140,pos=new Float32Array(N*3),seed=[];
+  var cx=X(v.px)+fx*0.30,cz=Z(v.py)+fy*0.30;
+  for(var i=0;i<N;i++){
+    seed.push(Math.random());
+    pos[i*3]=cx+(Math.random()-0.5)*0.22;
+    pos[i*3+1]=0.85+Math.random()*0.45;
+    pos[i*3+2]=cz+(Math.random()-0.5)*0.22;}
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  var pts=new THREE.Points(geo,new THREE.PointsMaterial({
+    color:0x9fdcff,size:0.055,transparent:true,opacity:0.95,
+    depthWrite:false}));
+  pts.frustumCulled=false;scene.add(pts);
+  washFx={pts:pts,seed:seed,cx:cx,cz:cz};
+}
+function washFxStop(){
+  if(!washFx)return;
+  scene.remove(washFx.pts);
+  washFx.pts.geometry.dispose();washFx.pts.material.dispose();
+  washFx=null;
+}
+function updateWash(dt){
+  if(washing&&performance.now()>washing.until){
+    washing=null;localAvatar.washPose=false;washFxStop();}
+  if(washFx){
+    var pos=washFx.pts.geometry.attributes.position;
+    for(var i=0;i<washFx.seed.length;i++){
+      var y=pos.getY(i)-dt*(1.1+washFx.seed[i]*0.7);
+      if(y<0.82)y=1.30;
+      pos.setY(i,y);}
+    pos.needsUpdate=true;
+  }
+}
+function washSound(){
+  try{
+    if(!coinAudio)coinAudio=new (window.AudioContext||
+      window.webkitAudioContext)();
+    if(coinAudio.state==='suspended')coinAudio.resume();
+    var dur=3.8,sr=coinAudio.sampleRate;
+    var buf=coinAudio.createBuffer(1,sr*dur,sr);
+    var ch=buf.getChannelData(0);
+    for(var i=0;i<ch.length;i++)
+      ch[i]=(Math.random()*2-1)*0.5;
+    var src=coinAudio.createBufferSource();src.buffer=buf;
+    var bp=coinAudio.createBiquadFilter();bp.type='bandpass';
+    bp.frequency.value=1800;bp.Q.value=0.6;
+    var g=coinAudio.createGain();
+    var t0=coinAudio.currentTime;
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.exponentialRampToValueAtTime(0.10,t0+0.25);
+    g.gain.setValueAtTime(0.10,t0+dur-0.5);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    src.connect(bp);bp.connect(g);g.connect(coinAudio.destination);
+    src.start();src.stop(t0+dur);
+  }catch(e){}
+}
 function togglePlay(){
   if(playing){stopPlay();return;}
   var n=nearCabinetInfo();if(!n)return;
   var o=n.o,side=n.side;
-  if(PLAY_TYPES[o.model]==='maimai'&&side){
+  if(isSidedType(PLAY_TYPES[o.model])&&side){
     if(maiSideTaken(o,side)){
       /* that screen is someone else's: guide to the free side */
       var other=side==='L'?'R':'L';
@@ -5752,12 +6293,15 @@ function togglePlay(){
 /* E: ride first if near vehicle, else coin / start at cabinet */
 function interactE(){
   if(riding){exitVehicle();return;}
+  if(sitting){standUp();return;}
   if(playing){
     if(maiSong&&maiSong.state==='result'){maiResultNext();return;}
     stopPlay();return;}
   var wd=nearWCDoor();
   if(wd){toggleWCDoor(wd);return;}
   if(nearVehicle()){toggleRide();return;}
+  var it=nearInteract(),nc=nearCabinetInfo();
+  if(it&&(!nc||it.dist<nc.dist)){doInteract(it);return;}
   togglePlay();
 }
 function vehicleCollides(v,px,py,heading){
@@ -5804,6 +6348,12 @@ function updateDriving(dt,f,r){
   player.speedSm=Math.abs(v.speed);
 }
 function updateRidePrompt(){
+  if(sitting){
+    rideBtn.style.display='block';
+    rideBtn.textContent='起身（E）';return;}
+  if(washing){
+    rideBtn.style.display='block';
+    rideBtn.textContent='洗手中…';return;}
   if(playing){
     rideBtn.style.display='block';
     rideBtn.textContent=maiFPActive()?'結束遊玩（E/Esc）':'結束遊玩（E）';
@@ -5827,16 +6377,22 @@ function updateRidePrompt(){
       (v.id==='car'?'上車開車':'騎機車'):'坐乘客位')+'（E）';
   }else{
     var n=nearCabinetInfo();
-    if(n){rideBtn.style.display='block';
+    var it2=nearInteract();
+    if(it2&&(!n||it2.dist<n.dist)){
+      rideBtn.style.display='block';
+      rideBtn.textContent=it2.label;
+    }else if(n){rideBtn.style.display='block';
       var cab=n.o;
-      if(PLAY_TYPES[cab.model]==='maimai'&&n.side){
+      if(isSidedType(PLAY_TYPES[cab.model])&&n.side){
         var st=maiSides(cab)[n.side],lbl=maiSideLabel(n.side);
         if(maiSideTaken(cab,n.side)){
           var other=n.side==='L'?'R':'L';
           rideBtn.textContent=maiSideTaken(cab,other)?
             '左右邊都有人玩':lbl+'有人玩，換'+maiSideLabel(other)+'（E）';
         }else if(st.ready)
-          rideBtn.textContent='▶ 選歌（'+lbl+'・剩 '+(st.credit||0)+' 首）（E）';
+          rideBtn.textContent=PLAY_TYPES[cab.model]==='maimai'?
+            '▶ 選歌（'+lbl+'・剩 '+(st.credit||0)+' 首）（E）':
+            '▶ '+lbl+'開始遊玩（E）';
         else{
           var price2=coinPrice(cab),dots2='';
           for(var cj=0;cj<price2;cj++)
@@ -5898,6 +6454,10 @@ function frame(now){
   var moving=Math.hypot(mvx,mvy)>0.08;
   if(playing&&(Math.abs(f)>0.08||Math.abs(r)>0.08||!player.grounded))
     stopPlay();
+  if(sitting&&(Math.abs(f)>0.08||Math.abs(r)>0.08))standUp();
+  if(washing&&(Math.abs(f)>0.08||Math.abs(r)>0.08)){
+    washing=null;localAvatar.washPose=false;washFxStop();}
+  updateWash(dt);
   unstickPlayer();
   if(riding){
     updateDriving(dt,f,r);
@@ -5912,7 +6472,7 @@ function frame(now){
   player.speedSm+=(((moving?speedM*Math.min(1,len):0))-player.speedSm)*Math.min(1,dt*8);
   /* walkable pads: ground height follows the pad surface,
      smoothed so stepping on/off is a small step, not a pop */
-  if(!riding){
+  if(!riding&&!sitting){
     var gy=platformHeightAt(player.px,player.py);
     player.groundY+=(gy-player.groundY)*Math.min(1,dt*10);
     if(player.grounded)player.y=player.groundY;
@@ -5929,6 +6489,9 @@ function frame(now){
   var modelsGone=(typeof maiModelsRemoved==='function'&&maiModelsRemoved());
   if(!modelsGone)
     animateAvatar(localAvatar,walkPhase,moveBlend,airK,now,Math.max(0,player.y-player.groundY));
+  if(!modelsGone)updateCatClerk(Date.now());
+  updateCatNpcs(dt,now,!modelsGone&&
+    !(typeof maiSoloActive==='function'&&maiSoloActive()));
   avatar.rotation.y=Math.PI-player.heading+(localAvatar.emoteRot||0);
   /* follow camera: free zoom (wheel/pinch, smoothed) + anti-clip.
      Desired distance eases toward camDistTarget; the actual
@@ -5939,16 +6502,16 @@ function frame(now){
   var maiCam=updateMaimaiFP(dt,now);
   if(!maiCam&&walkFirstPerson){
     /* V: first-person walking, eye at 2.20m facing camYaw */
-    camera.position.set(X(player.px),2.20+player.y,Z(player.py));
+    camera.position.set(X(player.px),1.72+player.y,Z(player.py));
     camera.lookAt(X(player.px)+fx*4,
-      2.20+player.y-(camPitch-0.30)*4,Z(player.py)+fz*4);
+      1.72+player.y-(camPitch-0.30)*4,Z(player.py)+fz*4);
     if(localAvatar.model)localAvatar.model.visible=false;
     mpSelfName.visible=false;mpSelfBubble.visible=false;
     camPos=camera.position.clone();
   }else if(!maiCam){
   camDist+=(camDistTarget-camDist)*Math.min(1,dt*7);
   var horiz=Math.cos(camPitch),vert=Math.sin(camPitch);
-  var tx=X(player.px),tz=Z(player.py),ty=riding?2.20:1.85+player.y*0.65;
+  var tx=X(player.px),tz=Z(player.py),ty=riding?1.90:1.55+player.y*0.65;
   if(riding){tx=X(riding.v.px);tz=Z(riding.v.py);}
   var dirx=-fx*horiz,diry=vert,dirz=-fz*horiz;
   var allowed=cameraAllowedDist(tx,ty,tz,dirx,diry,dirz,camDist);
@@ -5976,11 +6539,11 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.11',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.12',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
-  get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get heroLoaded(){return !!heroTemplate;},get storefrontLoaded(){return storefrontLoaded;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
+  get camYaw(){return camYaw;},get camPitch(){return camPitch;},get camDist(){return camDist;},get camDistTarget(){return camDistTarget;},get catClerk(){return {loaded:catClerk.loaded,failed:catClerk.failed,visible:catClerk.group.visible,waveEnv:+catClerk.waveEnv.toFixed(2),px:CAT_CLERK_PLAN.px,py:CAT_CLERK_PLAN.py};},get heroLoaded(){return !!heroTemplate;},get storefrontLoaded(){return storefrontLoaded;},get heroFailed(){return heroLoadFailed;},get mapState(){return {open:full.classList.contains('open'),zoom:mapView.scale/mapFitScale(),rot:mapView.rot,scale:mapView.scale,cx:mapView.cx,cy:mapView.cy,fit:mapFitScale()};},get camPosArr(){return camPos?[+camPos.x.toFixed(2),+camPos.y.toFixed(2),+camPos.z.toFixed(2)]:null;},setMap:function(z,r){mapView.scale=mapClampScale(mapFitScale()*Math.pow(2,(z==null?1:z)-1));if(r!=null)mapView.rot=r;drawFull();},
   setCam:function(yaw,pitch,dist){camYaw=yaw;if(pitch!=null)camPitch=pitch;if(dist){camDist=dist;camDistTarget=dist;}camPos=null;},
   teleport:function(px,py,heading){player.px=px;player.py=py;if(heading!=null)player.heading=heading;player.groundY=platformHeightAt(px,py);if(player.grounded)player.y=player.groundY;camPos=null;},
   collides:collides,get noCollide(){return NO_COLLIDE;},obbCount:function(){return maiObbCache().length;},vehicles:VEHICLES,vehCollides:function(id,px,py,h){var v=VEHICLES.filter(function(x){return x.id===id;})[0];return vehicleCollides(v,px,py,h);},get riding(){return riding?{id:riding.v.id,seat:riding.seat}:null;},toggleRide:toggleRide,togglePlay:togglePlay,interactE:interactE,get playing(){return playing?playing.type:null;},
@@ -5989,7 +6552,7 @@ window.__store1={version:'v0.10.11',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     var base={i:i,type:PLAY_TYPES[o.model],
       coins:o.coins||0,price:coinPrice(o),ready:!!o.ready,
       screen:!!(o.screenMesh&&o.screenMesh.visible)};
-    if(base.type==='maimai'){
+    if(isSidedType(base.type)){
       base.sides={};
       ['L','R'].forEach(function(side){
         var st=maiSides(o)[side];
@@ -6119,7 +6682,7 @@ window.__store1={version:'v0.10.11',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     if(!maiFP.o)return null;
     maiSongStart(maiFP.o,maiFP.side);
     maiAutoMode=mode||'perfect';
-    for(var pos=-1.6;pos<90&&maiSong&&
+    for(var pos=-1.6;pos<MAI_SONG.duration+2&&maiSong&&
         maiSong.state!=='result';pos+=0.01){
       maiPosOverride=pos;maiSongUpdate();}
     maiPosOverride=null;
@@ -6127,6 +6690,7 @@ window.__store1={version:'v0.10.11',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     return {state:s.state,score:s.score,combo:s.combo,
       maxCombo:s.maxCombo,acc:+maiSongAcc().toFixed(2),
       judged:s.judged,units:s.totalUnits,counts:s.counts,
+      breakPerfect:s.breakPerfect||0,breakTotal:s.breakTotal||0,
       typeCounts:s.typeCounts};},
   get maiNotes(){
     if(!maiSong)return null;
@@ -6164,6 +6728,18 @@ window.__store1={version:'v0.10.11',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   get maiSkinReady(){return MAI_SKIN_READY+'/'+MAI_SKIN_TOTAL;},
   get maiJudgeWindows(){return {tap:MAI_JUDGE,touch:MAI_JUDGE_TOUCH,touchRadius:MAI_TOUCH_RADIUS};},
   get maiSoloStats(){return maiSoloStats();},
+  maiSongs:function(){return MAI_SONGS.map(function(song,idx){
+    return {idx:idx,id:song.id,title:song.title,artist:song.artist,
+      bpm:song.bpm,diffs:song.diffs?song.diffs.map(function(d,di){
+        var e=maiChartEntry(song,di);
+        return {lv:d.lv,des:d.des,notes:e.notes.length,
+          units:e.units,errors:e.errors};}):null,
+      notes:song.diffs?null:maiSongNotes(song,0)};});},
+  maiSelectSongDiff:function(idx,diff){
+    var st=maiCurSide();if(!st)return false;
+    st.songIdx=idx;maiSongIdx=idx;
+    maiDiffIdx=diff!=null?diff:maiDiffDefault(MAI_SONGS[idx]);
+    maiMenuOpen('confirm');return true;},
   get maiPointerState(){return Object.keys(maiPointers).map(
     function(k){var q=maiPointers[k];
       return {id:String(k),u:+q.u.toFixed(3),
@@ -6177,7 +6753,7 @@ window.__store1={version:'v0.10.11',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     return PLAY_TYPES[x.model]==='maimai'&&x.subCv;})[0];
     return o?o.subCv.toDataURL():null;},
   get maiLaneDeg(){var o=[];for(var i=0;i<8;i++)o.push(+(maiLaneAng(i)*180/Math.PI).toFixed(1));return o;},
-  get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.7*HERO_SCALE).toFixed(3);},get playerRadiusM(){return RADIUS_M;},
+  get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.944*HERO_SCALE).toFixed(3);},get catColorIdx(){return localCatColorIdx;},get interactState(){var it=nearInteract();return {near:it?it.kind+':'+it.label:null,sitting:sitting?sitting.i:null,washing:!!washing,yuLine:catClerk.line||'',yuUntil:catClerk.interactUntil||0};},get catNpcs(){return catNpcs.map(function(n){return {px:+n.px.toFixed(1),py:+n.py.toFixed(1),state:n.state,colorIdx:n.colorIdx,line:n.line||'',visible:n.av.group.visible,loaded:!!n.av.model};});},get playerRadiusM(){return RADIUS_M;},
   get maiSong(){if(!maiSong)return null;
     var pos=maiSongPos(),next=null;
     for(var i=0;i<maiSong.notes.length;i++){
@@ -6200,11 +6776,11 @@ window.__store1={version:'v0.10.11',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       leafDeg:w.leaf?Math.round(w.leaf.rotation.y*180/Math.PI):null};});},
   toggleDoor:function(i){toggleWCDoor(wcDoors[i]);},
   armPos:function(){if(!localAvatar.bones)return null;var o={};
-    ['UpperArm_L','LowerArm_L','UpperArm_R','LowerArm_R','Head'].forEach(function(k){
+    ['Apperarm_L','Arm_L','Apperarm_R','Arm_R','Head','Hand_L','Hand_R'].forEach(function(k){
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.11 正式版（修正 TOUCH HOLD 與 wifi slide skin 樣式，語意對照 MajdataPlay TouchHoldDrop/WifiDrop 與 prefab：touchhold_0–3 是四扇（紅 NE／黃 SE／綠 SW／青 NW）非進度階段，接近時四扇收攏到位填滿菱形四象限，按住顯示 touchhold_border、放開 touchhold_off，菱形以自頂順時針 radial mask 依持有進度揭示；wifi_0–10 是 11 個 bar 依 Slide_Wifi prefab 位置疊成的扇形（水平翻轉、100px/u、依起點 lane 旋轉），非單臂動畫幀，清除時 bar 依序隱藏，星星改三顆直飛三個終點 lane；TOUCH 判定放寬（使用者原話「touch的判定要變寬」：TOUCH/TOUCH HOLD 頭 Perfect 50→100ms、Great 100→180ms、Good 180→260ms（早打上限 180ms）、感應半徑 0.42→0.52（最近感應區優先不誤判相鄰）、TOUCH HOLD 按住半徑同步 0.52、放開寬限 150→250ms、尾端 Perfect 持有比例 90%→85%；TAP/HOLD/SLIDE 窗不變）；電腦遊玩只剩 miamia 機台（使用者原話「電腦遊玩時 把除了maimai以外的所有模型移除 不然好卡 遊戲結束再移回來」：電腦第一/三人稱遊玩期間只渲染正在玩的機台＋圓屏/副螢幕＋玩家角色＋腕端手臂，其餘模型不渲染不卸載、結束恢復、多人封包照常；手機平板照舊全場景不渲染）；判定環不動）]・[靜音堂一號店 v0.10.10 正式版（行動裝置五指觸控：pointerId 逐指追蹤判定/HOLD/SLIDE 並行、手掌同步前兩指其餘只判定、放單指不影響其他；關節人偶最終版無手掌無腕環前臂全灰圓潤、腕端貼屏；miamia XD 音符樣式換使用者提供 Skins.zip skin 圖檔：TOUCH 三角/border/point/just、TOUCH HOLD 階段三角+菱形 border/off、SLIDE 軌跡箭頭、星星 each/break/double/ex、w 扇形 wifi_0-10 依展開切換；TAP/HOLD 無 skin 維持向量；判定/譜面/判定環不動）]・[靜音堂一號店 v0.10.9 正式版（miamia XD TOUCH/SLIDE 樣式重做＋畫面精簡（移除遊玩背景格網、圓心 READY/倒數/連擊大字與圓屏底部曲名，連擊移左側 HUD、歌曲資訊移右側，提示精簡）：TOUCH 藍三角對角收攏到位、TOUCH HOLD 三角+中央圓環形進度按住填滿發光/放開變暗、SLIDE 連續雙 chevron 軌跡指向行進方向已清除淡出、星星滑動拖尾、TAP/HOLD/EACH 一致；判定/譜面/判定環不動；碰撞 OBB 預計算+包圍圓粗篩、?nocollide=1 關模型碰撞+FPS overlay；玩家角色換關節人偶 mannequin（1.70m 縮放至 2.50m、無 clips 程序動作、黑手掌貼屏））]・[靜音堂一號店 v0.10.8 正式版（miamia XD 畫面高清＋1道3首選歌：圓屏 512→2048、副螢幕/投幣畫面 x2、全螢幕 DPR 上限 3、判定環同位置向量重繪、投滿幣=1道可玩3首、選歌→確認（TAP/TOUCH 速度可調保存）→遊玩→結算回選歌、離開保留剩餘首數（中途棄歌扣1首）、V 切換第一/三人稱（走動與遊玩皆可，觸控有視角按鈕）、鍵盤 9P;.,JU8 對應 1–8 號按鈕（按住 HOLD、多鍵 EACH、手掌動作與旁觀同步））]・[靜音堂一號店 v0.10.7 正式版（miamia XD simai HOLD/SLIDE 第一期）] 打掉重做：舊遊玩引擎/程序生成譜/舊曲整套丟棄不切回，判定環 outline 原圖不旋轉不動；測試譜面 CRIMSON OVERDRIVE 前段（BPM 200、offset 0.25s、124 拍約 37 秒、低密度依序展示 TAP 八方向/EACH/HOLD/TOUCH A–E/TOUCH HOLD/SLIDE 全形狀/連鎖/同起點多 SLIDE，正式譜等布蕾德）；玩法程式碼移植自 MajdataPlay（GPL-3.0，附 LICENSE 與 NOTICE 出處；< > 上下半規則與 p/pp 逆時針、q/qq 順時針照 SimaiSlideTranslator 對照修正）SimaiParser/ChartModel/AudioClock/InputPanel/NoteRenderer/JudgeEngine/ScoreResult/SpectateSync；simai 解析器支援 BPM/分割/EACH/同起點*/連鎖/SLIDE 全形狀 - ^ < > v s z p q pp qq V w/TOUCH A-E 感應區，錯誤回報行列；pointer 按住/移動/放開追蹤手綁定不換手、手掌跟著滑、旁觀逐手同步+骨架 IK 手掌貼屏滑動；HOLD/TOUCH HOLD 頭尾各一單位、持有比例 ≥90% Perfect/150ms 放開寬限，SLIDE 1 拍タメ+檢查點依序清除比例結算；BREAK/EX/花火修飾第二期未做・[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名舊曲、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創舊曲、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
+console.log('[靜音堂一號店 v0.10.12 正式版（選歌清單新增使用者上傳 114.zip：Space Harrier Main Theme [Reborn]（佐野 信義、BPM125、first=0、115.5秒、demo_seek59/len16、四難度 lv6.0/8.3/11.7/13.6、封面 bg.png、確認畫面選難度預設最高/保存上次＋速度設定、預覽 demo 段、BREAK 橘色呈現＋判定計分 bonus 到 1010000、結算 BREAK 計數；測試譜保留、1道3首照舊）；互動：每隻路人貓可互動（走近 E/觸控按鈕、停下轉向玩家揮手跳一下＋頭上隨機台詞）、塑膠椅凳 3 張可坐（坐姿對位、E/移動起身、多人同步坐姿）、洗手台 2 座可洗手（站前雙手搓洗＋水花水聲幾秒）、店員 Yu 可互動（揮手＋歡迎光臨等隨機台詞、可重複）；DDR（dance dance evolution）與太鼓（大鼓の達入）比照 miamia 左右分邊（使用者原話「DDR和太鼓都跟MAI一樣控制器是分成左右兩邊的」）：站哪邊投哪邊、只亮該邊螢幕半邊、兩人可同時玩不同邊、結束只重置該邊、多人同步帶邊別、站位對應該邊踏板/鼓位；主角換路人貓（使用者原話「主角也是路人貓 但是和路人一樣身體顏色會變化」確認「每位玩家隨機一種顏色」）：catnanora.glb 未壓縮 250KB/1,062 三角、全寬 1.70m 高 1.944m 深 0.806m、22 骨伸長手、原尺寸不放大（取代 2.50m 關節人偶，mannequin.glb 移出套件）；每位玩家進房抽一種身體顏色房內固定、多人封包同步顏色、材質乘色染身體（臉部深色貼圖乘色後仍深色）、遠端同模型同色，貓店員維持白色；路人貓 NPC 4 隻店裡走動/待機、每隻隨機色（種子固定各端一致）、不擋動線，電腦 solo 遊玩一併移除結束恢復；動作對位貓骨架（Apperarm/Arm/Hand、Upperleg/Leg/Reg、Spine/chest/Head）idle/walk/run/jump/動作選單/機台遊玩/騎乘程序驅動，T-pose 手臂先瞄準放下，miamia 拍屏 IK 以貓手末端貼命中點、第一人稱手臂同玩家顏色；尺寸調整：名牌 2.72→2.14m、聊天 3.12→2.54m、相機目標高 1.85→1.55m、預設距離 7.0→5.6m、第一人稱眼高 2.20→1.72m，碰撞半徑維持 0.40m、遊玩站位不變（貓手長搆得到）；貓店員就是 Yu（使用者定案）：櫃台後站貓店員、名牌顯示 Yu（玩家名牌風格）照舊待機揮手；貓店員 NPC 進正式版站櫃台 進正式版站櫃台（使用者原話「可以，貓店員進正式版站櫃台」）：cat-clerk.glb 未壓縮、全寬 1.70m 高 1.944m 深 0.862m、22 骨無 clips，固定站在實木櫃台後員工區面向顧客（入口側），各端同位置不需同步；待機程序動作呼吸/輕晃/每 12 秒揮手一次（Date.now 相位各端一致），手臂以骨架瞄準放下不 T-pose；不加碰撞不擋動線、不互動；電腦 solo 遊玩移除模型時一併隱藏、結束恢復，手機全螢幕照舊全場景不渲染；載入失敗地圖內顯示不放替代模型）]・[靜音堂一號店 v0.10.11 正式版（修正 TOUCH HOLD 與 wifi slide skin 樣式，語意對照 MajdataPlay TouchHoldDrop/WifiDrop 與 prefab：touchhold_0–3 是四扇（紅 NE／黃 SE／綠 SW／青 NW）非進度階段，接近時四扇收攏到位填滿菱形四象限，按住顯示 touchhold_border、放開 touchhold_off，菱形以自頂順時針 radial mask 依持有進度揭示；wifi_0–10 是 11 個 bar 依 Slide_Wifi prefab 位置疊成的扇形（水平翻轉、100px/u、依起點 lane 旋轉），非單臂動畫幀，清除時 bar 依序隱藏，星星改三顆直飛三個終點 lane；TOUCH 判定放寬（使用者原話「touch的判定要變寬」：TOUCH/TOUCH HOLD 頭 Perfect 50→100ms、Great 100→180ms、Good 180→260ms（早打上限 180ms）、感應半徑 0.42→0.52（最近感應區優先不誤判相鄰）、TOUCH HOLD 按住半徑同步 0.52、放開寬限 150→250ms、尾端 Perfect 持有比例 90%→85%；TAP/HOLD/SLIDE 窗不變）；電腦遊玩只剩 miamia 機台（使用者原話「電腦遊玩時 把除了maimai以外的所有模型移除 不然好卡 遊戲結束再移回來」：電腦第一/三人稱遊玩期間只渲染正在玩的機台＋圓屏/副螢幕＋玩家角色＋腕端手臂，其餘模型不渲染不卸載、結束恢復、多人封包照常；手機平板照舊全場景不渲染）；判定環不動）]・[靜音堂一號店 v0.10.10 正式版（行動裝置五指觸控：pointerId 逐指追蹤判定/HOLD/SLIDE 並行、手掌同步前兩指其餘只判定、放單指不影響其他；關節人偶最終版無手掌無腕環前臂全灰圓潤、腕端貼屏；miamia XD 音符樣式換使用者提供 Skins.zip skin 圖檔：TOUCH 三角/border/point/just、TOUCH HOLD 階段三角+菱形 border/off、SLIDE 軌跡箭頭、星星 each/break/double/ex、w 扇形 wifi_0-10 依展開切換；TAP/HOLD 無 skin 維持向量；判定/譜面/判定環不動）]・[靜音堂一號店 v0.10.9 正式版（miamia XD TOUCH/SLIDE 樣式重做＋畫面精簡（移除遊玩背景格網、圓心 READY/倒數/連擊大字與圓屏底部曲名，連擊移左側 HUD、歌曲資訊移右側，提示精簡）：TOUCH 藍三角對角收攏到位、TOUCH HOLD 三角+中央圓環形進度按住填滿發光/放開變暗、SLIDE 連續雙 chevron 軌跡指向行進方向已清除淡出、星星滑動拖尾、TAP/HOLD/EACH 一致；判定/譜面/判定環不動；碰撞 OBB 預計算+包圍圓粗篩、?nocollide=1 關模型碰撞+FPS overlay；玩家角色換關節人偶 mannequin（1.70m 縮放至 2.50m、無 clips 程序動作、黑手掌貼屏））]・[靜音堂一號店 v0.10.8 正式版（miamia XD 畫面高清＋1道3首選歌：圓屏 512→2048、副螢幕/投幣畫面 x2、全螢幕 DPR 上限 3、判定環同位置向量重繪、投滿幣=1道可玩3首、選歌→確認（TAP/TOUCH 速度可調保存）→遊玩→結算回選歌、離開保留剩餘首數（中途棄歌扣1首）、V 切換第一/三人稱（走動與遊玩皆可，觸控有視角按鈕）、鍵盤 9P;.,JU8 對應 1–8 號按鈕（按住 HOLD、多鍵 EACH、手掌動作與旁觀同步））]・[靜音堂一號店 v0.10.7 正式版（miamia XD simai HOLD/SLIDE 第一期）] 打掉重做：舊遊玩引擎/程序生成譜/舊曲整套丟棄不切回，判定環 outline 原圖不旋轉不動；測試譜面 CRIMSON OVERDRIVE 前段（BPM 200、offset 0.25s、124 拍約 37 秒、低密度依序展示 TAP 八方向/EACH/HOLD/TOUCH A–E/TOUCH HOLD/SLIDE 全形狀/連鎖/同起點多 SLIDE，正式譜等布蕾德）；玩法程式碼移植自 MajdataPlay（GPL-3.0，附 LICENSE 與 NOTICE 出處；< > 上下半規則與 p/pp 逆時針、q/qq 順時針照 SimaiSlideTranslator 對照修正）SimaiParser/ChartModel/AudioClock/InputPanel/NoteRenderer/JudgeEngine/ScoreResult/SpectateSync；simai 解析器支援 BPM/分割/EACH/同起點*/連鎖/SLIDE 全形狀 - ^ < > v s z p q pp qq V w/TOUCH A-E 感應區，錯誤回報行列；pointer 按住/移動/放開追蹤手綁定不換手、手掌跟著滑、旁觀逐手同步+骨架 IK 手掌貼屏滑動；HOLD/TOUCH HOLD 頭尾各一單位、持有比例 ≥90% Perfect/150ms 放開寬限，SLIDE 1 拍タメ+檢查點依序清除比例結算；BREAK/EX/花火修飾第二期未做・[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名舊曲、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創舊曲、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>

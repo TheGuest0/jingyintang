@@ -46,3 +46,9 @@ MajdataPlay 的子模組**皆未納入本版**，對應功能改以 web 標準�
   SlideSkins／StarSkins／WifiSkins，2026-12-22 使用者上傳 `Skins.zip`
   提供，原話「樣式都在裡面了」）：由使用者提供、照原圖使用，
   不屬 MajdataPlay 程式碼移植範圍。
+- 路人貓 `assets/catnanora.glb`（使用者上傳 `catnanora_v1.0.zip`
+  提供，經 Blender 整理/手伸長/放大）與貓店員
+  `assets/cat-clerk.glb`（路人貓加頭髮眼鏡衣服，Blender 建模）：
+  使用者提供/指定使用。
+
+- Space Harrier Main Theme [Reborn] 曲目包（maidata.txt + bg.png + track.mp3）由使用者上傳 `114.zip` 並指定加入正式版選歌清單；譜面解析自 maidata inote_2–5，原始檔保留於 `assets/space-harrier-maidata.txt`。
