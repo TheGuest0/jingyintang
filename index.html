@@ -1736,6 +1736,8 @@ function npcStartAct(n){
 }
 function npcEndAct(n){
   var act=n.act;
+  if(act&&(act.kind==='mai'||act.kind==='cab')&&act.type)
+    n.lastCab={type:act.type,at:Date.now()};
   if(act&&act.kind==='mai'&&act.o)
     maiRemoteClear(act.o,act.side);
   n.av.play=null;n.av.washPose=false;n.av.sitPose=false;
@@ -1811,8 +1813,11 @@ function npcMaiUpdate(n,dt){
   }
   if(n.sub==='select'){
     if(n.subTimer>=2.2){
-      var songIdx=Math.random()<0.65?0:1;
-      var diffIdx=songIdx===1?2:0;
+      var songIdx=(n.requestSongIdx!=null&&!(n.songsDone>0))?
+        n.requestSongIdx:(Math.random()<0.65?0:1);
+      if(n.songsDone>0)n.requestSongIdx=null;
+      var diffIdx=MAI_SONGS[songIdx].diffs?
+        Math.min(2,MAI_SONGS[songIdx].diffs.length-1):0;
       var rp=maiRemoteEnsure(o,side);
       if(!rp){npcEndAct(n);return;}
       rp.npc=true;rp.songIdx=songIdx;rp.diffIdx=diffIdx;
@@ -1821,7 +1826,7 @@ function npcMaiUpdate(n,dt){
       rp.anchorAt=performance.now();rp.pos=-2.0;
       rp.accPlus=0;rp.accMinus=100;rp.combo=0;
       act.rp=rp;act.songIdx=songIdx;
-      act.playDur=songIdx===0?42:48;
+      act.playDur=Math.min(MAI_SONGS[songIdx].duration||42,48);
       n.av.play={type:'maimai',since:performance.now()};
       n.av.maiCab=o;n.av.maiSide=side;n.av.maiTaps={};
       n.sub='play';n.subTimer=0;
@@ -4793,18 +4798,15 @@ function refreshCoinScreen(o){
       maiBtnGlowEnsure(o);maiLightEnsure(o);}
   }
 }
-/* v0.10.25 user: 看不出來 -- v0.10.24's small additive
-   disc (r0.030, opacity 0.12..1) on the beige buttons was
-   invisible. Now each physical button CENTRE (ring radius
-   0.295 template m, clear of the 0.225 screen -- still not
-   inside the screen) carries a big opaque pure-white core
-   (r0.044 stretched along the segment, normal blending so
-   it covers the beige, colour >1 white) plus a larger soft
-   additive halo (r0.075). Breathing contrast is wide:
-   bright = whole button segment clearly glowing white
-   (core opacity 1, halo 0.7), dim = near original colour
-   (core 0.04, halo 0). Playing/press feedback priority:
-   non-idle both layers off. */
+/* v0.10.27 user: 燈效完全沒有符合模型的形狀 -- v0.10.25/26
+   big core+halo blurred into a white ring covering the
+   buttons. Now ONLY a small dot (r0.024 template m) at each
+   physical button centre, no halo, no stretch, sitting
+   5mm above the measured button face (protrusion from the
+   disc plane per button measured from maimai.glb at
+   r0.295: [0,.009,.037,.021,.021,.037,.009,0]).
+   Idle breathing white; TAP cyan / HOLD gold / PERFECT
+   white burst recolour the same dot. */
 function maiBtnGlowEnsure(o){
   if(o.btnGlow)return;
   var cfg=SCREEN_CFG.maimai,rot=o.rot*Math.PI/180;
@@ -4817,7 +4819,8 @@ function maiBtnGlowEnsure(o){
   var normal=front.clone().multiplyScalar(Math.cos(tilt))
     .addScaledVector(up,Math.sin(tilt));
   var basis=new THREE.Matrix4().makeBasis(lat,planeUp,normal);
-  var k=o.scale*STORE_SCALE,R=cfg.w*k/2;
+  var k=o.scale*STORE_SCALE;
+  var proud=[0,0.009,0.037,0.021,0.021,0.037,0.009,0];
   var grp=new THREE.Group();o.btnGlow={};
   ['L','R'].forEach(function(side,li){
     o.btnGlow[side]=[];
@@ -4827,94 +4830,71 @@ function maiBtnGlowEnsure(o){
         .addScaledVector(lat,cfg.lats[li]*k+Math.cos(a)*0.295*k)
         .addScaledVector(up,cfg.y*k)
         .addScaledVector(planeUp,Math.sin(a)*0.295*k)
-        .addScaledVector(front,cfg.z*k);
-      /* halo: large soft additive glow around the centre */
-      var halo=new THREE.Mesh(new THREE.CircleGeometry(0.095*k,24),
+        .addScaledVector(front,cfg.z*k)
+        .addScaledVector(normal,(proud[b]+0.005)*k);
+      var m=new THREE.Mesh(new THREE.CircleGeometry(0.024*k,20),
         new THREE.MeshBasicMaterial({color:0xffffff,
-          transparent:true,opacity:0,toneMapped:false,
-          blending:THREE.AdditiveBlending,depthWrite:false}));
-      halo.material.color.setRGB(1.6,1.6,1.6);
-      halo.position.copy(pos).addScaledVector(normal,0.032*k);
-      halo.quaternion.setFromRotationMatrix(basis);
-      halo.rotateZ(a+Math.PI/2);halo.scale.set(2.0,1.15,1);
-      halo.renderOrder=6;grp.add(halo);
-      /* core: opaque pure-white, covers the beige button */
-      var m=new THREE.Mesh(new THREE.CircleGeometry(0.056*k,24),
-        new THREE.MeshBasicMaterial({color:0xffffff,
-          transparent:true,opacity:0.04,toneMapped:false,
+          transparent:true,opacity:0.12,toneMapped:false,
           depthWrite:false}));
       m.material.color.setRGB(2.2,2.2,2.2);
-      m.position.copy(pos).addScaledVector(normal,0.040*k);
+      m.position.copy(pos);
       m.quaternion.setFromRotationMatrix(basis);
-      m.rotateZ(a+Math.PI/2);m.scale.set(2.3,1.25,1);
-      m.renderOrder=7;m.userData.halo=halo;
+      m.renderOrder=7;m.userData.halo=null;
       grp.add(m);o.btnGlow[side].push(m);}});
   scene.add(grp);o.btnGlowGrp=grp;
 }
-/* ---- v0.10.26 miamia lighting spec sheet (user image) ----
-   Zones: 01 top canopy red wash #FF2A3B, 02 upper display
-   (sub-screen) glow, 03 side RGB strips, 04 8-button LED
-   ring, 05 circular screen emission, 06 centre console
-   LEDs, 07 floor bounce. Button states: TAP cyan flash
-   #00E5FF, HOLD gold pulse #FFD700, PERFECT white burst
-   #FFFFFF. Conflict resolved per user standing decision:
-   idle breathing stays WHITE (spec sheet light-blue idle
-   NOT adopted). No post-processing bloom (mobile perf):
-   bloom feel 0.4-0.8 via additive halo layers with colour
-   >1 (toneMapped off), pulse synced 120BPM (500ms beat).
-   All zone materials/textures shared across cabinets;
-   ~10 extra meshes per cabinet, distance-culled >26m,
-   update throttled to 30fps with the button glow. */
+/* ---- v0.10.27 lighting redo: conform to model shape ----
+   User: 燈效完全沒有符合模型的形狀. v0.10.26 floating
+   planes (canopy wash board, side RGB bars outside the
+   silhouette, sub/disc halos, floor pool) are REMOVED.
+   What remains is thin strips hugging measured GLB front
+   surfaces (template m, lat centre 0, up from floor,
+   front z as SCREEN_CFG; sampled from maimai.glb verts):
+   - red strip along the recessed top-band lower edge
+     (y1.705, front profile -0.12..0.00 across lat)
+   - RGB strips on the side pillar front faces (lat
+     +-0.78 inside the +-0.81 silhouette, y0.55..1.35,
+     front profile 0.25->0.04 following the face slope)
+   - centre console line on the centre column/coin box
+     front (lat 0, front 0.19 low / 0.07 mid / 0.00 high)
+   - thin frame outline on each sub-screen border
+   - thin ring on the disc bezel (r0.230..0.242, between
+     screen 0.225 and buttons 0.27)
+   Dropped as not shape-conforming: canopy wash, sub/disc
+   halos, floor light pool. Idle button breathing stays
+   WHITE per user decision (spec-sheet light blue not
+   adopted); TAP cyan #00E5FF, HOLD gold #FFD700,
+   PERFECT white #FFFFFF on the button-centre dots.
+   Pulse 120BPM, shared materials, distance-culled. */
 var MAI_LED_COL={white:[2.2,2.2,2.2],cyan:[0.0,1.9,2.2],
   gold:[2.2,1.85,0.0]};
 var maiLedShared=null;
-function maiLedCanvas(w,h,draw){
-  var cv=document.createElement('canvas');cv.width=w;cv.height=h;
-  draw(cv.getContext('2d'),w,h);
-  var tex=new THREE.CanvasTexture(cv);
-  tex.colorSpace=THREE.SRGBColorSpace;return tex;}
 function maiLedMats(){
   if(maiLedShared)return maiLedShared;
-  var soft=maiLedCanvas(128,128,function(g){
-    var gr=g.createRadialGradient(64,64,4,64,64,64);
-    gr.addColorStop(0,'rgba(255,255,255,1)');
-    gr.addColorStop(0.55,'rgba(255,255,255,0.45)');
-    gr.addColorStop(1,'rgba(255,255,255,0)');
-    g.fillStyle=gr;g.fillRect(0,0,128,128);});
-  var rgb=maiLedCanvas(16,256,function(g){
-    var gr=g.createLinearGradient(0,0,0,256);
-    ['#ff2a3b','#ff8a00','#ffd700','#37e05a','#00e5ff',
-     '#3a6bff','#b44dff','#ff2a3b'].forEach(function(c,i,a){
-      gr.addColorStop(i/(a.length-1),c);});
-    g.fillStyle=gr;g.fillRect(0,0,16,256);});
+  var cv=document.createElement('canvas');cv.width=16;cv.height=256;
+  var g=cv.getContext('2d');
+  var gr=g.createLinearGradient(0,0,0,256);
+  ['#ff2a3b','#ff8a00','#ffd700','#37e05a','#00e5ff',
+   '#3a6bff','#b44dff','#ff2a3b'].forEach(function(c,i,a){
+    gr.addColorStop(i/(a.length-1),c);});
+  g.fillStyle=gr;g.fillRect(0,0,16,256);
+  var rgb=new THREE.CanvasTexture(cv);
+  rgb.colorSpace=THREE.SRGBColorSpace;
   rgb.wrapT=THREE.RepeatWrapping;
-  var dots=maiLedCanvas(16,256,function(g){
-    g.clearRect(0,0,16,256);
-    for(var i=0;i<16;i++){
-      g.fillStyle=['#00e5ff','#ffffff','#ff2a3b','#ffd700'][i%4];
-      g.beginPath();g.arc(8,8+i*16,5,0,7);g.fill();}});
-  var floor=maiLedCanvas(256,160,function(g){
-    var gr=g.createRadialGradient(128,52,6,128,66,150);
-    gr.addColorStop(0,'rgba(255,42,59,0.95)');
-    gr.addColorStop(0.45,'rgba(255,42,59,0.45)');
-    gr.addColorStop(0.8,'rgba(180,60,255,0.16)');
-    gr.addColorStop(1,'rgba(0,229,255,0)');
-    g.fillStyle=gr;g.fillRect(0,0,256,160);});
   function mat(o){o.transparent=true;o.depthWrite=false;
-    o.toneMapped=false;o.blending=THREE.AdditiveBlending;
-    o.side=THREE.DoubleSide;return new THREE.MeshBasicMaterial(o);}
+    o.toneMapped=false;o.side=THREE.DoubleSide;
+    return new THREE.MeshBasicMaterial(o);}
   maiLedShared={
     rgbTex:rgb,
-    canopy:mat({color:0xff2a3b,opacity:0.42}),
-    canopyEdge:mat({color:0xff2a3b,opacity:0.7}),
-    subGlow:mat({map:soft,color:0x66d9ff,opacity:0.16}),
-    side:mat({map:rgb,opacity:0.75}),
-    discRing:mat({color:0xbdf3ff,opacity:0.28}),
-    discHalo:mat({map:soft,color:0x9fe8ff,opacity:0.10}),
-    console:mat({map:dots,opacity:0.75}),
-    floor:mat({map:floor,opacity:0.34})};
-  maiLedShared.canopy.color.setRGB(1.5,0.16,0.23);
-  maiLedShared.canopyEdge.color.setRGB(1.8,0.18,0.25);
+    canopy:mat({color:0xff2a3b,opacity:0.85}),
+    side:mat({map:rgb,opacity:0.9}),
+    console:mat({color:0x9fe8ff,opacity:0.8}),
+    subFrame:mat({color:0x66d9ff,opacity:0.55}),
+    discRing:mat({color:0xbdf3ff,opacity:0.5})};
+  maiLedShared.canopy.color.setRGB(1.9,0.16,0.23);
+  maiLedShared.console.color.setRGB(0.5,1.5,1.8);
+  maiLedShared.subFrame.color.setRGB(0.3,1.2,1.6);
+  maiLedShared.discRing.color.setRGB(0.6,1.4,1.7);
   return maiLedShared;}
 function maiLightEnsure(o){
   if(o.lightGrp)return;
@@ -4925,57 +4905,74 @@ function maiLightEnsure(o){
   var k=o.scale*STORE_SCALE,mats=maiLedMats();
   var origin=new THREE.Vector3(X(o.px),0,Z(o.py));
   var grp=new THREE.Group();
-  var unit=new THREE.PlaneGeometry(1,1);
-  function basis(tilt){
-    var pu=up.clone().multiplyScalar(Math.cos(tilt))
-      .addScaledVector(front,-Math.sin(tilt));
-    var n=front.clone().multiplyScalar(Math.cos(tilt))
-      .addScaledVector(up,Math.sin(tilt));
-    return new THREE.Matrix4().makeBasis(lat,pu,n);}
-  function add(mat,latOff,y,z,w,h,tilt,order,geo){
-    var m=new THREE.Mesh(geo||unit,mat);
-    if(!geo)m.scale.set(w*k,h*k,1);
-    m.position.copy(origin)
-      .addScaledVector(lat,latOff*k)
-      .addScaledVector(up,y*k)
-      .addScaledVector(front,z*k);
-    m.quaternion.setFromRotationMatrix(basis(tilt||0));
-    m.renderOrder=order||5;grp.add(m);return m;}
-  /* 01 top canopy red wash + bright lower edge strip;
-     canopy band measured up 1.70..1.95, lat +-0.87 */
-  add(mats.canopy,0,1.84,0.03,1.70,0.28,0.35,5);
-  add(mats.canopyEdge,0,1.705,0.035,1.74,0.035,0.10,6);
-  /* 03 side RGB strips on both front corners */
-  [-0.882,0.882].forEach(function(x){
-    add(mats.side,x,1.00,0.07,0.045,1.66,0,6);});
-  /* 06 centre console LED dots (lower + between sub-screens) */
-  add(mats.console,0,1.00,0.152,0.034,0.98,0,6);
-  add(mats.console,0,1.585,0.012,0.030,0.27,0.20,6);
+  function P(x,y,z){return origin.clone()
+    .addScaledVector(lat,x*k).addScaledVector(up,y*k)
+    .addScaledVector(front,z*k);}
+  function ribbon(mat,pts,wLat,wY,order){
+    var pos=[],uv=[],idx=[];
+    pts.forEach(function(pt,i){
+      var a=P(pt[0]-wLat/2,pt[1]-wY/2,pt[2]+0.004);
+      var b=P(pt[0]+wLat/2,pt[1]+wY/2,pt[2]+0.004);
+      pos.push(a.x,a.y,a.z,b.x,b.y,b.z);
+      uv.push(0,i/(pts.length-1),1,i/(pts.length-1));
+      if(i>0){var j=(i-1)*2;idx.push(j,j+1,j+2,j+1,j+3,j+2);}});
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',
+      new THREE.Float32BufferAttribute(pos,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geo.setIndex(idx);
+    var m=new THREE.Mesh(geo,mat);
+    m.renderOrder=order||6;grp.add(m);return m;}
+  var topProf=[[-0.84,-0.072],[-0.70,-0.10],[-0.55,-0.12],
+    [-0.40,-0.12],[-0.25,-0.072],[-0.10,-0.007],[0,-0.004],
+    [0.10,-0.007],[0.25,-0.10],[0.40,-0.12],[0.55,-0.12],
+    [0.70,-0.10],[0.84,-0.072]];
+  ribbon(mats.canopy,topProf.map(function(p){
+    return [p[0],1.705,p[1]];}),0,0.020,6);
+  var sideProf=[[0.55,0.255],[0.65,0.262],[0.75,0.245],
+    [0.85,0.215],[0.95,0.180],[1.05,0.160],[1.15,0.125],
+    [1.25,0.075],[1.35,0.038]];
+  [-0.78,0.78].forEach(function(x){
+    ribbon(mats.side,sideProf.map(function(p){
+      return [x,p[0],p[1]];}),0.022,0,6);});
+  ribbon(mats.console,[[0,0.62,0.198],[0,0.75,0.190],
+    [0,0.88,0.182]],0.018,0,6);
+  ribbon(mats.console,[[0,1.04,0.072],[0,1.16,0.064],
+    [0,1.28,0.056]],0.018,0,6);
+  ribbon(mats.console,[[0,1.50,-0.005],[0,1.65,-0.020]],
+    0.018,0,6);
   ['L','R'].forEach(function(side,li){
     var cx=cfg.lats[li];
-    /* 02 sub-screen glow halo peeking around the display */
-    add(mats.subGlow,cx,1.579,-0.048,0.62,0.32,0.343,4);
-    /* 05 circular screen emission: halo + ring at disc rim */
-    add(mats.discHalo,cx,cfg.y,cfg.z-0.012,0.74,0.74,
-      cfg.tilt*Math.PI/180,4);
+    var tiltS=MAI_SUB.tilt;
+    var subUp=up.clone().multiplyScalar(Math.cos(tiltS))
+      .addScaledVector(front,-Math.sin(tiltS));
+    var subN=front.clone().multiplyScalar(Math.cos(tiltS))
+      .addScaledVector(up,Math.sin(tiltS));
+    var basisS=new THREE.Matrix4().makeBasis(lat,subUp,subN);
+    var centre=P(cx,MAI_SUB.y,MAI_SUB.z)
+      .addScaledVector(subN,0.004*k);
+    var fw=MAI_SUB.w+0.016,fh=MAI_SUB.h+0.016,ft=0.012;
+    [[0,fh/2,fw,ft],[0,-fh/2,fw,ft],
+     [-fw/2,0,ft,fh],[fw/2,0,ft,fh]].forEach(function(r){
+      var m=new THREE.Mesh(new THREE.PlaneGeometry(r[2]*k,r[3]*k),
+        mats.subFrame);
+      m.position.copy(centre)
+        .addScaledVector(lat,r[0]*k)
+        .addScaledVector(subUp,r[1]*k);
+      m.quaternion.setFromRotationMatrix(basisS);
+      m.renderOrder=6;grp.add(m);});
+    var tilt=cfg.tilt*Math.PI/180;
+    var planeUp=up.clone().multiplyScalar(Math.cos(tilt))
+      .addScaledVector(front,-Math.sin(tilt));
+    var normal=front.clone().multiplyScalar(Math.cos(tilt))
+      .addScaledVector(up,Math.sin(tilt));
     var ring=new THREE.Mesh(
-      new THREE.RingGeometry(0.230*k,0.266*k,48),mats.discRing);
-    ring.position.copy(origin)
-      .addScaledVector(lat,cx*k)
-      .addScaledVector(up,cfg.y*k)
-      .addScaledVector(front,cfg.z*k);
+      new THREE.RingGeometry(0.230*k,0.242*k,64),mats.discRing);
+    ring.position.copy(P(cx,cfg.y,cfg.z))
+      .addScaledVector(normal,0.004*k);
     ring.quaternion.setFromRotationMatrix(
-      basis(cfg.tilt*Math.PI/180));
-    ring.renderOrder=5;grp.add(ring);});
-  /* 07 floor bounce: red light pool in front of the cabinet */
-  var fl=new THREE.Mesh(unit,mats.floor);
-  fl.scale.set(1.90*k,1.00*k,1);
-  fl.position.copy(origin).addScaledVector(front,0.74*k);
-  fl.position.y=0.014;
-  var back=front.clone().multiplyScalar(-1);
-  fl.quaternion.setFromRotationMatrix(
-    new THREE.Matrix4().makeBasis(lat,back,up));
-  fl.renderOrder=2;grp.add(fl);
+      new THREE.Matrix4().makeBasis(lat,planeUp,normal));
+    ring.renderOrder=6;grp.add(ring);});
   scene.add(grp);o.lightGrp=grp;}
 /* Judge -> button LED fx. PERFECT/CRITICAL = white burst
    (priority), TAP hit = cyan flash, HOLD gold pulse is
@@ -4995,25 +4992,20 @@ var _btnGlowLast=0;
 function maiBtnGlowUpdate(now){
   if(now-_btnGlowLast<33)return;_btnGlowLast=now;
   var s=0.5+0.5*Math.sin(now/3200*Math.PI*2);
-  /* bright plateau so the lit phase is unmistakable */
-  var core=0.03+0.97*Math.min(1,Math.pow(s,1.2)*1.35);
-  var halo=0.85*Math.pow(s,1.6);
+  var core=0.12+0.88*Math.pow(s,1.2);
+  var halo=0;
   if(window.__btnGlowFreeze!=null){ /* screenshot probe */
-    core=window.__btnGlowFreeze;
-    halo=0.85*window.__btnGlowFreeze;}
+    core=window.__btnGlowFreeze;halo=0;}
   /* 120BPM pulse + shared zone materials (bloom feel) */
   var pulse=Math.exp(-((now%500)/500)*3.2);
   if(maiLedShared){
     var M=maiLedShared;
-    M.canopy.opacity=0.34+0.26*pulse;
-    M.canopyEdge.opacity=0.55+0.35*pulse;
-    M.subGlow.opacity=0.18+0.12*pulse;
-    M.side.opacity=0.62+0.25*pulse;
+    M.canopy.opacity=0.65+0.35*pulse;
+    M.side.opacity=0.70+0.30*pulse;
     M.rgbTex.offset.y=-((now/2600)%1);
-    M.discRing.opacity=0.30+0.20*pulse;
-    M.discHalo.opacity=0.10+0.06*pulse;
-    M.console.opacity=0.55+0.35*pulse;
-    M.floor.opacity=0.26+0.15*pulse;}
+    M.discRing.opacity=0.35+0.30*pulse;
+    M.subFrame.opacity=0.40+0.25*pulse;
+    M.console.opacity=0.60+0.35*pulse;}
   OBJECTS.forEach(function(o,oi){
     if(o.lightGrp){ /* distance cull for mobile perf */
       var dx=camera.position.x-X(o.px),
@@ -5044,20 +5036,18 @@ function maiBtnGlowUpdate(now){
         else{
           cOp=0.05;hOp=0;
           if(holdDirs&&holdDirs[b]){col=MAI_LED_COL.gold;
-            cOp=0.55+0.45*pulse;hOp=0.35+0.45*pulse;}
+            cOp=0.55+0.45*pulse;hOp=0;}
           if(fx&&fx.tapT0!=null&&now-fx.tapT0<300){
             var a=1-(now-fx.tapT0)/300;
             if(b===fx.tapDir){col=MAI_LED_COL.cyan;
-              cOp=Math.max(cOp,0.95*a);hOp=Math.max(hOp,0.80*a);}
-            else{cOp=Math.max(cOp,0.20*a);
-              hOp=Math.max(hOp,0.16*a);}}
+              cOp=Math.max(cOp,0.95*a);hOp=0;}
+            else{cOp=Math.max(cOp,0.20*a);hOp=0;}}
           if(fx&&fx.burstT0!=null&&now-fx.burstT0<380){
             var a2=1-(now-fx.burstT0)/380;
             if(b===fx.burstDir){col=MAI_LED_COL.white;
               cOp=Math.max(cOp,Math.sqrt(a2));
-              hOp=Math.max(hOp,0.95*a2);}
-            else{cOp=Math.max(cOp,0.32*a2);
-              hOp=Math.max(hOp,0.28*a2);}}}
+              hOp=0;}
+            else{cOp=Math.max(cOp,0.32*a2);hOp=0;}}}
         m.material.opacity=cOp;
         m.material.color.setRGB(col[0],col[1],col[2]);
         if(m.userData.halo){
@@ -8596,6 +8586,131 @@ var CAT_LINES=['喵～','今天也要打機！','你好呀！','這台超好玩�
   '喵喵喵♪','一起玩吧！'];
 var YU_LINES=['歡迎光臨！','投幣在櫃台這邊喔','今天想玩哪台？',
   '歡迎來到靜音堂！','慢慢玩，不急喔'];
+/* v0.10.27 user: 為npc設計跟各種機台相關的對話 -- per-cabinet
+   dialogue library for passerby cats (Yu gets a few too).
+   Context: going (walking to that cabinet) > done (just
+   finished it, 90s) > near (nearest cabinet within 6m).
+   Each cabinet: n=near, g=going, d=done, t=tip reply,
+   s=score/queue reply. Random pick, no immediate repeat
+   per cat (n.lastTalkKey). */
+var CAB_TALK={
+maimai:{n:['這台 miamia XD 的圓屏看久了，手會自己往判定點飄耶。','miamia XD 一道三首，投下去就回不了頭了，喵。','站在 miamia XD 前面，八顆按鍵的呼吸燈好療癒。'],
+g:['我要去打 miamia XD 了，三首打好打滿才下機！','剛存了道，現在去 miamia XD 驗收成果。'],
+d:['呼……miamia XD 三首打完，貓掌都熱了。','剛剛那首 Slide 差點滑丟，好險救回來了！','miamia XD 的 Break 判定好嚴，差一幀就掉分。'],
+t:'訣竅喔？Slide 不要等星星到才滑，提早摸軌跡、手順著方向走就好。Touch 記得是滑進去才算，按住不放沒用喔。',
+s:'我最高 100.8% 左右啦，SSS 還差一點。排隊的話，看到有人在打就先去別台逛逛，硬等很無聊的。'},
+chunithm:{n:['chunisum 的滑條好長一條，摸起來滑滑的。','chunisum 上面那排感應器，揮手的時候超有氣勢。','這台 chunisum 的螢幕好斜，站近一點看比較清楚。'],
+g:['去 chunisum 練一下空中揮手，喵。','chunisum 好像沒人排，我先去卡位！'],
+d:['chunisum 打完手臂好痠，空中判定一直揮。','剛剛 chunisum 那首節奏好密，差點跟丟。','呼，chunisum 的滑條長按到最後一刻最緊張。'],
+t:'chunisum 的訣竅是滑條不要壓太死，輕輕滑過去就好；空中揮手提早一點點，判定比想像中寬。',
+s:'我 chunisum 大概 SS 邊緣。投幣前先看有沒有人排，尖峰時間這台滿熱門的。'},
+taiko:{n:['大鼓の達入的鼓面敲起來咚咚咚，好有精神。','聽到大鼓の達入的聲音就想跟著打拍子。','這台的鼓棒要握好，飛出去就糗了，喵。'],
+g:['去敲大鼓の達入！今天想打快一點的歌。','大鼓の達入左邊好像空著，我去那邊。'],
+d:['大鼓の達入打完，手腕在抖……連打太拚了。','剛剛全連差一個，好可惜喵。','咚咔咚咔，腦子裡還在響。'],
+t:'大鼓の達入連打不要用蠻力，手腕放鬆用彈的；大音符記得兩支一起敲，分數差很多。',
+s:'我大鼓の達入全連過幾首簡單的。排隊時站旁邊看別人打，也能偷學節奏喔。'},
+ddr:{n:['dance dance evolution 的踏板踩起來好有運動感。','這台 dance dance evolution 一首下來會流汗，喵。','站在踏板中間，箭頭從四面八方來。'],
+g:['去 dance dance evolution 動一動，坐太久了。','我要去踩踏板了，鞋帶先綁好。'],
+d:['呼……dance dance evolution 打完腿軟了。','剛剛那首腳步好密，差點踩錯邊。','流汗了流汗了，這台根本是健身房。'],
+t:'dance dance evolution 不要跳太高，腳貼著踏板滑過去最省力；重心放中間，左右才來得及。',
+s:'我成績普通啦，體力先投降。投幣前記得暖身，不然第二首就沒力了。'},
+sdvx:{n:['Skibidi Voltex 的旋鈕轉起來好忙，眼睛跟不上。','這台 Skibidi Voltex 要投四枚，錢包先哭一下。','雷射軌道彎來彎去，手指要一直跟著。'],
+g:['去 Skibidi Voltex 轉旋鈕，挑戰一下反應。','Skibidi Voltex 好像空著，衝了喵。'],
+d:['Skibidi Voltex 打完眼睛好痠，雷射太彎了。','剛剛旋鈕轉反方向，整段直接爆炸。','四枚投下去，成績對不起錢包……'],
+t:'Skibidi Voltex 旋鈕不要轉過頭，小幅度跟著軌道走；按鍵和旋鈕同時來時，先顧旋鈕。',
+s:'我 Skibidi Voltex 還在練，常常斷連。排隊的人不多，但一打就很久，先想好要打哪首。'},
+chubeat:{n:['chubeat 的方格按起來喀喀喀，好解壓。','這台 chubeat 只要投兩枚，便宜又好玩。','十六格亮起來像打地鼠，喵。'],
+g:['去 chubeat 按方格，練一下反應速度。','chubeat 空著耶，先去打一首。'],
+d:['chubeat 打完手指好忙，方格一直跳。','剛剛差點全連，最後一格慢了半拍。','喀喀喀的聲音好洗腦。'],
+t:'chubeat 不要整隻手壓下去，指尖輕點就好；看亮起來的順序預判下一格，速度會快很多。',
+s:'我 chubeat 反應還可以。兩枚一道很划算，排隊時先打這台暖手剛剛好。'},
+'motadora-drum':{n:['MOTADORA 鼓機版的鼓組好帥，坐上去像樂團。','這台 MOTADORA 的鈸敲起來超響亮。','鼓機版的踏板踩下去，節奏就穩了。'],
+g:['去 MOTADORA 鼓機版敲一首，喵。','想練一下踩踏板的時機，去鼓機版。'],
+d:['MOTADORA 鼓機版打完，手腳都不是自己的了。','剛剛過門那段差點亂掉，好險有跟上。','敲鼓真的好爽，壓力全沒了。'],
+t:'MOTADORA 鼓機版先聽大鼓的拍子，腳踩穩了手就不會亂；鈸不要敲太用力，會蓋掉音樂。',
+s:'我鼓機版還在學，常常手腳打結。投幣前先想好要打哪首，選歌時間過很快。'},
+'motadora-guitar':{n:['MOTADORA 吉他版抱起來好有明星感。','這台 MOTADORA 吉他版的撥片刷起來好帥。','吉他版的長音要按住，手指好忙。'],
+g:['去 MOTADORA 吉他版刷一首，喵。','想練吉他版的連續撥弦，去卡位。'],
+d:['MOTADORA 吉他版打完，手指快抽筋了。','剛剛 solo 段全靠亂刷，居然過了。','抱著吉他打歌，姿勢先贏一半。'],
+t:'MOTADORA 吉他版撥弦不要停，上下來回刷比一下一下快；按鍵的手指提前放好位置。',
+s:'我吉他版成績中上啦。排隊時看別人刷 solo，超級帥的。'},
+dodu:{n:["dod'u music 的畫面好可愛，顏色亮亮的。","這台 dod'u music 的音符掉下來好整齊。","站在 dod'u music 前面，心情會變好，喵。"],
+g:["去 dod'u music 打一首輕鬆的。","dod'u music 好像沒人，我先去。"],
+d:["dod'u music 打完，心情變好了。","剛剛那首旋律好洗腦，還在哼。","差一點點就全連了，喵嗚。"],
+t:"dod'u music 的訣竅是看音符落點不要看太上面，盯著判定線附近，反應會穩很多。",
+s:"我 dod'u music 打得還不錯。這台排隊通常不久，等一下下就輪到了。"},
+dancewalk:{n:['dancewalk stepdoom 的踏板好大一片，踩起來穩穩的。','這台 dancewalk stepdoom 站上去就想動。','踏板燈亮起來的時候超有舞台感。'],
+g:['去 dancewalk stepdoom 踩一踩，活動筋骨。','我要去 dancewalk stepdoom 了，喵。'],
+d:['dancewalk stepdoom 打完，腳底好熱。','剛剛那首步伐好大，差點跟不上。','踩踏板打歌，運動量意外地高。'],
+t:'dancewalk stepdoom 步子不要跨太大，站在中間小步移動最穩；跟著燈光提示走就對了。',
+s:'我 dancewalk stepdoom 成績普通，開心就好。投幣前先確認踏板沒人站喔。'}};
+var YU_CAB_LINES=['miamia XD 今天排隊的人不少，想打要早點卡位喔。',
+'chunisum 的滑條最近很受歡迎呢。','大鼓の達入的鼓棒在機台旁邊，記得拿好喔。',
+'dance dance evolution 打之前記得暖身，別扭到腳。',
+'Skibidi Voltex 一道四枚，投幣前先數好喔。',
+'chubeat 只要兩枚，暖手最適合了。',
+'MOTADORA 鼓機版和吉他版可以組團一起玩喔。',
+"dod'u music 的新歌很好聽，推薦試試。",
+'dancewalk stepdoom 的踏板燈很漂亮吧？'];
+function cabTalkPick(n,arr,key){
+  var i=Math.floor(Math.random()*arr.length);
+  if(arr.length>1&&n.lastTalkKey===key+i)i=(i+1)%arr.length;
+  n.lastTalkKey=key+i;return arr[i];}
+function npcCabContext(n){
+  if(n.act&&(n.act.kind==='mai'||n.act.kind==='cab')&&n.state==='walk')
+    return {type:n.act.type,ctx:'g'};
+  if(n.lastCab&&Date.now()-n.lastCab.at<90000)
+    return {type:n.lastCab.type,ctx:'d'};
+  var best=null,bd=1e9;
+  OBJECTS.forEach(function(o){
+    var t=PLAY_TYPES[o.model];if(!t)return;
+    var d=distM(n.px,n.py,o.px,o.py);
+    if(d<bd){bd=d;best=t;}});
+  if(best&&bd<6)return {type:best,ctx:'n'};
+  return null;}
+function openCabTalk(n,cc){
+  var talk=CAB_TALK[cc.type];if(!talk)return false;
+  var name=(typeof CAB_DISPLAY!=='undefined'&&CAB_DISPLAY[cc.type])||cc.type;
+  n.line=cabTalkPick(n,talk[cc.ctx],cc.type+cc.ctx);
+  function branch(line){
+    openDialogue({name:'路人',sub:'BYSTANDER（路人）',portrait:'cat',
+      line:line,choices:[
+        {zh:'再聊一句',en:'Chat more',fn:function(){
+          openCabTalk(n,cc);}},
+        {zh:'先逛逛',en:'Just looking around',fn:closeDialogue}]});}
+  openDialogue({name:'路人',sub:'BYSTANDER（路人）',portrait:'cat',
+    line:n.line,
+    choices:[
+      {zh:'這台有什麼訣竅？',en:'Any tips?',fn:function(){branch(talk.t);}},
+      {zh:'你成績如何？排隊久嗎？',en:'Scores? Queue?',fn:function(){branch(talk.s);}},
+      {zh:'我想看你打mia',en:'Play miamia for me',
+       fn:function(){openWatchMia(n);}},
+      {zh:'先逛逛',en:'Just looking around',fn:closeDialogue}
+    ]});
+  return true;}
+/* v0.10.27 user: 路人NPC對話增加選項「我想看你打mia」 --
+   NPC asks which song (dynamic from MAI_SONGS), then goes
+   to a free miamia (whole-cabinet claim rules unchanged)
+   and plays the requested song first, then the usual
+   3-song rule. Real play: disc chart + paw taps + music
+   via the existing NPC mai flow. */
+function openWatchMia(n){
+  var ch=MAI_SONGS.map(function(song,i){
+    return {zh:song.title,en:'Play this one',fn:function(){
+      closeDialogue();npcRequestMai(n,i);}};});
+  ch.push({zh:'取消',en:'Cancel',fn:closeDialogue});
+  openDialogue({name:'路人',sub:'BYSTANDER（路人）',portrait:'cat',
+    line:'想看我打哪一首呢？',choices:ch.slice(0,4)});}
+function npcRequestMai(n,songIdx){
+  n.requestSongIdx=songIdx;
+  n.chatHold=false;n.interactUntil=0;
+  n.claim=null;n.act=null;n.sub=null;n.songsDone=0;n.actsDone=0;n.state='idle';n.hidden=false;if(n.av&&n.av.group)n.av.group.visible=true;
+  if(npcPickActivity(n,'mai')){
+    npcSay(n,'好！打給你看♪',3200);return true;}
+  n.requestSongIdx=null;
+  npcSay(n,'miamia 都有人在打耶，等一下再來喵…',3600);
+  return false;}
+
 function nearInteract(){
   var best=null,bd=1e9;
   function consider(kind,obj,dist,label){
@@ -8631,8 +8746,10 @@ function doInteract(it){
     n.chatHold=true; /* stops + faces player; resumes route after */
     setFace(n.av,'happy',5200);
     n.hopT=0;
-    n.line=CAT_LINES[Math.floor(Math.random()*CAT_LINES.length)];
     playEmote(n.av,1,performance.now()); /* line goes in dialogue box, no bubble */
+    var cc=npcCabContext(n);
+    if(cc&&openCabTalk(n,cc))return true;
+    n.line=CAT_LINES[Math.floor(Math.random()*CAT_LINES.length)];
     openDialogue({name:'路人',sub:'BYSTANDER（路人）',portrait:'cat',
       line:n.line,
       choices:[
@@ -8646,6 +8763,8 @@ function doInteract(it){
               line:'因為機台再吵，進來的人都安安靜靜專心打歌呀～',
               choices:[{zh:'原來如此',en:'I see',
                 fn:closeDialogue}]});}},
+        {zh:'我想看你打mia',en:'Play miamia for me',
+          fn:function(){openWatchMia(n);}},
         {zh:'先逛逛',en:'Just looking around',fn:closeDialogue}
       ]});
     return true;
@@ -8805,14 +8924,14 @@ function openYuMenu(){
         /* v0.10.20 BUG: 按下Yu的聊天按鈕只會出現聊天泡泡 --
            chat line goes in the dialogue box (typewriter),
            Yu lock held (kind yu), no overhead bubble */
-        var line=YU_LINES[Math.floor(Math.random()*YU_LINES.length)];
+        var _yl=YU_LINES.concat(YU_CAB_LINES);var line=_yl[Math.floor(Math.random()*_yl.length)];
         catClerk.interactUntil=performance.now()+6200;
         setFace(catClerk,'happy',6200);
         openDialogue({name:'Yu',sub:'CLERK（店員）',portrait:'yu',
           line:line,
           choices:[
             {zh:'再聊一句',en:'Chat more',fn:function(){
-              var l2=YU_LINES[Math.floor(Math.random()*YU_LINES.length)];
+              var _yl2=YU_LINES.concat(YU_CAB_LINES);var l2=_yl2[Math.floor(Math.random()*_yl2.length)];
               setFace(catClerk,'happy',6200);
               openDialogue({name:'Yu',sub:'CLERK（店員）',
                 portrait:'yu',line:l2,
@@ -9523,7 +9642,7 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.26',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.27',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -9834,7 +9953,7 @@ window.__store1={version:'v0.10.26',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     return PLAY_TYPES[x.model]==='maimai'&&x.subCv;})[0];
     return o?o.subCv.toDataURL():null;},
   get maiLaneDeg(){var o=[];for(var i=0;i<8;i++)o.push(+(maiLaneAng(i)*180/Math.PI).toFixed(1));return o;},
-  get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.75*HERO_SCALE).toFixed(3);},get yuHeightM(){return +(1.75*YU_SCALE).toFixed(3);},get faceState(){return {player:localAvatar.faceName||'default',yu:catClerk.faceName||'default',npcs:catNpcs.map(function(n){return n.av.faceName||'default';})};},setFace:function(who,name){if(who==='yu')setFace(catClerk,name,6000);else if(who==='npc')catNpcs.forEach(function(n){setFace(n.av,name,6000);});else setFace(localAvatar,name,6000);return name;},get catColorIdx(){return localCatColorIdx;},get interactState(){var it=nearInteract();return {near:it?it.kind+':'+it.label:null,sitting:sitting?sitting.i:null,washing:!!washing,yuLine:catClerk.line||'',yuUntil:catClerk.interactUntil||0};},get catNpcs(){return catNpcs.map(function(n){return {px:+n.px.toFixed(1),py:+n.py.toFixed(1),state:n.state,heading:+n.heading.toFixed(3),act:n.act?n.act.kind:null,sub:n.sub||null,claim:n.claim,songsDone:n.songsDone||0,actObj:n.act&&n.act.o?OBJECTS.indexOf(n.act.o):null,repaths:n.repathTotal||0,stuck:+(n.stuckTotal||0).toFixed(1),inWall:collidesWall(n.px,n.py,0.2),colorIdx:n.colorIdx,line:n.line||'',visible:n.av.group.visible,loaded:!!n.av.model,phone:!!n.av.phonePose,bubbleVisible:!!(n.bubble&&n.bubble.visible)};});},npcForce:function(i,kind){var n=catNpcs[i];if(!n)return false;npcEndAct(n);n.actsDone=0;return npcPickActivity(n,kind);},
+  get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.75*HERO_SCALE).toFixed(3);},get yuHeightM(){return +(1.75*YU_SCALE).toFixed(3);},get faceState(){return {player:localAvatar.faceName||'default',yu:catClerk.faceName||'default',npcs:catNpcs.map(function(n){return n.av.faceName||'default';})};},setFace:function(who,name){if(who==='yu')setFace(catClerk,name,6000);else if(who==='npc')catNpcs.forEach(function(n){setFace(n.av,name,6000);});else setFace(localAvatar,name,6000);return name;},get catColorIdx(){return localCatColorIdx;},get interactState(){var it=nearInteract();return {near:it?it.kind+':'+it.label:null,sitting:sitting?sitting.i:null,washing:!!washing,yuLine:catClerk.line||'',yuUntil:catClerk.interactUntil||0};},get catNpcs(){return catNpcs.map(function(n){return {px:+n.px.toFixed(1),py:+n.py.toFixed(1),state:n.state,heading:+n.heading.toFixed(3),act:n.act?n.act.kind:null,sub:n.sub||null,claim:n.claim,songsDone:n.songsDone||0,requestSongIdx:n.requestSongIdx!=null?n.requestSongIdx:null,actSong:n.act&&n.act.songIdx!=null?n.act.songIdx:null,actObj:n.act&&n.act.o?OBJECTS.indexOf(n.act.o):null,repaths:n.repathTotal||0,stuck:+(n.stuckTotal||0).toFixed(1),inWall:collidesWall(n.px,n.py,0.2),colorIdx:n.colorIdx,line:n.line||'',visible:n.av.group.visible,loaded:!!n.av.model,phone:!!n.av.phonePose,bubbleVisible:!!(n.bubble&&n.bubble.visible)};});},npcCabTalk:function(i,type,ctx){var n=catNpcs[i];if(!n)return false;n.interactUntil=performance.now()+5200;n.chatHold=true;return openCabTalk(n,{type:type,ctx:ctx||'n'});},cabTalkTypes:function(){return Object.keys(CAB_TALK);},npcForce:function(i,kind){var n=catNpcs[i];if(!n)return false;npcEndAct(n);n.actsDone=0;return npcPickActivity(n,kind);},
   npcPhonePose:function(i){var n=catNpcs[i];if(!n)return false;var stools=OBJECTS.filter(function(o){return o.model==='plastic-stool-glb';});if(!stools.length)return false;npcEndAct(n);n.act={kind:'stool',o:stools[0],heading:Math.PI};n.claim='stool'+OBJECTS.indexOf(stools[0]);n.px=stools[0].px;n.py=stools[0].py;n.state='act';n.heading=Math.PI;n.av.group.rotation.y=0;npcStartAct(n);n.timer=999;setFace(n.av,'curious',999000);return {px:n.px,py:n.py,phone:!!n.av.phonePose,face:n.av.faceName};},
   get lightState(){return {hemi:+hemiLight.intensity.toFixed(3),hemiCol:hemiLight.color.getHexString(),indoor:indoorLights.map(function(l){return {i:+l.intensity.toFixed(1),dist:l.distance,decay:l.decay,pool:l.userData.pool,col:l.color.getHexString()};})};},
   playStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||null);if(!info)return null;return {type:info.type,side:info.side,nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),dist:+info.dist.toFixed(3),lat:+info.lat.toFixed(3),collides:collides(info.nx,info.ny,0.34),collidesIgnoreOwn:collides(info.nx,info.ny,0.34,o),pathFromSpawn:(function(){var p=yuPathFind(42,88.5,info.nx,info.ny);return p?p.length:null;})()};},
@@ -9865,7 +9984,7 @@ window.__store1={version:'v0.10.26',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.26 正式版（miamia燈光規格圖：頂篷紅光wash #FF2A3B＋下緣亮條、副螢幕glow光暈、側邊RGB燈條彩虹捲動、八鍵LED環、圓屏發光光暈＋邊環、中央控制台LED點列、地板紅色反光光池；八鍵TAP青閃#00E5FF、HOLD金脈衝#FFD700（按住中120BPM脈衝）、PERFECT/CRITICAL白爆閃#FFFFFF優先；閒置呼吸維持使用者定案白燈、規格圖淺藍不採；無後期bloom（手機效能）以additive光暈層做bloom感0.4-0.8、pulse120BPM、共用材質貼圖、燈組距離26m外剔除、30fps更新；電腦solo遊玩保留遊玩機台燈組與按鍵環）]・[靜音堂一號店 v0.10.25 正式版（看不出來：按鍵中心呼吸白燈大幅加強，每顆實體按鍵中心亮白不透明核心加大＋外圈柔和光暈，亮時整顆按鍵段明顯發白光、暗時接近原色，明暗對比拉大，仍在按鍵中心螢幕內無燈，遊玩回饋優先；路人貓在走路的時候可以跟他聊天：走路中含前往目的地可互動停下轉向進對話框聊完繼續原路線，真正忙碌玩機台洗手廁所坐椅滑手機和Yu說話仍不可；如果一位路人貓已經在玩miamia了另一位就不能上機：整台claim不擠同一台改選其他空機台或別的事，玩家佔用路人不搶；路人貓要玩完整3首才能下機：連玩3首選歌結算照流程才離開；並且在玩的時候玩家不能用他在玩的機台：整台鎖定提示路人貓使用中玩滿3首其他機台照常下機解除；路人貓坐著的時候一定會面向最近的桌子：坐椅凳朝向依佈局轉向最近折疊桌坐姿滑手機一致；參考選曲UI重做選曲畫面：頂部難度名置中變色左右-/+切難度、LV卡片橫捲中央放大曲數與CLEAR/S/SS/SSS統計、歌曲卡列中央放大曲繪LV徽章曲名作者最佳達成率評級APFC/NOTES DESIGNER/BPM鄰卡縮小左右大箭頭含下一個分類卡、底部倒數置中左BACK右NEXT斜切，現有曲目套入難度篩選預覽確認流程照舊最佳成績本機保存，版式參考素材自製不複製原圖；選難度/歌曲最終確認和調設定：流程選曲→選難度卡列（曲繪/LV變色/最佳/音符數/譜師/BPM選中放大提示條倒數BACK/NEXT）→最終確認（中央歌曲卡左雙人旁觀狀態卡右OPTION卡SPEED/MIRROR/TRACK SKIP摘要點入調TAP/TOUCH速度TimingAB分數顯示保存）底部BACK/TRACK START→遊玩→結算回選曲；副螢幕重做遊玩中畫面：左曲繪方框難度色邊框、右面板頂難度名變色+右上LV徽章、中黑條曲名、下ACHIEVEMENT標籤+黑底大字達成率四位小數即時更新，左右各自己邊三模式照舊，版式參考素材自製）]・[靜音堂一號店 v0.10.24 正式版（呼吸白燈是按鍵中心不是螢幕內：八顆外鍵呼吸白燈由圓屏邊緣1.04R移到實體按鍵中心（量maimai.glb按鍵段環半徑0.27-0.32中心0.295模板米，小白圓半徑0.030內緣0.265離圓屏0.225，左右邊各8顆），圓屏內不再有呼吸燈，遊玩按下回饋優先閒置才呼吸；其他不動）]・[靜音堂一號店 v0.10.23 正式版（副螢幕是圓屏上面那塊：左右副螢幕畫面由機台最上方橫帶移到每個圓屏正上方黑色矩形（量maimai.glb lat中心±0.444寬0.479高1.489-1.668斜長0.190中心y1.579 z-0.034後傾19.7度貼合），上方橫帶恢復模型原樣，attract影片裁切至副螢幕比例不拉伸，歌曲資訊畫布改2.52比例；其他不動）]・[靜音堂一號店 v0.10.22 正式版（投幣時不用把影片切掉：miamia投幣期間attract啟動影片副螢幕+圓屏繼續播放不切掉不播轉場，投幣UI照舊，開始1道進選歌圓屏才播轉場切選歌UI（轉場只在圓屏副螢幕不做），結算到選歌轉場照舊，一人雙人選擇與存道滿離開保留照舊；ai生的start畫面刪掉：圓屏彩色點168 PRESS START圖整張刪除，投幣待機播attract開始流程不經此畫面；副螢幕對齊GLB黑色帶斜面左右半部中心不被遮；店面大小50-200%滑桿加減重置即時面積坪地板牆玻璃WC門天花板燈模型碰撞地圖外殼招牌等比縮人眼高速度不變保存；miamia音效歌曲2公尺內接近全音量衰減10公尺外靜音；副螢幕畫面等進入樂曲再切掉：投幣選歌確認期間attract繼續播進入樂曲才切歌曲資訊；閒置影片快結束播圓屏轉場重播attract副螢幕無縫；音符0.14R出現由小變到原始尺寸；判定60幀TimingAB正負2幀觸摸分區照圖按下幀觸發；達成率101公式向下取整4位評級14檔CLEAR FC/AP Tap判定幀CP1P3G6Good9 EX只有CP/MISS；Hold兩步結算統計窗6-12幀2幀寬限ceil查表TouchHold統計15-12組51 Touch無FAST Group Slide偏差表CP擴展跳區 Break細分；按鍵閒置呼吸白燈）]・[靜音堂一號店 v0.10.21 正式版（地圖更新到測試版最新：正式版地圖由 v21 45件更新到測試版 v25 49件佈局原值（2026-12-23 15:21 使用者佈局逐項核對49/49，機台多縮至約scale1.5重新排位、隔音板14片、折疊桌5張、塑膠椅凳3張、洗手台x85.5 scale1.55 scaleX1.075/scaleY0.675、櫃台回y78.5 Yu站位py76.0板凳跟隨、路人與Yu對話站位對齊），37面牆與黃白燈光不變，入口自動門正式版保留（測試版移除未同步），測試版編輯器功能（整店面積調整/左側選單/模型載入切換）不進正式版；站位/圓屏/副螢幕/投幣/碰撞照新scale與拉伸計算，判定環不動；BUG按下Yu的聊天按鈕同時出現對話框和聊天泡泡：對話期間Yu/NPC頭上泡泡每幀關閉、泡泡計時與揮手計時分離、開啟對話清除泡泡計時，台詞只進對話框；Slide的軌跡是點下後一次淡入出現一整條（取代v0.10.20沿路徑逐段淡入）：整條軌跡同一alpha同時淡入、wifi整片一次淡入、不閃爍；音符縮小音符從圓心小圈位置出現（半徑約圓屏的10%）：出生半徑0.18R改0.10R、TAP半徑28改22/HOLD膠囊32改25/SLIDE起點星星同步縮小，平面擴散判定不動；BUG手機拿在手上的時候嘴巴不見了：握持點降低0.80改0.56、手機縮小、低頭再減半、滑手機curious表情全程每幀持有、Face材質polygonOffset拉前（嘴巴管線與身體表面齊平被吞）嘴巴可見；BUG副螢幕顯示的歌名不是現在在遊玩的歌曲：副螢幕逐邊解析歌曲（本機遊玩/遠端NPC重演/該邊選歌），歌名BPM長度音符數同步當前歌曲，選歌確認遊玩結算切換即更新；啟動畫面和轉場整合：待機邊副螢幕+圓屏attract循環（全機台共用各一支video texture、無待機邊暫停、webm優先mp4 fallback）、投幣開始切選歌遊玩UI遊玩中副螢幕照舊歌曲資訊、待機到選歌/結算到選歌透明轉場蓋滿切場景選歌到遊玩轉場不延遲判定、alpha不支援漸層wipe不黑底、attract影片時鐘多人未同步；投幣改這個音效miamiainsert.mp3：miamia每枚一次Yu按六道每下同音效可重疊預載其他機台不動、投滿一道只播miamiacredits.mp3不疊投幣音第1/2枚播投幣音Yu每下只播credits滿9未增加都不播扣道不播）]・[靜音堂一號店 v0.10.20 正式版（Tap是像內往外不是從後到前：TAP/HOLD/SLIDE起點平面由內往外擴散、大小形狀沿途固定全尺寸不做景深放大（Tap半徑固定28原4→28成長、到位光暈漸強移除、Hold尾端與膠囊同寬），判定/擴散曲線/判定環不動；Tap支援滑動感應：按住滑過TAP判定點在時間窗內命中、依經過時刻判檔、線段掃掠不重複觸發、與SLIDE/HOLD並行、靜止按住不自動觸發；手機是拿在手上不是在中間浮空：滑手機手機每幀貼合雙手掌中點隨手移動、雙手收攏握持；我在跟Yu對話的時候其他人不能跟他對話：Yu對話占用鎖多人同步、他人開啟提示Yu忙碌中、結束/斷線逾時釋放；主角跟NPC對話的時候不要出現聊天泡泡要直接出現在對話框裡：對話期間NPC/Yu台詞只進對話框頭上不冒泡、玩家聊天照舊；BUG按下Yu的聊天按鈕只會出現聊天泡泡：聊天台詞進對話框打字機可再聊一句/回選單；主角的小地圖光標根據朝向方向移動且光標有點大：光標依主角heading旋轉指示方向並縮小；Slide點下的時候從星星頭淡入軌跡不是閃爍：按壓後軌跡沿路徑平滑淡入展開、wifi扇形逐條淡入、星星脈衝閃爍移除）]・[靜音堂一號店 v0.10.19 正式版（滑手機表情消失修正：手機降低至胸腹高度縮小不擋臉、低頭角度減半、curious 表情持有整個滑手機活動不 3 秒到期；打mai距離又有點遠了而且面對上方音符手臂伸的不夠高不夠準確：站位 gap 1.00→0.80m、FP 相機前移距離 0.75→0.60、拍屏 IK 手臂沿長度軸伸長（上限 1.60 倍、粗細不變、每幀重置）使貓手貼準上方命中點不被手臂長 clamp；室內光擴散：點光距離 15→26 衰減 2.15→1.55、光池因子拉平、峰值降低、hemi 占比提高，黃白 4000K 色值不變；音符出現的距離修正（參考圖）：音符從約 0.18R 小圈出現往外擴散非圓心，TAP/HOLD 頭尾/SLIDE 起點星星一致，擴散曲線 p^1.60 連動，判定環/判定數值不動；maimai一開始可以選一人/雙人遊戲：如果一人遊戲另外一邊就不能玩—開局先選👤一人（E/按鈕）或👥雙人（F/按鈕），一人時另一邊鎖定不可投幣/開始、圓屏顯示🔒一人遊戲中另一邊不可玩、副螢幕標示模式，雙人兩邊可玩，多人同步模式，機台完全閒置後重置重選；副螢幕是顯示在螢幕的上方一邊一個：左右圓屏上方各一副螢幕，各顯示自己邊歌曲/達成率/連擊/進度，一人模式另一邊副螢幕顯示鎖定；Slide摸完後不是軌跡半透明而是直接消失：已清除段箭頭/底帶/星星拖尾直接消失不留半透明，未摸段明亮，wifi照舊逐條隱藏；給Yu的腳下加一張板凳：櫃台後木板凳（座面0.55m）Yu站板凳上露上半身，走出按道時板凳留櫃台後；對話框及對話選擇照設計圖：底部中央深色對話框（左頭像+名字+台詞打字機42字/秒、SPACE繼續）、右下1-4選項直式按鈕（編號/中文/英文小字/箭頭，hover藍框、pressed、disabled灰）、鍵盤1-4選擇，Yu與路人對話都套用）]・[靜音堂一號店 v0.10.18 正式版（燈光+v21地圖同步：室內黃白燈約4000K hemi0xffecd3/0xe4cfb5、點光0xffdfbc、燈板0xfff1dc、日間key0xffe4c5，保留日夜/光池、機台霓虹不動；v21地圖45件+37面牆照使用者原值、玻璃牆[[27,96.8,35,98]]入口35-49不變、WC1 gap5.1、櫃台y79.5 Yu站位py77路線對位、洗手台v21原值x85 scale1.65卡WC通道BFS不可達故最小調整x85.6 scale1.25保留拉伸；打了時候手臂動就好頭和身體不用動：miamia拍屏只動手臂IK、脊柱/頭/髖不前傾不搖晃，旁觀第三人稱同；路人在忙的時候不可以跟他互動：玩機台/洗手/上廁所/坐椅玩手機/和Yu說話/前往活動中不顯示提示按E無效，閒置才可互動；路人是到汽車旁消失：進出店消失出現點統一掀背車旁不用小綿羊；角色還是太大隻、Yu維持原樣其他2.5：玩家/路人貓 3.0→2.5m 等比全寬2.43m，名牌2.72m、聊天3.12m、相機6.0m/目標1.92m、眼高2.20m、miamia眼高1.75m、碰撞0.34m；Yu維持1.944m原樣）]・[靜音堂一號店 v0.10.17 正式版（人物縮小成3m：玩家/路人貓 3.4→3.0m 等比全寬2.92m，名牌3.22m、相機7.2m/目標2.30m、眼高2.65m、miamia眼高1.90m、碰撞0.41m、站位近0.06m；Yu維持1.944m；Yu按六道站機台正中間面向機台投幣孔右手按6下；miamia遊玩站位離螢幕拉遠gap1.00m、第一人稱相機距圓屏約1.86m、貓手仍搆得到；TAP/TOUCH速度改1.0/1.25/1.5…10.0步進0.25＋SONIC最高檔保存；路人離店走出自動門到停車區車旁才消失、進店從車旁出現走進）]・[靜音堂一號店 v0.10.16 正式版（選歌清單新增使用者上傳 DEMON\'S SHOT（Aiobahn +81/DEMONDICE、BPM126、first0、單難度13+、譜面設計どれすく、封面 bg.jpg、demo 預覽 60 秒起 16 秒）：譜含 EX/BREAK/花火 Cf・E5f/疑似 EACH 反引號/V 連鎖/同起點 */長 SLIDE（[256:59] 等）解析判定全支援，花火命中多彩放射爆裂、疑似 EACH +1ms 分開判定不黃；選曲預覽淡入淡出（使用者原話「選曲預覽要有淡入淡出」）：淡入 0.8 秒至 0.7、切歌/離開/開始淡出 0.6 秒交叉不硬切、demo 循環交叉淡接；旁觀效能優化（使用者原話「是在多人外面看遊戲畫面會卡」）：旁觀圓屏 1024→512、依距離降頻（<6m 30fps/<12m 15fps/<20m 7fps/遠 2fps）、副螢幕節流 2fps 且音符數改快取（舊版每幀深拷貝整張譜面重建是卡頓主因）、旁觀譜面依歌曲/難度重建，自己遊玩 2048 高清不降；效能優化：renderer high-performance＋renderScale 預設 1.0、相機碰撞快取＋包圍圓粗篩（等價）、Vector3/Color 重用、日夜節流 0.1 秒、互動提示節流 100ms（E 鍵即時判定不受影響）、?adaptive=1 自適應解析度 opt-in 預設關，不合併 GLB 不壓縮）]・[靜音堂一號店 v0.10.15 正式版（投幣 UI 簡化＋Yu 路線修正，使用者原話「直接顯示投幣按鈕（不顯示需幾枚 開始1道（不用寫最大限制幾道 Yu的行走路線有問題 一開始會直接穿過櫃檯 按完後會直接瞬移回去」：投幣按鈕只顯示「投幣」不顯示枚數/進度，開始按鈕「開始1道」不寫存道上限（上限邏輯保留、只顯示目前道數）；Yu 出櫃台先北走員工區、繞櫃台北端與牆間開口西出再 A* 到機台，按完原路步行繞回櫃台後原位不瞬移，路徑搜尋移除櫃台周邊碰撞豁免，多人鏡像滑行跟隨不跳變；路人尋路修正（使用者原話「路人的路線也怪怪的 會撞牆卡牆」）：A* 細格＋0.42m 邊距、平滑段逐點碰撞檢查、目標點移出碰撞盒、沿牆滑行、卡住重新尋路不跳路徑點不穿牆不瞬移；分數顯示三模式（使用者原話「設定中可以改分數顯示方式（1）0.0000%→101.0000%（2）101.0000%→0.0000%（3）無 分數主要看達成率 達成率以外的分數可刪」）：確認畫面設定三選一並保存，遊玩 HUD/副螢幕/旁觀只顯示達成率（累加/扣減/不顯示，結算顯示最終達成率），1000000 等分數顯示全刪；新貓換裝（使用者定案「可以，換進正式版（Yu也換新貓加衣服）」）：玩家/路人換 cat-v2.glb（1.75m、全寬1.704m、23骨、CatBody 染色臉部不染、Face 六表情 morph default/happy/surprised/curious/wink/shy），等比放大至身高3.4m（全寬3.31m）；Yu 換 cat-clerk-v2.glb（白貓＋頭髮眼鏡黑T長褲腕帶、六表情），等比至身高1.944m（全寬1.89m）；動作對位新骨架 UpperArm/LowerArm/Thigh/Shin/Chest，表情依互動/聊天/動作/說話切換；手臂不穿身體（使用者原話「再用動作的時候 手臂不要穿過身體」）：手臂下垂基準向外張開避開寬軀幹、Yu 同步、拍屏 IK 手肘外張、比心/跳舞/手機/洗手前臂內收幅度收斂）；投幣距離縮小（使用者原話「機台投幣的距離太大了」）：機台投幣/互動觸發距離距遊玩站位點 3.8m→1.6m，站到機台前近距離才顯示投幣按鈕）]・[靜音堂一號店 v0.10.14 正式版（投幣存道＋Yu 按六道，使用者原話「新增遊戲內容 投幣10*3=1道(機台最多可以存九道 店員新增對話選項 選項B:幫我按六道」：miamia 整台存道上限 9 道、10元x3=1道、任一邊開始扣 1 道玩 3 首、E 開始/F 或投幣鈕繼續存道、離開保留；Yu 互動改對話選單 A 聊天 B 幫我按六道，選機台後 Yu 走出櫃台 A* 繞行到機台中間、右手伸投幣孔每秒按 1 下共 6 下（音效、每下存道+1、滿 9 提前停）、走回櫃台；多人同步 Yu 位置/模式/按數與存道；路人貓行為排程：店外走進自動門、輪替玩機台（含真正玩 miamia：自備道投幣不扣玩家存道、選歌、圓屏實時重演＋貓手拍屏＋距離音樂、結算離開、不佔玩家邊）/洗手/上廁所（開關門不夾玩家）/和 Yu 說話（泡泡輪替）/坐椅凳玩手機（坐姿低頭＋發光手機），活動錯開不擠同一處，再走出店外；旁觀音樂：多人旁觀 miamia 依同步歌曲/進度在本機播同一首、音量依距機台衰減、雙邊混音、結束停止、需音訊解鎖；音符呈現照使用者參考影片方向對齊 MajdataPlay（影片抓取 429 無法存取）：中心誕生半徑環 3.5%、擴散曲線 p^1.60 加速、approach 1.25 秒/速度、TAP/HOLD/TOUCH/SLIDE 起點一致、SLIDE 箭頭間距 0.115 大小 34x44、星星拖尾間距 0.016、wifi 扇形淡入節奏照舊；判定環與五檔判定不變；身高：除店員 Yu 維持 1.944m 外，玩家貓與路人貓改 3.4m（等比 1.749 倍、手臂全寬 2.97m），名牌/相機/眼高/站位/碰撞半徑 0.46 同步調整；判定規格 maimai DX 五檔 CP/PERFECT/GREAT/GOOD/MISS ms 計算 A/B 保留：Tap/Hold CP±16.67 Perfect±50 Great±100 Good±150、EX 窗內 Perfect 級、Touch CP±150 Perfect±200 Great±250 Good±300 感應半徑保留、Slide 起點 CP±233.33 窗較寬結算依檢查點比例分檔、計分 CP 同 Perfect 權重 Tap/Touch1 Hold2 Slide3、GREAT 非 Break0.8x Break 依偏離 0.9/0.8、GOOD 非 Break0.5x Break0.4x、MISS 斷 Combo、BREAK bonus 滿分 1010000、判定字分 CP/PERFECT FAST/LATE 附 ms；計分達成率上限 101.0000%＝基礎 100＋Break 1、權重 Tap/Touch1 Hold2 Slide3 Break5、非 Break Great0.8 Good0.5、Break 基礎 Perfect5 HighGreat4 MidGreat3 LowGreat2.5 Good2、Break 分 CP1 HighPerfect0.75 LowPerfect0.5 Great0.4 Good0.3（無 Break 譜基礎 100% 無 bonus）、評級 SSS+100.5 SSS100 SS+99.5 SS99 S+98 S97 AAA94 AA90 A80 BBB75 BB70 B60 C50 D、結算達成率 4 位小數＋評級＋各判定數含 CP＋MaxCombo＋AP/AP+）]・[靜音堂一號店 v0.10.13 正式版（miamia XD 設定追加調判定 JUDGMENT TIMING A/B，使用者原話「設定追加 調判定」：確認畫面 TAP/TOUCH 速度同區追加 A（音/譜面同步，FAST 多往 -、LATE 多往 +，譜面時間軸與音符呈現整體平移）與 B（目壓/判定手感，只移判定中心不動音樂與音符），顯示 -5.0~+5.0 步進 0.1、1.0=20ms（範圍 ±100ms）、localStorage 保存預設 0、附重置；FAST/LATE 顯示反映調整後偏移並附 ms；判定環不動）]・[靜音堂一號店 v0.10.12 正式版（選歌清單新增使用者上傳 114.zip：Space Harrier Main Theme [Reborn]（佐野 信義、BPM125、first=0、115.5秒、demo_seek59/len16、四難度 lv6.0/8.3/11.7/13.6、封面 bg.png、確認畫面選難度預設最高/保存上次＋速度設定、預覽 demo 段、BREAK 橘色呈現＋判定計分 bonus 到 1010000、結算 BREAK 計數；測試譜保留、1道3首照舊）；互動：每隻路人貓可互動（走近 E/觸控按鈕、停下轉向玩家揮手跳一下＋頭上隨機台詞）、塑膠椅凳 3 張可坐（坐姿對位、E/移動起身、多人同步坐姿）、洗手台 2 座可洗手（站前雙手搓洗＋水花水聲幾秒）、店員 Yu 可互動（揮手＋歡迎光臨等隨機台詞、可重複）；DDR（dance dance evolution）與太鼓（大鼓の達入）比照 miamia 左右分邊（使用者原話「DDR和太鼓都跟MAI一樣控制器是分成左右兩邊的」）：站哪邊投哪邊、只亮該邊螢幕半邊、兩人可同時玩不同邊、結束只重置該邊、多人同步帶邊別、站位對應該邊踏板/鼓位；主角換路人貓（使用者原話「主角也是路人貓 但是和路人一樣身體顏色會變化」確認「每位玩家隨機一種顏色」）：catnanora.glb 未壓縮 250KB/1,062 三角、全寬 1.70m 高 1.944m 深 0.806m、22 骨伸長手、原尺寸不放大（取代 2.50m 關節人偶，mannequin.glb 移出套件）；每位玩家進房抽一種身體顏色房內固定、多人封包同步顏色、材質乘色染身體（臉部深色貼圖乘色後仍深色）、遠端同模型同色，貓店員維持白色；路人貓 NPC 4 隻店裡走動/待機、每隻隨機色（種子固定各端一致）、不擋動線，電腦 solo 遊玩一併移除結束恢復；動作對位貓骨架（Apperarm/Arm/Hand、Upperleg/Leg/Reg、Spine/chest/Head）idle/walk/run/jump/動作選單/機台遊玩/騎乘程序驅動，T-pose 手臂先瞄準放下，miamia 拍屏 IK 以貓手末端貼命中點、第一人稱手臂同玩家顏色；尺寸調整：名牌 2.72→2.14m、聊天 3.12→2.54m、相機目標高 1.85→1.55m、預設距離 7.0→5.6m、第一人稱眼高 2.20→1.72m，碰撞半徑維持 0.40m、遊玩站位不變（貓手長搆得到）；貓店員就是 Yu（使用者定案）：櫃台後站貓店員、名牌顯示 Yu（玩家名牌風格）照舊待機揮手；貓店員 NPC 進正式版站櫃台 進正式版站櫃台（使用者原話「可以，貓店員進正式版站櫃台」）：cat-clerk.glb 未壓縮、全寬 1.70m 高 1.944m 深 0.862m、22 骨無 clips，固定站在實木櫃台後員工區面向顧客（入口側），各端同位置不需同步；待機程序動作呼吸/輕晃/每 12 秒揮手一次（Date.now 相位各端一致），手臂以骨架瞄準放下不 T-pose；不加碰撞不擋動線、不互動；電腦 solo 遊玩移除模型時一併隱藏、結束恢復，手機全螢幕照舊全場景不渲染；載入失敗地圖內顯示不放替代模型）]・[靜音堂一號店 v0.10.11 正式版（修正 TOUCH HOLD 與 wifi slide skin 樣式，語意對照 MajdataPlay TouchHoldDrop/WifiDrop 與 prefab：touchhold_0–3 是四扇（紅 NE／黃 SE／綠 SW／青 NW）非進度階段，接近時四扇收攏到位填滿菱形四象限，按住顯示 touchhold_border、放開 touchhold_off，菱形以自頂順時針 radial mask 依持有進度揭示；wifi_0–10 是 11 個 bar 依 Slide_Wifi prefab 位置疊成的扇形（水平翻轉、100px/u、依起點 lane 旋轉），非單臂動畫幀，清除時 bar 依序隱藏，星星改三顆直飛三個終點 lane；TOUCH 判定放寬（使用者原話「touch的判定要變寬」：TOUCH/TOUCH HOLD 頭 Perfect 50→100ms、Great 100→180ms、Good 180→260ms（早打上限 180ms）、感應半徑 0.42→0.52（最近感應區優先不誤判相鄰）、TOUCH HOLD 按住半徑同步 0.52、放開寬限 150→250ms、尾端 Perfect 持有比例 90%→85%；TAP/HOLD/SLIDE 窗不變）；電腦遊玩只剩 miamia 機台（使用者原話「電腦遊玩時 把除了maimai以外的所有模型移除 不然好卡 遊戲結束再移回來」：電腦第一/三人稱遊玩期間只渲染正在玩的機台＋圓屏/副螢幕＋玩家角色＋腕端手臂，其餘模型不渲染不卸載、結束恢復、多人封包照常；手機平板照舊全場景不渲染）；判定環不動）]・[靜音堂一號店 v0.10.10 正式版（行動裝置五指觸控：pointerId 逐指追蹤判定/HOLD/SLIDE 並行、手掌同步前兩指其餘只判定、放單指不影響其他；關節人偶最終版無手掌無腕環前臂全灰圓潤、腕端貼屏；miamia XD 音符樣式換使用者提供 Skins.zip skin 圖檔：TOUCH 三角/border/point/just、TOUCH HOLD 階段三角+菱形 border/off、SLIDE 軌跡箭頭、星星 each/break/double/ex、w 扇形 wifi_0-10 依展開切換；TAP/HOLD 無 skin 維持向量；判定/譜面/判定環不動）]・[靜音堂一號店 v0.10.9 正式版（miamia XD TOUCH/SLIDE 樣式重做＋畫面精簡（移除遊玩背景格網、圓心 READY/倒數/連擊大字與圓屏底部曲名，連擊移左側 HUD、歌曲資訊移右側，提示精簡）：TOUCH 藍三角對角收攏到位、TOUCH HOLD 三角+中央圓環形進度按住填滿發光/放開變暗、SLIDE 連續雙 chevron 軌跡指向行進方向已清除淡出、星星滑動拖尾、TAP/HOLD/EACH 一致；判定/譜面/判定環不動；碰撞 OBB 預計算+包圍圓粗篩、?nocollide=1 關模型碰撞+FPS overlay；玩家角色換關節人偶 mannequin（1.70m 縮放至 2.50m、無 clips 程序動作、黑手掌貼屏））]・[靜音堂一號店 v0.10.8 正式版（miamia XD 畫面高清＋1道3首選歌：圓屏 512→2048、副螢幕/投幣畫面 x2、全螢幕 DPR 上限 3、判定環同位置向量重繪、投滿幣=1道可玩3首、選歌→確認（TAP/TOUCH 速度可調保存）→遊玩→結算回選歌、離開保留剩餘首數（中途棄歌扣1首）、V 切換第一/三人稱（走動與遊玩皆可，觸控有視角按鈕）、鍵盤 9P;.,JU8 對應 1–8 號按鈕（按住 HOLD、多鍵 EACH、手掌動作與旁觀同步））]・[靜音堂一號店 v0.10.7 正式版（miamia XD simai HOLD/SLIDE 第一期）] 打掉重做：舊遊玩引擎/程序生成譜/舊曲整套丟棄不切回，判定環 outline 原圖不旋轉不動；測試譜面 CRIMSON OVERDRIVE 前段（BPM 200、offset 0.25s、124 拍約 37 秒、低密度依序展示 TAP 八方向/EACH/HOLD/TOUCH A–E/TOUCH HOLD/SLIDE 全形狀/連鎖/同起點多 SLIDE，正式譜等布蕾德）；玩法程式碼移植自 MajdataPlay（GPL-3.0，附 LICENSE 與 NOTICE 出處；< > 上下半規則與 p/pp 逆時針、q/qq 順時針照 SimaiSlideTranslator 對照修正）SimaiParser/ChartModel/AudioClock/InputPanel/NoteRenderer/JudgeEngine/ScoreResult/SpectateSync；simai 解析器支援 BPM/分割/EACH/同起點*/連鎖/SLIDE 全形狀 - ^ < > v s z p q pp qq V w/TOUCH A-E 感應區，錯誤回報行列；pointer 按住/移動/放開追蹤手綁定不換手、手掌跟著滑、旁觀逐手同步+骨架 IK 手掌貼屏滑動；HOLD/TOUCH HOLD 頭尾各一單位、持有比例 ≥90% Perfect/150ms 放開寬限，SLIDE 1 拍タメ+檢查點依序清除比例結算；BREAK/EX/花火修飾第二期未做・[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名舊曲、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創舊曲、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
+console.log('[靜音堂一號店 v0.10.27 正式版（燈效完全沒有符合模型的形狀：v0.10.26浮空燈板整組打掉，頂篷粉紅浮空板/側邊RGB懸空條/副螢幕圓屏光暈/地板光池/八鍵大光圈全移除；改貼模型表面細條（量maimai.glb前表面剖面：頂帶下緣紅細條沿凹面、側柱正面RGB細條在輪廓內、中央柱LED線、副螢幕邊框細框、圓屏邊框細環），八鍵只剩按鍵中心小圓點r0.024貼實測按鍵面、無光暈不蓋按鍵，閒置白呼吸/TAP青/HOLD金/PERFECT白照舊；做不到貼合的wash光暈光池拿掉；為npc設計跟各種機台相關的對話：路人貓依情境（正要去玩/剛玩完90秒內/靠近機台）聊該機台，九台各多句隨機不重複（miamia XD/chunisum/大鼓の達入/dance dance evolution/Skibidi Voltex/chubeat/MOTADORA鼓機吉他/dod\'u music/dancewalk stepdoom），選項分支問訣竅/成績排隊/加油一起玩，Yu聊天混入機台台詞；路人NPC對話增加選項「我想看你打mia」：NPC問想看我打哪一首呢、依現有曲目動態列歌名（測試譜/Space Harrier/DEMON\'S SHOT），選完找空miamia占用規則照舊上機真打指定曲為第一首、圓屏譜面貓手拍屏音樂、打完照3首規則）]・[靜音堂一號店 v0.10.26 正式版（miamia燈光規格圖：頂篷紅光wash #FF2A3B＋下緣亮條、副螢幕glow光暈、側邊RGB燈條彩虹捲動、八鍵LED環、圓屏發光光暈＋邊環、中央控制台LED點列、地板紅色反光光池；八鍵TAP青閃#00E5FF、HOLD金脈衝#FFD700（按住中120BPM脈衝）、PERFECT/CRITICAL白爆閃#FFFFFF優先；閒置呼吸維持使用者定案白燈、規格圖淺藍不採；無後期bloom（手機效能）以additive光暈層做bloom感0.4-0.8、pulse120BPM、共用材質貼圖、燈組距離26m外剔除、30fps更新；電腦solo遊玩保留遊玩機台燈組與按鍵環）]・[靜音堂一號店 v0.10.25 正式版（看不出來：按鍵中心呼吸白燈大幅加強，每顆實體按鍵中心亮白不透明核心加大＋外圈柔和光暈，亮時整顆按鍵段明顯發白光、暗時接近原色，明暗對比拉大，仍在按鍵中心螢幕內無燈，遊玩回饋優先；路人貓在走路的時候可以跟他聊天：走路中含前往目的地可互動停下轉向進對話框聊完繼續原路線，真正忙碌玩機台洗手廁所坐椅滑手機和Yu說話仍不可；如果一位路人貓已經在玩miamia了另一位就不能上機：整台claim不擠同一台改選其他空機台或別的事，玩家佔用路人不搶；路人貓要玩完整3首才能下機：連玩3首選歌結算照流程才離開；並且在玩的時候玩家不能用他在玩的機台：整台鎖定提示路人貓使用中玩滿3首其他機台照常下機解除；路人貓坐著的時候一定會面向最近的桌子：坐椅凳朝向依佈局轉向最近折疊桌坐姿滑手機一致；參考選曲UI重做選曲畫面：頂部難度名置中變色左右-/+切難度、LV卡片橫捲中央放大曲數與CLEAR/S/SS/SSS統計、歌曲卡列中央放大曲繪LV徽章曲名作者最佳達成率評級APFC/NOTES DESIGNER/BPM鄰卡縮小左右大箭頭含下一個分類卡、底部倒數置中左BACK右NEXT斜切，現有曲目套入難度篩選預覽確認流程照舊最佳成績本機保存，版式參考素材自製不複製原圖；選難度/歌曲最終確認和調設定：流程選曲→選難度卡列（曲繪/LV變色/最佳/音符數/譜師/BPM選中放大提示條倒數BACK/NEXT）→最終確認（中央歌曲卡左雙人旁觀狀態卡右OPTION卡SPEED/MIRROR/TRACK SKIP摘要點入調TAP/TOUCH速度TimingAB分數顯示保存）底部BACK/TRACK START→遊玩→結算回選曲；副螢幕重做遊玩中畫面：左曲繪方框難度色邊框、右面板頂難度名變色+右上LV徽章、中黑條曲名、下ACHIEVEMENT標籤+黑底大字達成率四位小數即時更新，左右各自己邊三模式照舊，版式參考素材自製）]・[靜音堂一號店 v0.10.24 正式版（呼吸白燈是按鍵中心不是螢幕內：八顆外鍵呼吸白燈由圓屏邊緣1.04R移到實體按鍵中心（量maimai.glb按鍵段環半徑0.27-0.32中心0.295模板米，小白圓半徑0.030內緣0.265離圓屏0.225，左右邊各8顆），圓屏內不再有呼吸燈，遊玩按下回饋優先閒置才呼吸；其他不動）]・[靜音堂一號店 v0.10.23 正式版（副螢幕是圓屏上面那塊：左右副螢幕畫面由機台最上方橫帶移到每個圓屏正上方黑色矩形（量maimai.glb lat中心±0.444寬0.479高1.489-1.668斜長0.190中心y1.579 z-0.034後傾19.7度貼合），上方橫帶恢復模型原樣，attract影片裁切至副螢幕比例不拉伸，歌曲資訊畫布改2.52比例；其他不動）]・[靜音堂一號店 v0.10.22 正式版（投幣時不用把影片切掉：miamia投幣期間attract啟動影片副螢幕+圓屏繼續播放不切掉不播轉場，投幣UI照舊，開始1道進選歌圓屏才播轉場切選歌UI（轉場只在圓屏副螢幕不做），結算到選歌轉場照舊，一人雙人選擇與存道滿離開保留照舊；ai生的start畫面刪掉：圓屏彩色點168 PRESS START圖整張刪除，投幣待機播attract開始流程不經此畫面；副螢幕對齊GLB黑色帶斜面左右半部中心不被遮；店面大小50-200%滑桿加減重置即時面積坪地板牆玻璃WC門天花板燈模型碰撞地圖外殼招牌等比縮人眼高速度不變保存；miamia音效歌曲2公尺內接近全音量衰減10公尺外靜音；副螢幕畫面等進入樂曲再切掉：投幣選歌確認期間attract繼續播進入樂曲才切歌曲資訊；閒置影片快結束播圓屏轉場重播attract副螢幕無縫；音符0.14R出現由小變到原始尺寸；判定60幀TimingAB正負2幀觸摸分區照圖按下幀觸發；達成率101公式向下取整4位評級14檔CLEAR FC/AP Tap判定幀CP1P3G6Good9 EX只有CP/MISS；Hold兩步結算統計窗6-12幀2幀寬限ceil查表TouchHold統計15-12組51 Touch無FAST Group Slide偏差表CP擴展跳區 Break細分；按鍵閒置呼吸白燈）]・[靜音堂一號店 v0.10.21 正式版（地圖更新到測試版最新：正式版地圖由 v21 45件更新到測試版 v25 49件佈局原值（2026-12-23 15:21 使用者佈局逐項核對49/49，機台多縮至約scale1.5重新排位、隔音板14片、折疊桌5張、塑膠椅凳3張、洗手台x85.5 scale1.55 scaleX1.075/scaleY0.675、櫃台回y78.5 Yu站位py76.0板凳跟隨、路人與Yu對話站位對齊），37面牆與黃白燈光不變，入口自動門正式版保留（測試版移除未同步），測試版編輯器功能（整店面積調整/左側選單/模型載入切換）不進正式版；站位/圓屏/副螢幕/投幣/碰撞照新scale與拉伸計算，判定環不動；BUG按下Yu的聊天按鈕同時出現對話框和聊天泡泡：對話期間Yu/NPC頭上泡泡每幀關閉、泡泡計時與揮手計時分離、開啟對話清除泡泡計時，台詞只進對話框；Slide的軌跡是點下後一次淡入出現一整條（取代v0.10.20沿路徑逐段淡入）：整條軌跡同一alpha同時淡入、wifi整片一次淡入、不閃爍；音符縮小音符從圓心小圈位置出現（半徑約圓屏的10%）：出生半徑0.18R改0.10R、TAP半徑28改22/HOLD膠囊32改25/SLIDE起點星星同步縮小，平面擴散判定不動；BUG手機拿在手上的時候嘴巴不見了：握持點降低0.80改0.56、手機縮小、低頭再減半、滑手機curious表情全程每幀持有、Face材質polygonOffset拉前（嘴巴管線與身體表面齊平被吞）嘴巴可見；BUG副螢幕顯示的歌名不是現在在遊玩的歌曲：副螢幕逐邊解析歌曲（本機遊玩/遠端NPC重演/該邊選歌），歌名BPM長度音符數同步當前歌曲，選歌確認遊玩結算切換即更新；啟動畫面和轉場整合：待機邊副螢幕+圓屏attract循環（全機台共用各一支video texture、無待機邊暫停、webm優先mp4 fallback）、投幣開始切選歌遊玩UI遊玩中副螢幕照舊歌曲資訊、待機到選歌/結算到選歌透明轉場蓋滿切場景選歌到遊玩轉場不延遲判定、alpha不支援漸層wipe不黑底、attract影片時鐘多人未同步；投幣改這個音效miamiainsert.mp3：miamia每枚一次Yu按六道每下同音效可重疊預載其他機台不動、投滿一道只播miamiacredits.mp3不疊投幣音第1/2枚播投幣音Yu每下只播credits滿9未增加都不播扣道不播）]・[靜音堂一號店 v0.10.20 正式版（Tap是像內往外不是從後到前：TAP/HOLD/SLIDE起點平面由內往外擴散、大小形狀沿途固定全尺寸不做景深放大（Tap半徑固定28原4→28成長、到位光暈漸強移除、Hold尾端與膠囊同寬），判定/擴散曲線/判定環不動；Tap支援滑動感應：按住滑過TAP判定點在時間窗內命中、依經過時刻判檔、線段掃掠不重複觸發、與SLIDE/HOLD並行、靜止按住不自動觸發；手機是拿在手上不是在中間浮空：滑手機手機每幀貼合雙手掌中點隨手移動、雙手收攏握持；我在跟Yu對話的時候其他人不能跟他對話：Yu對話占用鎖多人同步、他人開啟提示Yu忙碌中、結束/斷線逾時釋放；主角跟NPC對話的時候不要出現聊天泡泡要直接出現在對話框裡：對話期間NPC/Yu台詞只進對話框頭上不冒泡、玩家聊天照舊；BUG按下Yu的聊天按鈕只會出現聊天泡泡：聊天台詞進對話框打字機可再聊一句/回選單；主角的小地圖光標根據朝向方向移動且光標有點大：光標依主角heading旋轉指示方向並縮小；Slide點下的時候從星星頭淡入軌跡不是閃爍：按壓後軌跡沿路徑平滑淡入展開、wifi扇形逐條淡入、星星脈衝閃爍移除）]・[靜音堂一號店 v0.10.19 正式版（滑手機表情消失修正：手機降低至胸腹高度縮小不擋臉、低頭角度減半、curious 表情持有整個滑手機活動不 3 秒到期；打mai距離又有點遠了而且面對上方音符手臂伸的不夠高不夠準確：站位 gap 1.00→0.80m、FP 相機前移距離 0.75→0.60、拍屏 IK 手臂沿長度軸伸長（上限 1.60 倍、粗細不變、每幀重置）使貓手貼準上方命中點不被手臂長 clamp；室內光擴散：點光距離 15→26 衰減 2.15→1.55、光池因子拉平、峰值降低、hemi 占比提高，黃白 4000K 色值不變；音符出現的距離修正（參考圖）：音符從約 0.18R 小圈出現往外擴散非圓心，TAP/HOLD 頭尾/SLIDE 起點星星一致，擴散曲線 p^1.60 連動，判定環/判定數值不動；maimai一開始可以選一人/雙人遊戲：如果一人遊戲另外一邊就不能玩—開局先選👤一人（E/按鈕）或👥雙人（F/按鈕），一人時另一邊鎖定不可投幣/開始、圓屏顯示🔒一人遊戲中另一邊不可玩、副螢幕標示模式，雙人兩邊可玩，多人同步模式，機台完全閒置後重置重選；副螢幕是顯示在螢幕的上方一邊一個：左右圓屏上方各一副螢幕，各顯示自己邊歌曲/達成率/連擊/進度，一人模式另一邊副螢幕顯示鎖定；Slide摸完後不是軌跡半透明而是直接消失：已清除段箭頭/底帶/星星拖尾直接消失不留半透明，未摸段明亮，wifi照舊逐條隱藏；給Yu的腳下加一張板凳：櫃台後木板凳（座面0.55m）Yu站板凳上露上半身，走出按道時板凳留櫃台後；對話框及對話選擇照設計圖：底部中央深色對話框（左頭像+名字+台詞打字機42字/秒、SPACE繼續）、右下1-4選項直式按鈕（編號/中文/英文小字/箭頭，hover藍框、pressed、disabled灰）、鍵盤1-4選擇，Yu與路人對話都套用）]・[靜音堂一號店 v0.10.18 正式版（燈光+v21地圖同步：室內黃白燈約4000K hemi0xffecd3/0xe4cfb5、點光0xffdfbc、燈板0xfff1dc、日間key0xffe4c5，保留日夜/光池、機台霓虹不動；v21地圖45件+37面牆照使用者原值、玻璃牆[[27,96.8,35,98]]入口35-49不變、WC1 gap5.1、櫃台y79.5 Yu站位py77路線對位、洗手台v21原值x85 scale1.65卡WC通道BFS不可達故最小調整x85.6 scale1.25保留拉伸；打了時候手臂動就好頭和身體不用動：miamia拍屏只動手臂IK、脊柱/頭/髖不前傾不搖晃，旁觀第三人稱同；路人在忙的時候不可以跟他互動：玩機台/洗手/上廁所/坐椅玩手機/和Yu說話/前往活動中不顯示提示按E無效，閒置才可互動；路人是到汽車旁消失：進出店消失出現點統一掀背車旁不用小綿羊；角色還是太大隻、Yu維持原樣其他2.5：玩家/路人貓 3.0→2.5m 等比全寬2.43m，名牌2.72m、聊天3.12m、相機6.0m/目標1.92m、眼高2.20m、miamia眼高1.75m、碰撞0.34m；Yu維持1.944m原樣）]・[靜音堂一號店 v0.10.17 正式版（人物縮小成3m：玩家/路人貓 3.4→3.0m 等比全寬2.92m，名牌3.22m、相機7.2m/目標2.30m、眼高2.65m、miamia眼高1.90m、碰撞0.41m、站位近0.06m；Yu維持1.944m；Yu按六道站機台正中間面向機台投幣孔右手按6下；miamia遊玩站位離螢幕拉遠gap1.00m、第一人稱相機距圓屏約1.86m、貓手仍搆得到；TAP/TOUCH速度改1.0/1.25/1.5…10.0步進0.25＋SONIC最高檔保存；路人離店走出自動門到停車區車旁才消失、進店從車旁出現走進）]・[靜音堂一號店 v0.10.16 正式版（選歌清單新增使用者上傳 DEMON\'S SHOT（Aiobahn +81/DEMONDICE、BPM126、first0、單難度13+、譜面設計どれすく、封面 bg.jpg、demo 預覽 60 秒起 16 秒）：譜含 EX/BREAK/花火 Cf・E5f/疑似 EACH 反引號/V 連鎖/同起點 */長 SLIDE（[256:59] 等）解析判定全支援，花火命中多彩放射爆裂、疑似 EACH +1ms 分開判定不黃；選曲預覽淡入淡出（使用者原話「選曲預覽要有淡入淡出」）：淡入 0.8 秒至 0.7、切歌/離開/開始淡出 0.6 秒交叉不硬切、demo 循環交叉淡接；旁觀效能優化（使用者原話「是在多人外面看遊戲畫面會卡」）：旁觀圓屏 1024→512、依距離降頻（<6m 30fps/<12m 15fps/<20m 7fps/遠 2fps）、副螢幕節流 2fps 且音符數改快取（舊版每幀深拷貝整張譜面重建是卡頓主因）、旁觀譜面依歌曲/難度重建，自己遊玩 2048 高清不降；效能優化：renderer high-performance＋renderScale 預設 1.0、相機碰撞快取＋包圍圓粗篩（等價）、Vector3/Color 重用、日夜節流 0.1 秒、互動提示節流 100ms（E 鍵即時判定不受影響）、?adaptive=1 自適應解析度 opt-in 預設關，不合併 GLB 不壓縮）]・[靜音堂一號店 v0.10.15 正式版（投幣 UI 簡化＋Yu 路線修正，使用者原話「直接顯示投幣按鈕（不顯示需幾枚 開始1道（不用寫最大限制幾道 Yu的行走路線有問題 一開始會直接穿過櫃檯 按完後會直接瞬移回去」：投幣按鈕只顯示「投幣」不顯示枚數/進度，開始按鈕「開始1道」不寫存道上限（上限邏輯保留、只顯示目前道數）；Yu 出櫃台先北走員工區、繞櫃台北端與牆間開口西出再 A* 到機台，按完原路步行繞回櫃台後原位不瞬移，路徑搜尋移除櫃台周邊碰撞豁免，多人鏡像滑行跟隨不跳變；路人尋路修正（使用者原話「路人的路線也怪怪的 會撞牆卡牆」）：A* 細格＋0.42m 邊距、平滑段逐點碰撞檢查、目標點移出碰撞盒、沿牆滑行、卡住重新尋路不跳路徑點不穿牆不瞬移；分數顯示三模式（使用者原話「設定中可以改分數顯示方式（1）0.0000%→101.0000%（2）101.0000%→0.0000%（3）無 分數主要看達成率 達成率以外的分數可刪」）：確認畫面設定三選一並保存，遊玩 HUD/副螢幕/旁觀只顯示達成率（累加/扣減/不顯示，結算顯示最終達成率），1000000 等分數顯示全刪；新貓換裝（使用者定案「可以，換進正式版（Yu也換新貓加衣服）」）：玩家/路人換 cat-v2.glb（1.75m、全寬1.704m、23骨、CatBody 染色臉部不染、Face 六表情 morph default/happy/surprised/curious/wink/shy），等比放大至身高3.4m（全寬3.31m）；Yu 換 cat-clerk-v2.glb（白貓＋頭髮眼鏡黑T長褲腕帶、六表情），等比至身高1.944m（全寬1.89m）；動作對位新骨架 UpperArm/LowerArm/Thigh/Shin/Chest，表情依互動/聊天/動作/說話切換；手臂不穿身體（使用者原話「再用動作的時候 手臂不要穿過身體」）：手臂下垂基準向外張開避開寬軀幹、Yu 同步、拍屏 IK 手肘外張、比心/跳舞/手機/洗手前臂內收幅度收斂）；投幣距離縮小（使用者原話「機台投幣的距離太大了」）：機台投幣/互動觸發距離距遊玩站位點 3.8m→1.6m，站到機台前近距離才顯示投幣按鈕）]・[靜音堂一號店 v0.10.14 正式版（投幣存道＋Yu 按六道，使用者原話「新增遊戲內容 投幣10*3=1道(機台最多可以存九道 店員新增對話選項 選項B:幫我按六道」：miamia 整台存道上限 9 道、10元x3=1道、任一邊開始扣 1 道玩 3 首、E 開始/F 或投幣鈕繼續存道、離開保留；Yu 互動改對話選單 A 聊天 B 幫我按六道，選機台後 Yu 走出櫃台 A* 繞行到機台中間、右手伸投幣孔每秒按 1 下共 6 下（音效、每下存道+1、滿 9 提前停）、走回櫃台；多人同步 Yu 位置/模式/按數與存道；路人貓行為排程：店外走進自動門、輪替玩機台（含真正玩 miamia：自備道投幣不扣玩家存道、選歌、圓屏實時重演＋貓手拍屏＋距離音樂、結算離開、不佔玩家邊）/洗手/上廁所（開關門不夾玩家）/和 Yu 說話（泡泡輪替）/坐椅凳玩手機（坐姿低頭＋發光手機），活動錯開不擠同一處，再走出店外；旁觀音樂：多人旁觀 miamia 依同步歌曲/進度在本機播同一首、音量依距機台衰減、雙邊混音、結束停止、需音訊解鎖；音符呈現照使用者參考影片方向對齊 MajdataPlay（影片抓取 429 無法存取）：中心誕生半徑環 3.5%、擴散曲線 p^1.60 加速、approach 1.25 秒/速度、TAP/HOLD/TOUCH/SLIDE 起點一致、SLIDE 箭頭間距 0.115 大小 34x44、星星拖尾間距 0.016、wifi 扇形淡入節奏照舊；判定環與五檔判定不變；身高：除店員 Yu 維持 1.944m 外，玩家貓與路人貓改 3.4m（等比 1.749 倍、手臂全寬 2.97m），名牌/相機/眼高/站位/碰撞半徑 0.46 同步調整；判定規格 maimai DX 五檔 CP/PERFECT/GREAT/GOOD/MISS ms 計算 A/B 保留：Tap/Hold CP±16.67 Perfect±50 Great±100 Good±150、EX 窗內 Perfect 級、Touch CP±150 Perfect±200 Great±250 Good±300 感應半徑保留、Slide 起點 CP±233.33 窗較寬結算依檢查點比例分檔、計分 CP 同 Perfect 權重 Tap/Touch1 Hold2 Slide3、GREAT 非 Break0.8x Break 依偏離 0.9/0.8、GOOD 非 Break0.5x Break0.4x、MISS 斷 Combo、BREAK bonus 滿分 1010000、判定字分 CP/PERFECT FAST/LATE 附 ms；計分達成率上限 101.0000%＝基礎 100＋Break 1、權重 Tap/Touch1 Hold2 Slide3 Break5、非 Break Great0.8 Good0.5、Break 基礎 Perfect5 HighGreat4 MidGreat3 LowGreat2.5 Good2、Break 分 CP1 HighPerfect0.75 LowPerfect0.5 Great0.4 Good0.3（無 Break 譜基礎 100% 無 bonus）、評級 SSS+100.5 SSS100 SS+99.5 SS99 S+98 S97 AAA94 AA90 A80 BBB75 BB70 B60 C50 D、結算達成率 4 位小數＋評級＋各判定數含 CP＋MaxCombo＋AP/AP+）]・[靜音堂一號店 v0.10.13 正式版（miamia XD 設定追加調判定 JUDGMENT TIMING A/B，使用者原話「設定追加 調判定」：確認畫面 TAP/TOUCH 速度同區追加 A（音/譜面同步，FAST 多往 -、LATE 多往 +，譜面時間軸與音符呈現整體平移）與 B（目壓/判定手感，只移判定中心不動音樂與音符），顯示 -5.0~+5.0 步進 0.1、1.0=20ms（範圍 ±100ms）、localStorage 保存預設 0、附重置；FAST/LATE 顯示反映調整後偏移並附 ms；判定環不動）]・[靜音堂一號店 v0.10.12 正式版（選歌清單新增使用者上傳 114.zip：Space Harrier Main Theme [Reborn]（佐野 信義、BPM125、first=0、115.5秒、demo_seek59/len16、四難度 lv6.0/8.3/11.7/13.6、封面 bg.png、確認畫面選難度預設最高/保存上次＋速度設定、預覽 demo 段、BREAK 橘色呈現＋判定計分 bonus 到 1010000、結算 BREAK 計數；測試譜保留、1道3首照舊）；互動：每隻路人貓可互動（走近 E/觸控按鈕、停下轉向玩家揮手跳一下＋頭上隨機台詞）、塑膠椅凳 3 張可坐（坐姿對位、E/移動起身、多人同步坐姿）、洗手台 2 座可洗手（站前雙手搓洗＋水花水聲幾秒）、店員 Yu 可互動（揮手＋歡迎光臨等隨機台詞、可重複）；DDR（dance dance evolution）與太鼓（大鼓の達入）比照 miamia 左右分邊（使用者原話「DDR和太鼓都跟MAI一樣控制器是分成左右兩邊的」）：站哪邊投哪邊、只亮該邊螢幕半邊、兩人可同時玩不同邊、結束只重置該邊、多人同步帶邊別、站位對應該邊踏板/鼓位；主角換路人貓（使用者原話「主角也是路人貓 但是和路人一樣身體顏色會變化」確認「每位玩家隨機一種顏色」）：catnanora.glb 未壓縮 250KB/1,062 三角、全寬 1.70m 高 1.944m 深 0.806m、22 骨伸長手、原尺寸不放大（取代 2.50m 關節人偶，mannequin.glb 移出套件）；每位玩家進房抽一種身體顏色房內固定、多人封包同步顏色、材質乘色染身體（臉部深色貼圖乘色後仍深色）、遠端同模型同色，貓店員維持白色；路人貓 NPC 4 隻店裡走動/待機、每隻隨機色（種子固定各端一致）、不擋動線，電腦 solo 遊玩一併移除結束恢復；動作對位貓骨架（Apperarm/Arm/Hand、Upperleg/Leg/Reg、Spine/chest/Head）idle/walk/run/jump/動作選單/機台遊玩/騎乘程序驅動，T-pose 手臂先瞄準放下，miamia 拍屏 IK 以貓手末端貼命中點、第一人稱手臂同玩家顏色；尺寸調整：名牌 2.72→2.14m、聊天 3.12→2.54m、相機目標高 1.85→1.55m、預設距離 7.0→5.6m、第一人稱眼高 2.20→1.72m，碰撞半徑維持 0.40m、遊玩站位不變（貓手長搆得到）；貓店員就是 Yu（使用者定案）：櫃台後站貓店員、名牌顯示 Yu（玩家名牌風格）照舊待機揮手；貓店員 NPC 進正式版站櫃台 進正式版站櫃台（使用者原話「可以，貓店員進正式版站櫃台」）：cat-clerk.glb 未壓縮、全寬 1.70m 高 1.944m 深 0.862m、22 骨無 clips，固定站在實木櫃台後員工區面向顧客（入口側），各端同位置不需同步；待機程序動作呼吸/輕晃/每 12 秒揮手一次（Date.now 相位各端一致），手臂以骨架瞄準放下不 T-pose；不加碰撞不擋動線、不互動；電腦 solo 遊玩移除模型時一併隱藏、結束恢復，手機全螢幕照舊全場景不渲染；載入失敗地圖內顯示不放替代模型）]・[靜音堂一號店 v0.10.11 正式版（修正 TOUCH HOLD 與 wifi slide skin 樣式，語意對照 MajdataPlay TouchHoldDrop/WifiDrop 與 prefab：touchhold_0–3 是四扇（紅 NE／黃 SE／綠 SW／青 NW）非進度階段，接近時四扇收攏到位填滿菱形四象限，按住顯示 touchhold_border、放開 touchhold_off，菱形以自頂順時針 radial mask 依持有進度揭示；wifi_0–10 是 11 個 bar 依 Slide_Wifi prefab 位置疊成的扇形（水平翻轉、100px/u、依起點 lane 旋轉），非單臂動畫幀，清除時 bar 依序隱藏，星星改三顆直飛三個終點 lane；TOUCH 判定放寬（使用者原話「touch的判定要變寬」：TOUCH/TOUCH HOLD 頭 Perfect 50→100ms、Great 100→180ms、Good 180→260ms（早打上限 180ms）、感應半徑 0.42→0.52（最近感應區優先不誤判相鄰）、TOUCH HOLD 按住半徑同步 0.52、放開寬限 150→250ms、尾端 Perfect 持有比例 90%→85%；TAP/HOLD/SLIDE 窗不變）；電腦遊玩只剩 miamia 機台（使用者原話「電腦遊玩時 把除了maimai以外的所有模型移除 不然好卡 遊戲結束再移回來」：電腦第一/三人稱遊玩期間只渲染正在玩的機台＋圓屏/副螢幕＋玩家角色＋腕端手臂，其餘模型不渲染不卸載、結束恢復、多人封包照常；手機平板照舊全場景不渲染）；判定環不動）]・[靜音堂一號店 v0.10.10 正式版（行動裝置五指觸控：pointerId 逐指追蹤判定/HOLD/SLIDE 並行、手掌同步前兩指其餘只判定、放單指不影響其他；關節人偶最終版無手掌無腕環前臂全灰圓潤、腕端貼屏；miamia XD 音符樣式換使用者提供 Skins.zip skin 圖檔：TOUCH 三角/border/point/just、TOUCH HOLD 階段三角+菱形 border/off、SLIDE 軌跡箭頭、星星 each/break/double/ex、w 扇形 wifi_0-10 依展開切換；TAP/HOLD 無 skin 維持向量；判定/譜面/判定環不動）]・[靜音堂一號店 v0.10.9 正式版（miamia XD TOUCH/SLIDE 樣式重做＋畫面精簡（移除遊玩背景格網、圓心 READY/倒數/連擊大字與圓屏底部曲名，連擊移左側 HUD、歌曲資訊移右側，提示精簡）：TOUCH 藍三角對角收攏到位、TOUCH HOLD 三角+中央圓環形進度按住填滿發光/放開變暗、SLIDE 連續雙 chevron 軌跡指向行進方向已清除淡出、星星滑動拖尾、TAP/HOLD/EACH 一致；判定/譜面/判定環不動；碰撞 OBB 預計算+包圍圓粗篩、?nocollide=1 關模型碰撞+FPS overlay；玩家角色換關節人偶 mannequin（1.70m 縮放至 2.50m、無 clips 程序動作、黑手掌貼屏））]・[靜音堂一號店 v0.10.8 正式版（miamia XD 畫面高清＋1道3首選歌：圓屏 512→2048、副螢幕/投幣畫面 x2、全螢幕 DPR 上限 3、判定環同位置向量重繪、投滿幣=1道可玩3首、選歌→確認（TAP/TOUCH 速度可調保存）→遊玩→結算回選歌、離開保留剩餘首數（中途棄歌扣1首）、V 切換第一/三人稱（走動與遊玩皆可，觸控有視角按鈕）、鍵盤 9P;.,JU8 對應 1–8 號按鈕（按住 HOLD、多鍵 EACH、手掌動作與旁觀同步））]・[靜音堂一號店 v0.10.7 正式版（miamia XD simai HOLD/SLIDE 第一期）] 打掉重做：舊遊玩引擎/程序生成譜/舊曲整套丟棄不切回，判定環 outline 原圖不旋轉不動；測試譜面 CRIMSON OVERDRIVE 前段（BPM 200、offset 0.25s、124 拍約 37 秒、低密度依序展示 TAP 八方向/EACH/HOLD/TOUCH A–E/TOUCH HOLD/SLIDE 全形狀/連鎖/同起點多 SLIDE，正式譜等布蕾德）；玩法程式碼移植自 MajdataPlay（GPL-3.0，附 LICENSE 與 NOTICE 出處；< > 上下半規則與 p/pp 逆時針、q/qq 順時針照 SimaiSlideTranslator 對照修正）SimaiParser/ChartModel/AudioClock/InputPanel/NoteRenderer/JudgeEngine/ScoreResult/SpectateSync；simai 解析器支援 BPM/分割/EACH/同起點*/連鎖/SLIDE 全形狀 - ^ < > v s z p q pp qq V w/TOUCH A-E 感應區，錯誤回報行列；pointer 按住/移動/放開追蹤手綁定不換手、手掌跟著滑、旁觀逐手同步+骨架 IK 手掌貼屏滑動；HOLD/TOUCH HOLD 頭尾各一單位、持有比例 ≥90% Perfect/150ms 放開寬限，SLIDE 1 拍タメ+檢查點依序清除比例結算；BREAK/EX/花火修飾第二期未做・[靜音堂一號店 v0.10.6 正式版（旁觀者手掌貼螢幕同步排查修正；手機平板遊玩移除模型；洗手台與碰撞調整）] 旁觀者手掌可見性排查：舊版只用固定角度 swing 上臂、手掌停在半空且雙手同時拍互相覆寫；改為每隻手獨立同步狀態（handSide+u/v+命中世界座標，即時封包+10Hz 狀態、seq 逐手去重），旁觀端以 UpperArm/LowerArm/Hand 骨架兩骨 IK 把手掌（掌面貼圓屏平面、指尖朝上）送到命中點並停留，待命雙掌懸停圓屏下角，命中光圈同步且不被手掌遮擋，角色 mesh frustumCulled=false 不被機台裁切・手機/平板全螢幕遊玩期間移除所有 3D 模型渲染（scene 隱藏+停渲染/動畫，GLB 不卸載、多人封包照常，旁觀者仍看得到實時畫面與手掌），結束/離開即恢復場景，電腦版第一人稱不移除・洗手台 scale 1.65→1.25 並往東貼牆、角色碰撞半徑 0.46→0.40m，修 WC 通道卡住・ 修復外面的人看不到實時遊戲畫面與手臂：狀態封包新增歌曲進度/狀態/分數/連擊，旁觀端本地重建同一譜面在該邊圓屏實時重演音符擴散/判定環/連擊（每包重新錨定進度），拍擊同步手別/目標位置並在旁觀圓屏出命中效果、遠端手臂伸向實際拍擊點（含交叉），手機全螢幕遊玩同樣同步・ 平板/手機觸控裝置 miamia XD 開始遊玩直接全螢幕輸出遊戲畫面（圓屏判定環最大正方形置中鋪滿、背景填滿，音符/Touch/判定字/連擊/分數/進度都在全螢幕畫面，雙手觸控整圈感應，結束按鈕保留，結算全螢幕，離開回第三人稱；電腦版維持第一人稱 3D）・ 歌曲資訊顯示在 miamia XD 上方副螢幕（貼合 GLB 黑色上帶中央：曲名舊曲、BPM 142、長度、音符數，投幣亮屏顯示、遊玩中進度/分數/連擊更新、結束顯示 RESULT、熄滅隱藏）・角色身高改 2.50 公尺（碰撞半徑 0.46、名牌 2.72、相機距離 7.0/目標高 1.85、第一人稱眼高 2.20、遊玩站位間距加大、汽車座位略降，多人遠端同高；天花板 4m 內、WC 門洞可過）・ miamia XD 改感應方式：移除左半左手/右半右手限制，左右手都可以點整圈螢幕任何位置，單點由較近/閒置的手伸過去拍、多點觸控兩手同時各拍一點不衝突（忙碌的手不重複接同時點擊、必要時交叉），連點不卡手回待命，判定邏輯/窗口/譜面/使用者判定環不變，多人同步拍擊帶手別照舊・ miamia XD 遊玩按照使用者判定環重造（outline 原圖方向不旋轉、量測環半徑 480/980 與 8 小圓點角度 22.5+45k 度，lane/音符軌道/Tap 判定扇區/命中閃爍全對齊小圓點，譜面 lane 編號不變只改角度映射）・角色身高 2.50 公尺・店面外觀外殼罩上店面（立體發光招牌、透明玻璃看室內、前庭平台）・miamia XD 遊玩畫面參考 MajdataPlay 呈現（粉紅空心 Tap 環、雙押黃色、Touch 四三角收攏、中心連擊、FAST/LATE）・miamia XD 一首歌原型（原創舊曲、Tap 八方向＋Touch 音符、Perfect/Great/Good/Miss 判定與結算）・ 更新 v20 地圖（45 件佈局：原機台與 12 片隔音板＋4 電腦工作站、3 塑膠椅凳、3 折疊桌、2 浴室洗手台、拉伸實木櫃台，長椅與舊 PC 桌移除；37 面新牆、玻璃牆、WC2 門位移）・ miamia XD 左右邊分開遊玩（一人一邊圓屏、各自投幣/站位/第一人稱、可雙人同玩、同邊有人提示換邊）・miamia XD 第一人稱點擊遊玩（左右手都可以點整圈螢幕拍打、命中光圈、多人同步拍擊帶手別）・廁所門模型進正式版（WC1/WC2 按鈕開關不自動、多人同步）・遊戲畫面貼合機台螢幕（逐台量 GLB 螢幕位置，miamia XD 雙圓屏）・機台投幣系統（10元×3、chubeat×2、SDVX×4，投滿螢幕亮起遊戲畫面＋開始遊玩按鈕）・室內提亮約三四成・室內光照貼近實景照片（暗暖灰、棋盤天花、燈板光池）・DDE/dancewalk 踏板可走上去・Minecraft 風名牌・修遊玩後卡在模型・掀背車與小綿羊模型・控制器對位遊玩動作・時間簡化（無暫停/加速）・公開房 UI 與時間在全螢幕地圖・日夜循環・載具可開進店裡・玩家角色 Q版連帽衫 2.50 公尺（GLB clips：idle/walk/run/jump/揮手/比心/轉圈/跳舞/鞠躬/坐下，67 程序動作）');
 })();
 </script>
 </body>
