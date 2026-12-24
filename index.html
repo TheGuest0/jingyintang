@@ -81,7 +81,6 @@
   /* touch devices: fullscreen 2D game output (v0.10.5) */
   #maiFull{position:fixed;inset:0;width:100%;height:100%;z-index:20;display:none;touch-action:none;background:#0a0618}
   body.maiTouchFull #maiFull{display:block}
-  body.maiTouchFull #maiResultCard{width:min(92vw,600px);box-sizing:border-box}
   body.maiTouchFull #maiJudge{top:6%}
   body.maiTouchFull #maiFastLate{top:calc(6% + 48px)}
   /* maimai one-song prototype (v0.10, presentation v0.10.1):
@@ -99,14 +98,62 @@
   @keyframes maiJudgePop{0%{transform:translateX(-50%) scale(1.45)}100%{transform:translateX(-50%) scale(1)}}
   #maiFastLate{position:fixed;z-index:21;left:50%;top:calc(15% + 48px);transform:translateX(-50%);font-size:15px;font-weight:900;letter-spacing:4px;text-shadow:0 2px 8px rgba(0,0,0,.85);pointer-events:none;opacity:0}
   #maiCount{position:fixed;z-index:21;left:50%;top:38%;transform:translate(-50%,-50%);font-size:96px;font-weight:900;color:#fff;text-shadow:0 6px 30px rgba(255,95,168,.85);pointer-events:none;display:none}
+  /* v0.10.29 result redo (user 結算介面參考, layout only,
+     own CSS/SVG art): round card, sky+rainbow top, green
+     field, simple page default / detail page toggle */
   #maiResult{position:fixed;z-index:24;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,8,18,.45)}
-  #maiResultCard{background:rgba(10,14,36,.94);border:2px solid rgba(255,143,216,.75);border-radius:22px;padding:26px 44px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.65);max-width:88vw}
-  #maiResTitle{font-size:15px;font-weight:800;color:#ffd7ec;letter-spacing:2px}
-  #maiResGrade{font-size:96px;font-weight:900;color:#ffd23e;line-height:1.05;text-shadow:0 6px 28px rgba(255,210,62,.55)}
-  #maiResScore{font-size:36px;font-weight:900;letter-spacing:3px;font-variant-numeric:tabular-nums}
-  #maiResMeta{font-size:16px;font-weight:800;color:#cfe6ff;margin:6px 0}
-  #maiResCounts{font-size:14px;font-weight:700;color:#ffe3f2;margin-bottom:18px}
-  #maiResLeave{min-height:48px;padding:11px 34px;border-radius:999px;border:1.5px solid rgba(140,220,255,.8);background:rgba(8,20,34,.95);color:#dff3ff;font-size:17px;font-weight:900;cursor:pointer;font-family:inherit}
+  #maiResultCard{position:relative;width:min(96vw,96vh,760px);aspect-ratio:1;border-radius:50%;overflow:hidden;box-sizing:border-box;color:#fff;font-family:inherit;box-shadow:0 18px 60px rgba(0,0,0,.65);background:linear-gradient(180deg,#3db9f2 0 27%,#67c93e 27.2% 100%)}
+  body.maiTouchFull #maiResultCard{width:min(100vw,100vh)}
+  .resSky{position:absolute;inset:0 0 auto 0;height:29%;background:radial-gradient(circle at 50% 118%,transparent 52%,#8e5bd6 52.5% 55%,#3f8fe0 55.5% 58%,#39c26d 58.5% 61%,#ffd23e 61.5% 64%,#ff8c1a 64.5% 67%,#ff4d5e 67.5% 70%,transparent 70.5%),linear-gradient(180deg,#2ea9ec,#9fe3ff)}
+  .resInner{position:relative;height:100%;padding:4.5% 8.5% 6%;box-sizing:border-box;text-align:center}
+  #maiResTrack{font-size:2.6vmin;font-weight:900;letter-spacing:2px;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+  #maiResClear{font-size:10.5vmin;font-weight:900;line-height:1.02;letter-spacing:1px}
+  #maiResClear span{text-shadow:.35vmin .35vmin 0 #fff,-.2vmin -.2vmin 0 #fff,.2vmin -.2vmin 0 #fff,-.2vmin .2vmin 0 #fff,0 .7vmin 0 rgba(0,0,0,.18)}
+  #maiResClear.not span{color:#4a6b8c}
+  .resSongRow{display:flex;gap:2.5%;align-items:stretch;margin-top:1%}
+  #maiResCover{width:17%;aspect-ratio:1;border:.7vmin solid #a05cff;border-radius:1.6vmin;background:#fff;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;font-size:7vmin;color:#ff9ad5;box-sizing:border-box}
+  #maiResCover img{width:100%;height:100%;object-fit:cover;display:block}
+  .resSongMain{flex:1;min-width:0}
+  #maiResDiffBar{display:flex;justify-content:space-between;align-items:center;background:#a05cff;border-radius:1.4vmin 1.4vmin 0 0;padding:.4vmin 2.2vmin;font-weight:900;font-size:3.4vmin}
+  #maiResLv{font-size:4.2vmin}
+  #maiResTitle{background:#2a2d35;border-radius:0 0 1.4vmin 1.4vmin;padding:1vmin 1.5vmin;font-size:3.1vmin;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .resAccRow{margin-top:2.2%}
+  .resAccTop{display:flex;align-items:center;gap:3%}
+  #maiResAccLabel{background:#1d9e75;border-radius:0 999px 999px 0;padding:.5vmin 2.4vmin .5vmin 1vmin;font-size:2.5vmin;font-weight:900;letter-spacing:1px;margin-left:-4%}
+  #maiResBest{background:#fff;color:#2477e0;border-radius:999px;padding:.6vmin 2.2vmin;font-size:2.05vmin;white-space:nowrap;font-weight:900;font-variant-numeric:tabular-nums}
+  #maiResBest b{color:#ff5b3a}
+  #maiResNewRec{color:#ff7a1a;font-size:2vmin;white-space:nowrap;font-weight:900;letter-spacing:1px}
+  .resAccMain{display:flex;align-items:center;justify-content:center;gap:4%}
+  #maiResScore{font-size:9.2vmin;font-weight:900;color:#ff8c3a;line-height:1.05;font-variant-numeric:tabular-nums;text-shadow:.35vmin .35vmin 0 #fff,-.25vmin -.25vmin 0 #fff,.25vmin -.25vmin 0 #fff,-.25vmin .25vmin 0 #fff,0 .8vmin 0 rgba(160,40,0,.35)}
+  #maiResGrade{font-size:10vmin;font-weight:900;color:#ff6a4d;line-height:1;text-shadow:.45vmin .45vmin 0 #c62f1d,-.25vmin -.25vmin 0 #fff,.25vmin -.25vmin 0 #fff,-.25vmin .25vmin 0 #fff}
+  #maiResFc{background:#ffd23e;color:#7a4a00;border:.45vmin solid #fff;border-radius:999px;padding:.4vmin 1.8vmin;font-size:2.8vmin;font-weight:900;display:none}
+  .resPage{position:relative;height:36%;margin-top:3%}
+  #maiResSimple{display:flex;align-items:center}
+  .resCatWrap{width:36%;text-align:center}
+  #maiResBubble{background:#fff;color:#3a4a8c;border-radius:999px;padding:1vmin 2vmin;font-size:2.7vmin;font-weight:800;display:inline-block;position:relative;margin-bottom:1vmin}
+  #maiResBubble:after{content:'';position:absolute;left:55%;bottom:-1.6vmin;border:1vmin solid transparent;border-top-color:#fff;border-bottom:0}
+  .resCat{width:62%;height:auto}
+  .resComboWrap{width:34%;text-align:center}
+  #maiResComboCircle{width:17vmin;height:17vmin;margin:0 auto;border:1.1vmin solid #5fd34a;border-radius:50%;background:#fff;color:#3fae2a;display:flex;align-items:center;justify-content:center;font-size:6vmin;font-weight:900;box-sizing:border-box}
+  .resComboLabel{display:inline-block;background:#fff;color:#3fae2a;border-radius:999px;padding:.4vmin 2.2vmin;font-size:2.5vmin;font-weight:900;margin-top:1vmin}
+  #maiResToggle{position:absolute;right:1%;top:26%;background:#fff;border:.55vmin solid #7ec8f5;color:#1d8fe0;border-radius:999px;padding:1vmin 3vmin;font-size:3vmin;font-weight:900;cursor:pointer;font-family:inherit;z-index:3}
+  #maiResDetail{display:none;background:rgba(240,246,252,.96);border-radius:2.5vmin;margin:-1% 0 0;padding:2% 3.5%;box-sizing:border-box;color:#334;text-align:left}
+  .resDetailFlex{display:flex;gap:3%;align-items:center}
+  .resJudgeTable{width:33%;flex:none}
+  .resJudgeRow{display:flex;justify-content:space-between;align-items:center;margin:.4vmin 0;font-variant-numeric:tabular-nums}
+  .resJudgeTag{color:#fff;font-size:1.75vmin;white-space:nowrap;font-weight:900;border-radius:.7vmin;padding:.35vmin 1vmin;letter-spacing:.5px}
+  .resJudgeNum{background:#fff;border:.3vmin solid #cfd9e6;border-radius:.7vmin;min-width:5.5vmin;text-align:center;font-size:2.4vmin;font-weight:800}
+  .resBars{flex:1;min-width:0}
+  .resBarRow{display:flex;align-items:center;gap:1vmin;margin:.7vmin 0}
+  .resBarLabel{width:8.5vmin;font-size:2.3vmin;font-weight:900;color:#5a6b8c}
+  .resBar{flex:1;height:2.3vmin;background:#e3eaf3;border-radius:.6vmin;overflow:hidden;display:flex}
+  .resBar i{display:block;height:100%}
+  .resBarTotal{width:5vmin;text-align:right;font-size:2.4vmin;font-weight:800;font-variant-numeric:tabular-nums}
+  .resBadge{width:13%;flex:none;text-align:center;margin-right:13%}
+  .resBadge .resCat{width:100%;background:#fff;border:.6vmin solid #9fd8e8;border-radius:50%;padding:6%;box-sizing:border-box}
+  #maiResComboLine{margin-top:1vmin;font-size:2.3vmin;white-space:nowrap;font-weight:900;color:#3fae2a}
+  #maiResComboLine b{background:#2a2d35;color:#fff;border-radius:.8vmin;padding:.4vmin 2vmin;font-variant-numeric:tabular-nums}
+  #maiResLeave{position:absolute;right:13.5%;bottom:8.5%;transform:rotate(-16deg);background:#ff7a1a;color:#fff;border:.55vmin solid #e85d04;border-radius:1.6vmin;padding:1.4vmin 4.2vmin;font-size:3.4vmin;font-weight:900;cursor:pointer;font-family:inherit;z-index:3;box-shadow:0 .8vmin 0 rgba(0,0,0,.2)}
   @keyframes coinFly{0%{opacity:1;transform:translateX(-50%) translateY(26px) scale(1.25) rotateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(-96px) scale(.55) rotateY(540deg)}}
   /* v0.10.8: 1 credit = 3 songs; select -> confirm(+settings) */
   #maiTrans{position:fixed;inset:0;width:100%;height:100%;z-index:25;pointer-events:none;display:none}
@@ -268,14 +315,27 @@
 <div id="maiSongInfo">miamia XD<br>CRIMSON OVERDRIVE（測試譜面）<br>BPM 200</div>
 <div id="maiJudge"></div><div id="maiFastLate"></div>
 <div id="maiCount"></div>
-<div id="maiResult"><div id="maiResultCard">
-<div id="maiResTitle">miamia XD ・ CRIMSON OVERDRIVE（測試譜面）・ RESULT</div>
-<div id="maiResGrade">S</div>
-<div id="maiResScore">100.0000%</div>
-<div id="maiResMeta">達成率　最大連擊 <span id="maiResCombo">0</span></div>
-<div id="maiResCounts"></div>
-<button id="maiResLeave" type="button">離開（E）</button>
+<div id="maiResult"><div id="maiResultCard"><div class="resSky"></div><div class="resInner">
+<div id="maiResTrack">TRACK 01</div>
+<div id="maiResClear"></div>
+<div class="resSongRow"><div id="maiResCover">♪</div><div class="resSongMain">
+<div id="maiResDiffBar"><span id="maiResDiffName">MASTER</span><span id="maiResLv">Lv 11+</span></div>
+<div id="maiResTitle">CRIMSON OVERDRIVE（測試譜面）</div>
 </div></div>
+<div class="resAccRow"><div class="resAccTop"><span id="maiResAccLabel">ACHIEVEMENT</span><span id="maiResBest"></span><span id="maiResNewRec"></span></div>
+<div class="resAccMain"><span id="maiResScore">100.0000%</span><span id="maiResGrade">S</span><span id="maiResFc"></span></div></div>
+<div class="resPage">
+<div id="maiResSimple"><div class="resCatWrap"><div id="maiResBubble">幹得不錯哦♪</div><br><svg class="resCat" viewBox="0 0 120 120" aria-label="白貓"><path d="M28 38 L36 14 L52 30 M92 38 L84 14 L68 30" fill="#fff" stroke="#d8e2ee" stroke-width="4" stroke-linejoin="round"/><ellipse cx="60" cy="82" rx="30" ry="26" fill="#fff" stroke="#d8e2ee" stroke-width="4"/><circle cx="60" cy="52" r="34" fill="#fff" stroke="#d8e2ee" stroke-width="4"/><circle cx="47" cy="50" r="4" fill="#334"/><circle cx="73" cy="50" r="4" fill="#334"/><path d="M54 60 Q60 66 66 60" fill="none" stroke="#334" stroke-width="3.5" stroke-linecap="round"/><circle cx="38" cy="60" r="6" fill="#ffd3e2"/><circle cx="82" cy="60" r="6" fill="#ffd3e2"/><path d="M28 78 Q12 70 16 54 M92 78 Q108 70 104 54" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M88 100 Q108 104 104 88" fill="none" stroke="#d8e2ee" stroke-width="5" stroke-linecap="round"/></svg></div>
+<div class="resComboWrap"><div id="maiResComboCircle">0</div><span class="resComboLabel">MAX COMBO</span></div></div>
+<div id="maiResDetail"><div class="resDetailFlex">
+<div class="resJudgeTable" id="maiResJudgeTable"></div>
+<div class="resBars" id="maiResBars"></div>
+<div class="resBadge"><svg class="resCat" viewBox="0 0 120 120" aria-label="白貓"><path d="M28 38 L36 14 L52 30 M92 38 L84 14 L68 30" fill="#fff" stroke="#d8e2ee" stroke-width="4" stroke-linejoin="round"/><ellipse cx="60" cy="82" rx="30" ry="26" fill="#fff" stroke="#d8e2ee" stroke-width="4"/><circle cx="60" cy="52" r="34" fill="#fff" stroke="#d8e2ee" stroke-width="4"/><circle cx="47" cy="50" r="4" fill="#334"/><circle cx="73" cy="50" r="4" fill="#334"/><path d="M54 60 Q60 66 66 60" fill="none" stroke="#334" stroke-width="3.5" stroke-linecap="round"/><circle cx="38" cy="60" r="6" fill="#ffd3e2"/><circle cx="82" cy="60" r="6" fill="#ffd3e2"/><path d="M28 78 Q12 70 16 54 M92 78 Q108 70 104 54" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/><path d="M88 100 Q108 104 104 88" fill="none" stroke="#d8e2ee" stroke-width="5" stroke-linecap="round"/></svg></div>
+</div><div id="maiResComboLine"></div></div>
+<button id="maiResToggle" type="button">詳細</button>
+</div>
+<button id="maiResLeave" type="button">下一步</button>
+</div></div></div>
 <div id="maiMenu"><div id="maiMenuCard">
 <div id="maiMenuTitle">選歌</div>
 <div id="maiMenuCredit"></div>
@@ -4157,14 +4217,14 @@ var COIN_PRICE={chubeat:2,sdvx:4};
 function coinPrice(o){
   var t=PLAY_TYPES[o.model];return COIN_PRICE[t]||3;}
 var coinAudio=null;
-function coinTone(f,t0,dur){
+function coinTone(f,t0,dur,vol){
   try{
     if(!coinAudio)coinAudio=new (window.AudioContext||
       window.webkitAudioContext)();
     if(coinAudio.state==='suspended')coinAudio.resume();
     var o=coinAudio.createOscillator(),g=coinAudio.createGain();
     o.type='square';o.frequency.value=f;
-    g.gain.setValueAtTime(0.06,coinAudio.currentTime+t0);
+    g.gain.setValueAtTime(0.06*(vol==null?1:vol),coinAudio.currentTime+t0);
     g.gain.exponentialRampToValueAtTime(0.0001,
       coinAudio.currentTime+t0+dur);
     o.connect(g);g.connect(coinAudio.destination);
@@ -4172,10 +4232,11 @@ function coinTone(f,t0,dur){
     o.stop(coinAudio.currentTime+t0+dur+0.02);
   }catch(e){}
 }
-function coinSound(full){
-  coinTone(1568,0,0.09);coinTone(2093,0.07,0.16);
-  if(full){coinTone(1319,0.18,0.12);coinTone(1760,0.30,0.12);
-    coinTone(2637,0.42,0.28);}
+function coinSound(full,o){
+  var v=(typeof cabDuckGain==='function')?cabDuckGain(o):1;
+  coinTone(1568,0,0.09,v);coinTone(2093,0.07,0.16,v);
+  if(full){coinTone(1319,0.18,0.12,v);coinTone(1760,0.30,0.12,v);
+    coinTone(2637,0.42,0.28,v);}
 }
 /* v0.10.21 user: 投幣改這個音效 (miamiainsert.mp3) -- miamia
    coin insert only, once per coin; Yu press-six uses the same
@@ -4199,12 +4260,24 @@ function maiCabGain(o){
   if(!o||typeof player==='undefined')return 1;
   return maiDistGain(distM(player.px,player.py,o.px,o.py));
 }
+/* v0.10.29 user定案「採用，其他機台幾乎靜音」(布蕾德耳機
+   模擬實測): while the player is playing any cabinet
+   (miamia or other), their own cabinet stays normal and
+   every other cabinet's song/sfx drops to 3% (x0.03) on
+   top of distance gain; leaving restores 2m-full/10m-
+   silent distance attenuation. Continuous sources fade
+   via setTargetAtTime in maiSpecUpdate. */
+var CAB_DUCK=0.03;
+function cabDuckGain(o){
+  return (typeof playing!=='undefined'&&playing&&playing.o&&
+    o&&o!==playing.o)?CAB_DUCK:1;
+}
 function maiCoinSound(o){
   maiCoinPlays++;
   try{
     if(!maiCoinAudio)return;
     var a=maiCoinAudio.cloneNode();
-    a.volume=0.55*maiCabGain(o);
+    a.volume=0.55*maiCabGain(o)*cabDuckGain(o);
     var pr=a.play();if(pr&&pr.catch)pr.catch(function(){});
   }catch(e){}
 }
@@ -4229,7 +4302,7 @@ function maiCreditsSound(o){
   maiCreditsPlays++;
   try{if(!maiCreditsAudio)return;
     var a=maiCreditsAudio.cloneNode();
-    a.volume=0.55*maiCabGain(o);
+    a.volume=0.55*maiCabGain(o)*cabDuckGain(o);
     var pr=a.play();if(pr&&pr.catch)pr.catch(function(){});
   }catch(e){}}
 function maiAddBank(o,n){
@@ -4263,7 +4336,7 @@ function insertCoin(o,side){
     st.coins=Math.min(price,(st.coins||0)+1);
     st.owner='self';
     if(st.coins>=price&&!st.ready)st.ready=true;
-    coinSound(st.ready);coinFlyAnim();
+    coinSound(st.ready,o);coinFlyAnim();
     refreshCoinScreen(o);updateRidePrompt();
     if(typeof mpPublish==='function')mpPublish(mpStatePayload());
     return;
@@ -4272,7 +4345,7 @@ function insertCoin(o,side){
   o.coins=Math.min(price,(o.coins||0)+1);
   o.coinOwner='self';
   if(o.coins>=price)o.ready=true;
-  coinSound(o.ready);coinFlyAnim();
+  coinSound(o.ready,o);coinFlyAnim();
   refreshCoinScreen(o);updateRidePrompt();
   if(typeof mpPublish==='function')mpPublish(mpStatePayload());
 }
@@ -4799,7 +4872,7 @@ function refreshCoinScreen(o){
       maiSubEnsure(o);maiSubDraw(o);maiBootUpdate();}
   }
 }
-/* v0.10.28 user: 燈效還是到拔掉好了 -- miamia cabinet
+/* v0.10.29 user: 燈效還是到拔掉好了 -- miamia cabinet
    lighting removed entirely (canopy strip, side RGB,
    console LED, sub/disc frames, button-centre dots
    incl. idle breathing / TAP cyan / HOLD gold /
@@ -4888,6 +4961,59 @@ function maiCoverImg(song){
    difficulty name + LV badge, black title bar, ACHIEVEMENT
    label + black box with big 4-decimal achievement, live.
    Each side shows its own song; score modes unchanged. */
+
+/* v0.10.29 sub-screen result (user 副螢幕參考, layout only):
+   judgement table TAP/HOLD/SLIDE/TOUCH/BREAK x CP/P/GREAT/
+   GOOD/MISS in colour, FAST/LATE cloud plate at right.
+   Each side shows its own side's real counts. */
+function maiSubResultDraw(g,s){
+  var W=704,H=280;
+  var sky=g.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#35b6f2');sky.addColorStop(0.72,'#aee7ff');
+  sky.addColorStop(0.73,'#57c84b');sky.addColorStop(1,'#3da832');
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);
+    g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);
+    g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+  g.fillStyle='rgba(255,255,255,.96)';rr(10,10,512,260,18);g.fill();
+  var cols=[['critical','CRITICAL\nPERFECT','#e8a400'],['perfect','PERFECT','#ff7a1a'],
+    ['great','GREAT','#ff5b8c'],['good','GOOD','#2fae4e'],
+    ['miss','MISS','#8a93a5']];
+  var rows=[['tap','TAP'],['hold','HOLD'],['slide','SLIDE'],
+    ['touch','TOUCH'],['break','BREAK']];
+  var cc=s.catCounts||{};
+  g.textBaseline='middle';g.textAlign='center';
+  cols.forEach(function(c,i){
+    g.fillStyle=c[2];g.font='900 16px system-ui,sans-serif';
+    c[1].split('\n').forEach(function(ln,li){
+      g.fillText(ln,148+i*76,30+li*17);});});
+  rows.forEach(function(r,j){
+    var y=82+j*40;
+    g.fillStyle='#5a6b8c';g.font='900 24px system-ui,sans-serif';
+    g.textAlign='left';g.fillText(r[1],24,y);g.textAlign='center';
+    cols.forEach(function(c,i){
+      g.fillStyle=c[2];g.font='900 27px system-ui,sans-serif';
+      g.fillText(String((cc[r[0]]||{})[c[0]]||0),148+i*76,y);});});
+  /* FAST/LATE cloud plate */
+  g.fillStyle='#fff';
+  [[596,86,52],[648,72,44],[648,104,48],[596,118,46]].forEach(
+    function(b){g.beginPath();g.arc(b[0],b[1],b[2],0,7);g.fill();});
+  rr(540,58,140,92,40);g.fill();
+  g.fillStyle='#37a8e8';g.font='900 25px system-ui,sans-serif';
+  g.fillText('FAST',596,86);
+  g.fillStyle='#ff5f7a';g.fillText('LATE',596,122);
+  g.fillStyle='#334';g.font='900 27px system-ui,sans-serif';
+  g.textAlign='right';
+  g.fillText(String(s.fastCount||0),664,86);
+  g.fillText(String(s.lateCount||0),664,122);
+  g.textAlign='center';g.fillStyle='#fff';
+  g.font='900 30px system-ui,sans-serif';
+  g.fillText(s.resGrade||'',610,188);
+  g.font='900 21px system-ui,sans-serif';
+  g.fillText(s.resAcc!=null?s.resAcc.toFixed(4)+'%':'',610,218);
+  if(s.resFc){g.fillStyle='#ffd23e';rr(562,232,96,36,18);g.fill();
+    g.fillStyle='#7a4a00';g.font='900 22px system-ui,sans-serif';g.fillText(s.resFc,610,251);}
+}
 function maiSubDrawSide(o,side){
   var sub=o.subSide[side];
   if(maiSubAttract(o,side)){
@@ -4896,6 +5022,10 @@ function maiSubDrawSide(o,side){
   sub.mesh.material.map=sub.cvTex||sub.tex;
   var g=sub.cv.getContext('2d');
   var W=704,H=280;g.setTransform(2,0,0,2,0,0);
+  if(typeof maiSong!=='undefined'&&maiSong&&maiSong.o===o&&
+     maiSong.side===side&&maiSong.state==='result'){
+    sub.lastTitle='RESULT';sub.lastSongId=maiSong.song.id||null;
+    maiSubResultDraw(g,maiSong);sub.tex.needsUpdate=true;return;}
   var sky=g.createLinearGradient(0,0,0,H);
   sky.addColorStop(0,'#35b6f2');sky.addColorStop(0.75,'#aee7ff');
   sky.addColorStop(0.76,'#57c84b');sky.addColorStop(1,'#3da832');
@@ -5810,6 +5940,12 @@ function maiSongStart(o,side,songIdx,diffIdx){
         (n.type==='hold'||n.type==='touchHold')?2:1);},0),
     breakBonusPoints:0,
     judgedWeight:0,
+    catCounts:{tap:{critical:0,perfect:0,great:0,good:0,miss:0},
+      hold:{critical:0,perfect:0,great:0,good:0,miss:0},
+      slide:{critical:0,perfect:0,great:0,good:0,miss:0},
+      touch:{critical:0,perfect:0,great:0,good:0,miss:0},
+      break:{critical:0,perfect:0,great:0,good:0,miss:0}},
+    fastCount:0,lateCount:0,
     typeCounts:{hold:{critical:0,perfect:0,great:0,good:0,miss:0},
       slide:{critical:0,perfect:0,great:0,good:0,miss:0},
       touchHold:{critical:0,perfect:0,great:0,good:0,miss:0}},
@@ -5929,6 +6065,20 @@ function maiSongApplyJudge(kind,note,dt,part){
   var s=maiSong;s.counts[kind]++;s.judged++;
   if(note&&s.typeCounts[note.type]&&part!=='head')
     s.typeCounts[note.type][kind]++;
+  /* v0.10.29 result detail: per-category counts (Break row
+     wins over note type; TouchHold counts as HOLD per the
+     scoring classes) + FAST/LATE tallies for the result
+     pages and the sub-screen table */
+  if(note){
+    if(!s.catCounts)s.catCounts={tap:{critical:0,perfect:0,great:0,good:0,miss:0},hold:{critical:0,perfect:0,great:0,good:0,miss:0},slide:{critical:0,perfect:0,great:0,good:0,miss:0},touch:{critical:0,perfect:0,great:0,good:0,miss:0},break:{critical:0,perfect:0,great:0,good:0,miss:0}};
+    var _cat=note.break?'break':(part==='slide'||note.type==='slide')?'slide':
+      (note.type==='hold'||note.type==='touchHold')?'hold':
+      note.type==='touch'?'touch':'tap';
+    s.catCounts[_cat][kind]++;
+    if(dt!=null&&kind!=='miss'&&note.type!=='touch'&&
+       note.type!=='touchHold'){
+      if(dt<-1/60)s.fastCount=(s.fastCount||0)+1;
+      else if(dt>1/60)s.lateCount=(s.lateCount||0)+1;}}
   var w={critical:1,perfect:1,great:0.8,good:0.5,miss:0}[kind];
   if(note&&note.break){
     if(part==='holdFinal'&&note.dur>18/60)
@@ -7021,7 +7171,7 @@ function maiSpecUpdate(){
     if(now-e.lastSeen>2500){maiSpecStop(key);return;}
     if(e.pending||!e.gain)return;
     var d=distM(player.px,player.py,e.o.px,e.o.py);
-    e.dist=d;e.gainVal=maiSpecGainFor(d);
+    e.dist=d;e.gainVal=maiSpecGainFor(d)*cabDuckGain(e.o);
     /* local player on same cabinet hears own full mix already */
     if(playing&&playing.o===e.o)e.gainVal=0;
     e.gain.gain.setTargetAtTime(e.gainVal,coinAudio.currentTime,0.12);
@@ -7106,42 +7256,119 @@ function maiRemoteUpdate(now){
   maiSpecUpdate();
 }
 /* ---- ScoreResult ---- */
+var maiResDetailOn=false;
+function maiResSetPage(detail){
+  maiResDetailOn=!!detail;
+  document.getElementById('maiResSimple').style.display=
+    detail?'none':'flex';
+  document.getElementById('maiResDetail').style.display=
+    detail?'block':'none';
+  document.getElementById('maiResToggle').textContent=
+    detail?'簡要':'詳細';
+  var s=maiSong;
+  if(s&&s.state==='result'){
+    var st=(s.o&&s.side)?maiSides(s.o)[s.side]:null;
+    document.getElementById('maiResLeave').textContent=
+      detail?'下一步':((st&&st.credit>0)?'下一步':'跳過');}
+}
 function maiSongFinish(){
   var s=maiSong;if(!s)return;
   s.state='result';
+  var creditLeft=0;
   if(s.o&&s.side){var _st=maiSides(s.o)[s.side];
     if(_st.inSong){_st.credit=Math.max(0,(_st.credit||0)-1);
       _st.inSong=false;}
-    _st.phase='result';
-    document.getElementById('maiResLeave').textContent=
-      _st.credit>0?('下一首（剩 '+_st.credit+' 首）'):'離開（E）';}
+    _st.phase='result';creditLeft=_st.credit||0;}
   if(s.timer)clearInterval(s.timer);
   var acc=maiAccFloor(maiAccPlus(s));
   var grade=maiGrade(acc);
-  if(acc>=80)grade+=' CLEAR';
   var fc=maiFcMark(s.counts,acc,maiAccMax(s));
+  var prevBest=(typeof maiBestGet==='function')?
+    maiBestGet(s.song,s.diffIdx):null;
+  var prevAcc=prevBest?prevBest.acc:0;
+  var newRec=acc>prevAcc;
   maiBestSave(s.song,s.diffIdx,acc,fc);
-  if(fc)grade+=' '+fc;
-  document.getElementById('maiResTitle').textContent=
-    'miamia XD ・ '+s.song.title+
-    (s.song.diffs?' Lv'+s.song.diffs[s.diffIdx].lv:'')+' ・ RESULT';
-  document.getElementById('maiResGrade').textContent=grade;
+  s.resAcc=acc;s.resGrade=grade;s.resFc=fc;
+  /* v0.10.29 result redo (user 結算介面參考 x2, layout only,
+     own art, white cat mascot): TRACK + rainbow CLEAR!,
+     cover + difficulty bar + Lv + title bar, ACHIEVEMENT +
+     MY BEST/NEW RECORD capsule, big % + grade; simple page
+     default (cat + bubble + MAX COMBO disc + 詳細), detail
+     page (judgement counts, per-category bars, cat badge,
+     簡要, MAX COMBO x/total); orange slanted next tag. */
+  var track=Math.max(1,Math.min(3,3-creditLeft));
+  document.getElementById('maiResTrack').textContent=
+    'TRACK 0'+track;
+  var clear=acc>=80;
+  var clearTxt=clear?'CLEAR!':'NOT CLEAR';
+  var rainbow=['#ff4d5e','#ff8c1a','#ffd23e','#39c26d',
+    '#3f8fe0','#8e5bd6','#ff5ba8','#ff4d5e','#ff8c1a'];
+  var clearEl=document.getElementById('maiResClear');
+  clearEl.className=clear?'':'not';
+  clearEl.innerHTML=clearTxt.split('').map(function(ch,i){
+    return '<span style="color:'+
+      (clear?rainbow[i%rainbow.length]:'#4a6b8c')+'">'+
+      (ch===' '?'&nbsp;':ch)+'</span>';}).join('');
+  var dc=(typeof maiDiffColor==='function')?
+    maiDiffColor(s.song,s.diffIdx):'#a05cff';
+  var coverEl=document.getElementById('maiResCover');
+  coverEl.style.borderColor=dc;
+  coverEl.innerHTML=s.song.cover?
+    '<img alt="" src="'+s.song.cover+'">':'♪';
+  document.getElementById('maiResDiffBar').style.background=dc;
+  document.getElementById('maiResDiffName').textContent=
+    (typeof maiDiffName==='function')?
+      maiDiffName(s.song,s.diffIdx):'MASTER';
+  document.getElementById('maiResLv').textContent='Lv '+
+    (s.song.diffs?s.song.diffs[s.diffIdx].lv:'—');
+  document.getElementById('maiResTitle').textContent=s.song.title;
+  document.getElementById('maiResBest').innerHTML=
+    'MY BEST '+prevAcc.toFixed(4)+'%'+
+    (newRec?' <b>+ '+(acc-prevAcc).toFixed(4)+'%</b>':'');
+  document.getElementById('maiResNewRec').textContent=
+    newRec?'NEW RECORD':'';
   document.getElementById('maiResScore').textContent=
     acc.toFixed(4)+'%';
-  document.getElementById('maiResCombo').textContent=s.maxCombo;
-  var tc=s.typeCounts||{};
-  function tcTxt(k,label){var c=tc[k];if(!c)return '';
-    return label+' CP'+(c.critical||0)+' P'+c.perfect+' G'+c.great+
-      ' g'+c.good+' M'+c.miss;}
-  document.getElementById('maiResCounts').innerHTML=
-    'CRITICAL PERFECT '+(s.counts.critical||0)+'　PERFECT '+
-    s.counts.perfect+'　GREAT '+s.counts.great+
-    '　GOOD '+s.counts.good+'　MISS '+s.counts.miss+
-    '<br><span style="font-size:12.5px;opacity:.85">'+
-    [tcTxt('hold','HOLD'),tcTxt('touchHold','TOUCH HOLD'),
-     tcTxt('slide','SLIDE'),
-     s.breakTotal?('BREAK '+(s.breakPerfect||0)+'/'+s.breakTotal):'']
-     .filter(Boolean).join('　')+'</span>';
+  document.getElementById('maiResGrade').textContent=grade;
+  var fcEl=document.getElementById('maiResFc');
+  fcEl.textContent=fc;fcEl.style.display=fc?'inline-block':'none';
+  document.getElementById('maiResBubble').textContent=
+    acc>=100?'太厲害了♪':acc>=97?'打得超棒♪':
+    acc>=94?'幹得不錯哦♪':acc>=80?'CLEAR 啦♪':
+    acc>=60?'再接再厲♪':'下次會更好♪';
+  document.getElementById('maiResComboCircle').textContent=
+    s.maxCombo;
+  var kinds=[['critical','CRITICAL PERFECT','#f5b800'],
+    ['perfect','PERFECT','#ff7a1a'],['great','GREAT','#ff5b8c'],
+    ['good','GOOD','#2fae4e'],['miss','MISS','#8a93a5']];
+  document.getElementById('maiResJudgeTable').innerHTML=
+    kinds.map(function(k){
+      return '<div class="resJudgeRow"><span class="resJudgeTag" '+
+        'style="background:'+k[2]+'">'+k[1]+'</span>'+
+        '<span class="resJudgeNum">'+(s.counts[k[0]]||0)+
+        '</span></div>';}).join('');
+  var cats=[['tap','TAP'],['hold','HOLD'],['slide','SLIDE'],
+    ['touch','TOUCH'],['break','BREAK']];
+  var cc=s.catCounts||{};
+  document.getElementById('maiResBars').innerHTML=
+    cats.map(function(c){
+      var row=cc[c[0]]||{};
+      var total=kinds.reduce(function(a,k){
+        return a+(row[k[0]]||0);},0);
+      var segs=total?kinds.map(function(k){
+        var v=row[k[0]]||0;
+        return v?'<i style="width:'+(v/total*100)+
+          '%;background:'+k[2]+'"></i>':'';}).join(''):'';
+      return '<div class="resBarRow"><span class="resBarLabel">'+
+        c[1]+'</span><span class="resBar">'+segs+'</span>'+
+        '<span class="resBarTotal">'+total+'</span></div>';
+    }).join('');
+  document.getElementById('maiResComboLine').innerHTML=
+    'MAX COMBO <b>'+s.maxCombo+' / '+s.judged+'</b>'+
+    '　FAST '+(s.fastCount||0)+'　LATE '+(s.lateCount||0);
+  maiResSetPage(false);
+  document.getElementById('maiMenu').style.display='none';
+  document.getElementById('maiHud').style.display='none';
   document.getElementById('maiResult').style.display='flex';
   document.getElementById('maiCount').style.display='none';
   maiSongDraw();
@@ -7192,6 +7419,8 @@ function maiSongUpdate(){
 }
 document.getElementById('maiResLeave').addEventListener('click',
   function(){maiResultNext();});
+document.getElementById('maiResToggle').addEventListener('click',
+  function(){maiResSetPage(!maiResDetailOn);});
 
 
 /* ---- maimai first-person tap play (v0.9.5) ----
@@ -7750,7 +7979,7 @@ function maiSelStartCount(){
       else if(maiMenuPhase==='diff')maiMenuOpen('confirm');
       else document.getElementById('maiConfirmStart').click();}
   },1000);}
-/* v0.10.28 user: 不要把兩頁介面做成一頁 -- page 1 'lv'
+/* v0.10.29 user: 不要把兩頁介面做成一頁 -- page 1 'lv'
    (difficulty -/+, LV cards, centre stats, countdown +
    NEXT) then page 2 'select' (song cards, centre card
    enlarged, arrows, next category, BACK to lv page /
@@ -9123,7 +9352,7 @@ function togglePlay(){
       else if(maiBank(o)>0){
         o.bank--;o.maiModeUsed=true;st.credit=3;st.ready=true;st.coins=3;
         st.owner='self';o.bankOwner='self';
-        coinSound(true);refreshCoinScreen(o);
+        coinSound(true,o);refreshCoinScreen(o);
         startPlay(o,side);
       }else insertCoin(o,side);
       return;
@@ -9422,7 +9651,7 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.28',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.29',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -9596,7 +9825,8 @@ window.__store1={version:'v0.10.28',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       maxCombo:s.maxCombo,acc:+maiSongAcc().toFixed(2),accPlus:+maiAccPlus(s).toFixed(4),accMinus:+maiAccMinus(s).toFixed(4),
       judged:s.judged,units:s.totalUnits,counts:s.counts,
       breakPerfect:s.breakPerfect||0,breakTotal:s.breakTotal||0,
-      typeCounts:s.typeCounts};},
+      typeCounts:s.typeCounts,catCounts:s.catCounts,
+      fastCount:s.fastCount||0,lateCount:s.lateCount||0};},
   get maiNotes(){
     if(!maiSong)return null;
     return maiSong.notes.map(function(n){
@@ -9736,7 +9966,7 @@ window.__store1={version:'v0.10.28',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   npcPhonePose:function(i){var n=catNpcs[i];if(!n)return false;var stools=OBJECTS.filter(function(o){return o.model==='plastic-stool-glb';});if(!stools.length)return false;npcEndAct(n);n.act={kind:'stool',o:stools[0],heading:Math.PI};n.claim='stool'+OBJECTS.indexOf(stools[0]);n.px=stools[0].px;n.py=stools[0].py;n.state='act';n.heading=Math.PI;n.av.group.rotation.y=0;npcStartAct(n);n.timer=999;setFace(n.av,'curious',999000);return {px:n.px,py:n.py,phone:!!n.av.phonePose,face:n.av.faceName};},
   get lightState(){return {hemi:+hemiLight.intensity.toFixed(3),hemiCol:hemiLight.color.getHexString(),indoor:indoorLights.map(function(l){return {i:+l.intensity.toFixed(1),dist:l.distance,decay:l.decay,pool:l.userData.pool,col:l.color.getHexString()};})};},
   playStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||null);if(!info)return null;return {type:info.type,side:info.side,nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),dist:+info.dist.toFixed(3),lat:+info.lat.toFixed(3),collides:collides(info.nx,info.ny,0.34),collidesIgnoreOwn:collides(info.nx,info.ny,0.34,o),pathFromSpawn:(function(){var p=yuPathFind(42,88.5,info.nx,info.ny);return p?p.length:null;})()};},
-  maiStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||'L');return {gap:PLAY_CTRL.maimai.gap,dist:+info.dist.toFixed(3),nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),fx:+info.fx.toFixed(3),fy:+info.fy.toFixed(3)};},get storeScale(){return STORE_SCALE;},setStoreScale:setStoreScale,maiDistGain:maiDistGain,get specAudio(){return Object.keys(maiSpecSources).map(function(k){var e=maiSpecSources[k];return {key:k,pending:!!e.pending,songIdx:e.songIdx,gain:+(e.gainVal||0).toFixed(3),dist:+(e.dist||0).toFixed(2),pos:e.startPos!=null&&coinAudio?+(e.startPos+(coinAudio.currentTime-e.startCtx)).toFixed(2):null};});},specGainFor:maiSpecGainFor,get playerRadiusM(){return RADIUS_M;},
+  maiStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||'L');return {gap:PLAY_CTRL.maimai.gap,dist:+info.dist.toFixed(3),nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),fx:+info.fx.toFixed(3),fy:+info.fy.toFixed(3)};},get storeScale(){return STORE_SCALE;},setStoreScale:setStoreScale,maiDistGain:maiDistGain,cabDuckGain:cabDuckGain,cabDuck:CAB_DUCK,get specAudio(){return Object.keys(maiSpecSources).map(function(k){var e=maiSpecSources[k];return {key:k,pending:!!e.pending,songIdx:e.songIdx,gain:+(e.gainVal||0).toFixed(3),dist:+(e.dist||0).toFixed(2),pos:e.startPos!=null&&coinAudio?+(e.startPos+(coinAudio.currentTime-e.startCtx)).toFixed(2):null};});},specGainFor:maiSpecGainFor,get playerRadiusM(){return RADIUS_M;},
   get maiSong(){if(!maiSong)return null;
     var pos=maiSongPos(),next=null;
     for(var i=0;i<maiSong.notes.length;i++){
@@ -9763,7 +9993,7 @@ window.__store1={version:'v0.10.28',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.28 正式版（燈效還是到拔掉好了：miamia機台燈效整組拔掉，機台回模型原樣；圓屏/副螢幕影片與遊玩畫面照舊）]');
+console.log('[靜音堂一號店 v0.10.29 正式版（結算介面參考：簡要/詳細兩頁結算＋副螢幕判定明細表；其他機台幾乎靜音：遊玩中其他機台剩3%）]');
 })();
 </script>
 </body>
