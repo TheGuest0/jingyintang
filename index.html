@@ -184,6 +184,19 @@
   #maiConfirmMeta{font-size:14px;font-weight:700;color:#ffd7ec;margin-bottom:8px}
   #viewBtn{position:fixed;z-index:22;right:14px;bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:none;min-height:44px;padding:9px 16px;border-radius:999px;border:1.5px solid rgba(140,220,255,.7);background:rgba(8,20,34,.92);color:#dff3ff;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit}
   body.touch #viewBtn{display:block}
+  /* v0.10.32 user: 平板模式的小地圖改左上角 (tablet = coarse
+     pointer + short side >=600px; phone/desktop unchanged) */
+  body.tablet #minimapWrap{left:12px;right:auto;bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
+  /* v0.10.32 user: 手機/平板 按鈕增加 跑步 跳躍 (touch only,
+     right-thumb stack above 視角/動作, clear of joystick) */
+  #runBtn,#jumpBtn{position:fixed;z-index:22;right:14px;width:62px;height:62px;border-radius:50%;border:1.5px solid rgba(140,220,255,.75);background:rgba(8,20,34,.85);color:#dff3ff;font-size:15px;font-weight:900;cursor:pointer;font-family:inherit;display:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+  #jumpBtn{bottom:calc(134px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  #runBtn{bottom:calc(206px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.touch #runBtn,body.touch #jumpBtn{display:block}
+  #runBtn.held{background:rgba(255,95,168,.9);border-color:#ffd7ec;color:#fff}
+  #jumpBtn:active{background:rgba(255,95,168,.9);border-color:#ffd7ec;color:#fff}
+  body.touch #emoteMenu{bottom:calc(278px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.maimaiFP #runBtn,body.maimaiFP #jumpBtn,body.maiTouchFull #runBtn,body.maiTouchFull #jumpBtn{display:none!important}
   body.maimaiFP #viewBtn{bottom:auto;top:calc(70px + env(safe-area-inset-top,0px))}
   #err{position:fixed;inset:auto 12px 70px 12px;z-index:50;background:#5b1414;color:#fff;border-radius:8px;padding:10px 12px;font-size:13px;display:none;white-space:pre-wrap}
   /* 多人公開房 UI（v0.8）：只在全螢幕地圖裡面，桌面靠左上側欄 */
@@ -211,6 +224,12 @@
   #modelLoadRow button{padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(20,24,40,.85);color:#fff;font-weight:800;cursor:pointer}
   #modelLoadRow button.on{background:#d63384;border-color:#ffd7ec}
   #modelLoadVal{font-weight:900;color:#ffd7ec}
+  #modelLoadList{margin-top:8px;max-height:min(46vh,420px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;border-top:1px solid rgba(255,255,255,.16)}
+  .modelLoadItem{display:flex;align-items:center;gap:9px;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.09);cursor:pointer;font-size:14px;font-weight:700}
+  .modelLoadItem input{flex:none;width:19px;height:19px;accent-color:#d63384;cursor:pointer}
+  .modelLoadItem .mlName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .modelLoadItem .mlPos{flex:none;font-size:11px;color:rgba(255,255,255,.55);font-weight:600}
+  .modelLoadItem.off{color:rgba(255,255,255,.45)}
   #fullmap #mapSettingsDot{position:absolute;box-sizing:border-box;z-index:6;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;border:1.5px solid rgba(255,215,236,.75);background:#d63384;color:#fff;font-size:17px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.5)}
   #mapSettingsPanel{position:absolute;z-index:6;right:14px;bottom:calc(62px + env(safe-area-inset-bottom,0px));width:min(340px,calc(100vw - 28px));box-sizing:border-box;background:rgba(8,12,26,.92);border:1.5px solid rgba(255,215,236,.5);border-radius:14px;padding:12px 14px;color:#fff;backdrop-filter:blur(6px);box-shadow:0 8px 26px rgba(0,0,0,.5);display:none;touch-action:pan-y}
   #mapSettingsPanel.open{display:block}
@@ -283,7 +302,8 @@
   <button id="mapSettingsDot" type="button" aria-label="設定" title="設定">⚙</button>
   <div id="mapSettingsPanel">
     <h3>設定</h3>
-    <div id="modelLoadRow"><span>模型載入</span><button id="modelLoadOn" type="button">載入</button><button id="modelLoadOff" type="button">不載入</button><span id="modelLoadVal"></span></div>
+    <div id="modelLoadRow"><span>模型載入</span><button id="modelLoadOn" type="button">全選</button><button id="modelLoadOff" type="button">全不選</button><span id="modelLoadVal"></span></div>
+    <div id="modelLoadList" aria-label="逐件模型載入清單"></div>
   </div>
 <div id="mpPanel">
   <div id="mpHead"><span id="mpDot"></span><span id="mpRoom">房間</span><span id="mpCount">線上 1 人</span><button type="button" id="mpToggle" aria-label="收合多人面板">–</button></div>
@@ -315,6 +335,8 @@
 <div id="dlgBox"><div id="dlgPortrait"></div><div id="dlgMain"><div id="dlgName"></div><div id="dlgSub"></div><div id="dlgText"></div><div id="dlgCont">▶ [SPACE] CONTINUE</div></div></div>
 <div id="dlgChoices"></div>
 <button id="viewBtn" type="button">視角</button>
+<button id="runBtn" type="button" aria-label="跑步（按住）">跑步</button>
+<button id="jumpBtn" type="button" aria-label="跳躍">跳躍</button>
 <div id="coinFly">🪙</div>
 <canvas id="maiFull"></canvas>
 <div id="fpsOverlay" style="position:fixed;z-index:40;left:10px;bottom:10px;background:rgba(0,0,0,.65);color:#7dffb0;font:700 13px monospace;padding:5px 9px;border-radius:8px;pointer-events:none;display:none"></div>
@@ -1234,26 +1256,52 @@ function prepareGlbTemplate(inner,targetH,def){
   return {template:template,wM:size.x*norm,dM:size.z*norm,hM:size.y*norm};
 }
 var loadNote=document.getElementById('mapLoad'); /* 載入文字只顯示在全螢幕地圖內 */
-/* v0.10.30 user: 正式版增加模型載入選項 -- same load/unload
-   toggle as test v24, now in the formal fullscreen-map
-   (settings-dot panel), default 載入, saved. Scope: the 49
-   placed objects (cabinets/furniture/partitions). 不載入
-   unloads their GLB geometry (clones removed, template
-   geometry/materials disposed, GLBs not even fetched when
-   the saved setting is off at boot) and leaves only a
-   footprint box + name label per object; collision, coin/
-   play, multiplayer and NPCs read OBJECTS/MODELS data, not
-   the meshes, and the disc/sub screens are scene-level, so
-   everything keeps working. Characters, Yu, vehicles,
-   storefront shell and WC doors are not part of the toggle.
-   Switching back reloads in place, box swapped for the
-   model as each GLB arrives. */
-var MODELS_LOADED=true;
-try{if(localStorage.getItem('jingyintang-models-loaded')==='0')
-  MODELS_LOADED=false;}catch(e){}
+/* v0.10.30 user: 正式版增加模型載入選項 (settings-dot panel).
+   v0.10.32 user: 我想自定義模型載入 -> 逐台機台勾選載入:
+   per-object checklist (all 49 placed objects, name +
+   checkbox, scrollable, 全選/全不選 shortcuts) in the same
+   panel. Unchecking one object unloads just that clone and
+   leaves its footprint box + name label; re-checking reloads
+   it in place (box swapped for the model when its GLB
+   arrives; a model file shared by several objects is
+   fetched once and its template disposed only when no
+   checked object still uses it). Per-object choice saved in
+   localStorage 'jingyintang-model-off' (array of unchecked
+   keys 'model@x,y'); boot fetches only GLBs that at least
+   one checked object needs. The old all-or-nothing
+   'jingyintang-models-loaded'='0' migrates to all-unchecked.
+   Collision, coin/play, multiplayer and NPCs read
+   OBJECTS/MODELS data, not the meshes, and the disc/sub
+   screens are scene-level, so everything keeps working.
+   Characters, Yu, vehicles, storefront shell and WC doors
+   are not part of the toggle. */
+function objLoadKey(o){return o.model+'@'+o.px+','+o.py;}
+var MODEL_OFF={};
+try{
+  var savedOff=JSON.parse(localStorage.getItem(
+    'jingyintang-model-off')||'null');
+  if(Array.isArray(savedOff))
+    savedOff.forEach(function(k){MODEL_OFF[k]=1;});
+  else if(localStorage.getItem('jingyintang-models-loaded')==='0')
+    OBJECTS.forEach(function(o){MODEL_OFF[objLoadKey(o)]=1;});
+}catch(e){}
+var MODELS_LOADED=true; /* derived: every object checked */
 var objectsGen=0; /* bumped on toggle/arrival: collision caches */
-var modelLoadGen=0; /* cancels an in-flight load queue */
 var footNameTex={};
+function objWanted(o){return !MODEL_OFF[objLoadKey(o)];}
+function wantedCount(){
+  return OBJECTS.filter(objWanted).length;}
+function saveModelOff(){
+  try{
+    localStorage.setItem('jingyintang-model-off',
+      JSON.stringify(Object.keys(MODEL_OFF)));
+    var n=wantedCount();
+    if(n===OBJECTS.length)
+      localStorage.setItem('jingyintang-models-loaded','1');
+    else if(n===0)
+      localStorage.setItem('jingyintang-models-loaded','0');
+    else localStorage.removeItem('jingyintang-models-loaded');
+  }catch(e){}}
 function footNameTexture(id,def){
   if(footNameTex[id])return footNameTex[id];
   var cv=document.createElement('canvas');cv.width=512;cv.height=96;
@@ -1299,7 +1347,139 @@ function removeFootBox(o){
     if(m.material)m.material.dispose(); /* name tex cached/shared */
   });
   o.footBox=null;}
+/* v0.10.32 performance (user proposal): batch-merge each
+   placed-object template by material, then InstancedMesh
+   the repeated types. Measured before: 14,554 meshes,
+   13,312 draw calls at spawn view (maimai template alone
+   2,822 primitives x3 cabinets, partitions 149x14).
+   Merging by material keeps the exact same geometry /
+   materials / textures (models NOT compressed, triangles
+   unchanged); instancing shares one draw per merged
+   submesh across every copy. Per-object checklist stays
+   compatible: unchecking an instanced object zeroes its
+   instance matrix and shows its footprint box, re-checking
+   restores the matrix in place; the template/instances are
+   disposed only when no checked object uses the type.
+   Solo-play frustum culling re-syncs instance matrices
+   from per-object group visibility (maiSoloApply). */
+function mergeTemplateByMaterial(template){
+  template.updateMatrixWorld(true);
+  var groups={},order=[],keep=[];
+  template.traverse(function(m){
+    if(!m.isMesh)return;
+    if(m.isSkinnedMesh||(m.geometry.morphAttributes&&
+       Object.keys(m.geometry.morphAttributes).length)){
+      keep.push(m);return;}
+    var mats=Array.isArray(m.material)?m.material:[m.material];
+    var geo=m.geometry;
+    var ranges=(mats.length>1&&geo.groups&&geo.groups.length)?
+      geo.groups:[{start:0,count:geo.index?geo.index.count:
+        geo.attributes.position.count,materialIndex:0}];
+    ranges.forEach(function(rg){
+      var mat=mats[rg.materialIndex||0];if(!mat)return;
+      var key=mat.uuid;
+      if(!groups[key]){groups[key]={mat:mat,parts:[]};
+        order.push(key);}
+      groups[key].parts.push({mesh:m,range:rg});});
+  });
+  if(order.length<=1&&!keep.length)return template;
+  var out=new THREE.Group();
+  order.forEach(function(key){
+    var grp=groups[key];
+    var pos=[],nor=[],uv=[],col=[],idx=[],base=0,hasCol=false;
+    grp.parts.forEach(function(part){
+      if(part.mesh.geometry.attributes.color)hasCol=true;});
+    grp.parts.forEach(function(part){
+      var m=part.mesh,geo=m.geometry,rg=part.range;
+      var g=geo.clone();g.applyMatrix4(m.matrixWorld);
+      if(!g.attributes.normal)g.computeVertexNormals();
+      var index=g.index?g.index.array:null;
+      var count=rg.count;
+      var verts=[];
+      for(var i=0;i<count;i++)
+        verts.push(index?index[rg.start+i]:rg.start+i);
+      var pa=g.attributes.position,na=g.attributes.normal,
+          ua=g.attributes.uv,ca=g.attributes.color;
+      var remap={};
+      verts.forEach(function(v){
+        if(remap[v]==null){
+          remap[v]=base++;
+          pos.push(pa.getX(v),pa.getY(v),pa.getZ(v));
+          nor.push(na.getX(v),na.getY(v),na.getZ(v));
+          uv.push(ua?ua.getX(v):0,ua?ua.getY(v):0);
+          if(hasCol)col.push(ca?ca.getX(v):1,
+            ca?ca.getY(v):1,ca?ca.getZ(v):1);
+        }
+        idx.push(remap[v]);});
+      g.dispose();
+    });
+    var merged=new THREE.BufferGeometry();
+    merged.setAttribute('position',
+      new THREE.Float32BufferAttribute(pos,3));
+    merged.setAttribute('normal',
+      new THREE.Float32BufferAttribute(nor,3));
+    merged.setAttribute('uv',
+      new THREE.Float32BufferAttribute(uv,2));
+    if(hasCol)merged.setAttribute('color',
+      new THREE.Float32BufferAttribute(col,3));
+    merged.setIndex(idx);
+    merged.computeBoundingSphere();
+    var mesh=new THREE.Mesh(merged,grp.mat);
+    mesh.castShadow=false;mesh.receiveShadow=false;
+    out.add(mesh);
+  });
+  keep.forEach(function(m){
+    var c=m.clone();c.applyMatrix4(m.matrixWorld);out.add(c);});
+  /* dispose the unmerged source geometry (materials/textures
+     are shared with the merged meshes, keep those) */
+  template.traverse(function(m){
+    if(m.isMesh&&keep.indexOf(m)<0)m.geometry.dispose();});
+  return out;}
+var INST_TYPES={};
+OBJECTS.forEach(function(o){
+  INST_TYPES[o.model]=(INST_TYPES[o.model]||0)+1;});
+function instBuild(def,id){
+  if(def.inst||INST_TYPES[id]<2||!def.template)return;
+  var objs=OBJECTS.filter(function(o){return o.model===id;});
+  var meshes=[];
+  def.template.traverse(function(m){
+    if(!m.isMesh)return;
+    var im=new THREE.InstancedMesh(m.geometry,m.material,
+      objs.length);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.frustumCulled=false;
+    im.castShadow=false;im.receiveShadow=false;
+    im.userData.local=m.matrixWorld.clone();
+    objectsGroup.add(im);meshes.push(im);});
+  def.inst={meshes:meshes,objs:objs};
+  instSyncType(def);}
+var _instM=new THREE.Matrix4(),_instZero=new THREE.Matrix4()
+  .makeScale(0,0,0);
+function instSyncType(def){
+  if(!def.inst)return;
+  def.inst.objs.forEach(function(o,slot){
+    var show=objWanted(o)&&o.group.visible;
+    if(show)o.group.updateMatrix();
+    def.inst.meshes.forEach(function(im){
+      if(show){
+        _instM.multiplyMatrices(o.group.matrix,
+          im.userData.local);
+        im.setMatrixAt(slot,_instM);
+      }else im.setMatrixAt(slot,_instZero);
+      im.instanceMatrix.needsUpdate=true;});});}
+function instSyncAll(){
+  Object.keys(MODELS).forEach(function(id){
+    if(MODELS[id].inst)instSyncType(MODELS[id]);});}
+function instDispose(def){
+  if(!def.inst)return;
+  def.inst.meshes.forEach(function(im){
+    objectsGroup.remove(im);im.dispose();});
+  def.inst=null;}
+function objHasModel(o){
+  var def=MODELS[o.model];
+  return !!(objWanted(o)&&def.template);}
 function disposeTemplate(def){
+  instDispose(def);
   if(!def.template)return;
   def.template.traverse(function(m){
     if(m.geometry)m.geometry.dispose();
@@ -1310,112 +1490,156 @@ function disposeTemplate(def){
         if(mat[k]&&mat[k].isTexture)mat[k].dispose();
       mat.dispose();});});
   def.template=null;}
-function refreshModelLoadUI(){
-  var on=document.getElementById('modelLoadOn'),
-      off=document.getElementById('modelLoadOff'),
-      val=document.getElementById('modelLoadVal');
-  if(on)on.className=MODELS_LOADED?'on':'';
-  if(off)off.className=MODELS_LOADED?'':'on';
-  if(val)val.textContent=MODELS_LOADED?'載入':'不載入（佔地盒）';}
-function setModelsLoaded(on){
-  on=!!on;
-  if(on===MODELS_LOADED){refreshModelLoadUI();return MODELS_LOADED;}
-  MODELS_LOADED=on;
-  try{localStorage.setItem('jingyintang-models-loaded',
-    on?'1':'0');}catch(e){}
-  modelLoadGen++;objectsGen++;
-  refreshModelLoadUI();
-  if(!on){
-    OBJECTS.forEach(function(o){
-      /* drop GLB clones, keep only the footprint box */
-      for(var i=o.group.children.length-1;i>=0;i--)
-        o.group.remove(o.group.children[i]);
-      o.footBox=makeFootBox(o);o.group.add(o.footBox);});
-    Object.keys(MODELS).forEach(function(id){
-      disposeTemplate(MODELS[id]);});
-    objectsLoaded=OBJECTS.length;objectsFailed=[];
+function clearObjGroup(o){
+  for(var i=o.group.children.length-1;i>=0;i--)
+    o.group.remove(o.group.children[i]);
+  o.footBox=null;}
+function ensureFootBox(o){
+  if(o.footBox)return;
+  clearObjGroup(o);
+  o.footBox=makeFootBox(o);o.group.add(o.footBox);}
+function recountObjects(){
+  objectsLoaded=OBJECTS.filter(function(o){
+    return o.footBox&&!objWanted(o)||objHasModel(o);}).length;}
+function modelStillWanted(id){
+  return OBJECTS.some(function(o){
+    return o.model===id&&objWanted(o);});}
+var loadQueue=[],loadBusy=false,loadDone=0,loadTotal=0;
+function noteLoadProgress(){
+  if(objectsFailed.length)return;
+  if(loadBusy||loadQueue.length){
     loadNote.style.display='block';loadNote.className='';
-    loadNote.textContent='模型不載入（佔地盒模式）';
+    loadNote.textContent='模型載入中 '+loadDone+'/'+loadTotal+'…';
+  }else if(loadTotal>0){
+    loadNote.style.display='block';loadNote.className='';
+    loadNote.textContent='模型載入完成';
     setTimeout(function(){
-      if(!MODELS_LOADED)loadNote.style.display='none';},1500);
+      if(!loadBusy&&!loadQueue.length)
+        loadNote.style.display='none';},1200);
+  }}
+function queueModelLoad(id){
+  var def=MODELS[id];
+  if(!def||!def.file||def.template||def.loading||
+     def.loadFailed||loadQueue.indexOf(id)>=0)return;
+  loadQueue.push(id);loadTotal++;
+  noteLoadProgress();pumpLoadQueue();}
+function pumpLoadQueue(){
+  if(loadBusy)return;
+  while(loadQueue.length&&!modelStillWanted(loadQueue[0])){
+    loadQueue.shift();loadDone++;}
+  if(!loadQueue.length){noteLoadProgress();return;}
+  var id=loadQueue.shift(),def=MODELS[id];
+  loadBusy=true;def.loading=true;
+  fetch(def.file).then(function(r){
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return r.arrayBuffer();
+  }).then(function(buf){
+    return new Promise(function(resolve,reject){
+      new THREE.GLTFLoader().parse(buf,'',resolve,reject);
+    });
+  }).then(function(gltf){
+    var prep=prepareGlbTemplate(gltf.scene,def.targetH,def);
+    if(!prep)throw new Error('模型裡沒有可顯示的幾何');
+    def.template=mergeTemplateByMaterial(prep.template);
+    def.w=Math.max(0.5,prep.wM/SX);
+    def.d=Math.max(0.5,prep.dM/SZ);
+    def.h=prep.hM;
+    if(!modelStillWanted(id)){disposeTemplate(def);return;}
+    OBJECTS.forEach(function(o){
+      if(o.model===id&&objWanted(o))applyObjectLoad(o);});
+    objectsGen++;
+  }).catch(function(err){
+    def.loadFailed=true;
+    if(objectsFailed.indexOf(def.name)<0)
+      objectsFailed.push(def.name);
+    loadNote.className='err';loadNote.style.display='block';
+    loadNote.textContent='模型載入失敗：'+def.name+'（'+def.file+'）'+
+      ((err&&err.message)||err)+'。沒有放進任何替代模型，重新整理可再試。';
+  }).then(function(){
+    def.loading=false;loadBusy=false;loadDone++;
+    recountObjects();noteLoadProgress();pumpLoadQueue();
+  });}
+function applyObjectLoad(o){
+  var def=MODELS[o.model];
+  if(objWanted(o)&&def.template){
+    if(INST_TYPES[o.model]>=2){
+      instBuild(def,o.model);
+      clearObjGroup(o); /* model shows via InstancedMesh */
+      instSyncType(def);
+    }else if(o.footBox||!o.group.children.length){
+      clearObjGroup(o);
+      o.group.add(def.template.clone(true));}
   }else{
-    loadFixedObjects(); /* boxes swapped out as GLBs arrive */
+    ensureFootBox(o);
+    if(def.inst)instSyncType(def);
+    if(objWanted(o))queueModelLoad(o.model);
+    else if(!modelStillWanted(o.model)&&!def.loading)
+      disposeTemplate(def);
   }
+  recountObjects();}
+function refreshModelLoadUI(){
+  var val=document.getElementById('modelLoadVal');
+  if(val)val.textContent='載入 '+wantedCount()+'/'+OBJECTS.length;
+  var list=document.getElementById('modelLoadList');
+  if(!list)return;
+  Array.prototype.forEach.call(
+    list.querySelectorAll('input[data-obj]'),function(cb){
+      var o=OBJECTS[+cb.getAttribute('data-obj')];
+      cb.checked=objWanted(o);
+      cb.parentNode.className=
+        'modelLoadItem'+(cb.checked?'':' off');});}
+function afterModelToggle(){
+  MODELS_LOADED=wantedCount()===OBJECTS.length;
+  objectsGen++;saveModelOff();refreshModelLoadUI();}
+function setObjectLoaded(i,on){
+  var o=OBJECTS[i];if(!o)return false;
+  if(on)delete MODEL_OFF[objLoadKey(o)];
+  else MODEL_OFF[objLoadKey(o)]=1;
+  applyObjectLoad(o);afterModelToggle();
+  return objWanted(o);}
+function setModelsLoaded(on){ /* 全選 / 全不選 shortcut */
+  MODEL_OFF={};
+  if(!on)OBJECTS.forEach(function(o){
+    MODEL_OFF[objLoadKey(o)]=1;});
+  OBJECTS.forEach(applyObjectLoad);
+  afterModelToggle();
   return MODELS_LOADED;}
-(function(){
+(function buildModelLoadList(){
+  var list=document.getElementById('modelLoadList');
+  if(list){
+    var seen={};
+    OBJECTS.forEach(function(o,i){
+      seen[o.model]=(seen[o.model]||0)+1;
+      var row=document.createElement('label');
+      row.className='modelLoadItem';
+      var cb=document.createElement('input');
+      cb.type='checkbox';cb.setAttribute('data-obj',i);
+      cb.checked=objWanted(o);
+      if(!cb.checked)row.className+=' off';
+      cb.addEventListener('change',function(){
+        setObjectLoaded(i,cb.checked);});
+      var nm=document.createElement('span');
+      nm.className='mlName';
+      nm.textContent=MODELS[o.model].name+' #'+seen[o.model];
+      var pos=document.createElement('span');
+      pos.className='mlPos';
+      pos.textContent='('+o.px+', '+o.py+')';
+      row.appendChild(cb);row.appendChild(nm);
+      row.appendChild(pos);list.appendChild(row);});
+  }
   var on=document.getElementById('modelLoadOn'),
       off=document.getElementById('modelLoadOff');
   if(on)on.addEventListener('click',function(){
     setModelsLoaded(true);});
   if(off)off.addEventListener('click',function(){
     setModelsLoaded(false);});
+  MODELS_LOADED=wantedCount()===OBJECTS.length;
   refreshModelLoadUI();})();
 function loadFixedObjects(){
-  if(!MODELS_LOADED){
-    OBJECTS.forEach(function(o){
-      if(!o.footBox){o.footBox=makeFootBox(o);
-        o.group.add(o.footBox);}});
-    objectsLoaded=OBJECTS.length;
-    loadNote.style.display='block';loadNote.className='';
-    loadNote.textContent='模型不載入（佔地盒模式）';
-    setTimeout(function(){
-      if(!MODELS_LOADED)loadNote.style.display='none';},1500);
-    return;}
-  var gen=++modelLoadGen;
-  var queue=Object.keys(MODELS).filter(function(id){return MODELS[id].file;}),total=queue.length,done=0;
-  loadNote.style.display='block';
-  loadNote.textContent='模型載入中 0/'+total+'…';
-  function next(){
-    if(!queue.length){
-      if(objectsFailed.length){
-        loadNote.className='err';
-        loadNote.textContent='模型載入失敗：'+objectsFailed.join('、')+'（沒有放替代模型）';
-      }else{
-        loadNote.textContent='模型載入完成';
-        setTimeout(function(){loadNote.style.display='none';},1200);
-      }
-      return;
-    }
-    if(gen!==modelLoadGen||!MODELS_LOADED)return; /* toggled off */
-    var id=queue.shift(),def=MODELS[id];
-    fetch(def.file).then(function(r){
-      if(!r.ok)throw new Error('HTTP '+r.status);
-      return r.arrayBuffer();
-    }).then(function(buf){
-      return new Promise(function(resolve,reject){
-        new THREE.GLTFLoader().parse(buf,'',resolve,reject);
-      });
-    }).then(function(gltf){
-      var prep=prepareGlbTemplate(gltf.scene,def.targetH,def);
-      if(!prep)throw new Error('模型裡沒有可顯示的幾何');
-      def.template=prep.template;
-      def.w=Math.max(0.5,prep.wM/SX);
-      def.d=Math.max(0.5,prep.dM/SZ);
-      def.h=prep.hM;
-      if(gen!==modelLoadGen||!MODELS_LOADED){
-        disposeTemplate(def);return;}
-      OBJECTS.forEach(function(o){
-        if(o.model!==id)return;
-        removeFootBox(o);
-        o.group.add(def.template.clone(true));
-      });
-      objectsGen++;
-      objectsLoaded=OBJECTS.filter(function(o){
-        return o.group.children.length>0;}).length;
-    }).catch(function(err){
-      objectsFailed.push(def.name);
-      loadNote.className='err';loadNote.style.display='block';
-      loadNote.textContent='模型載入失敗：'+def.name+'（'+def.file+'）'+
-        ((err&&err.message)||err)+'。沒有放進任何替代模型，重新整理可再試。';
-    }).then(function(){
-      if(gen!==modelLoadGen||!MODELS_LOADED)return;
-      done++;
-      if(!objectsFailed.length)loadNote.textContent='模型載入中 '+done+'/'+total+'…';
-      setTimeout(next,30);
-    });
-  }
-  setTimeout(next,60);
-}
+  /* footBox placeholder for every object; checked ones swap
+     to their model as each needed GLB arrives */
+  OBJECTS.forEach(applyObjectLoad);
+  recountObjects();}
 loadFixedObjects();
 function drawObjectsMap(g,mx,my,scaleX,scale){
   OBJECTS.forEach(function(o){
@@ -1959,8 +2183,13 @@ function npcMaiUpdate(n,dt){
       var songIdx=(n.requestSongIdx!=null&&!(n.songsDone>0))?
         n.requestSongIdx:(Math.random()<0.65?0:1);
       if(n.songsDone>0)n.requestSongIdx=null;
+      /* v0.10.32 user: 路人也可以玩其他難度 -- random
+         difficulty across all of the song's diffs (Space
+         Harrier Lv6.0/8.3/11.7/13.6), requested songs too;
+         sub-screen reads rp.diffIdx so it shows the pick */
       var diffIdx=MAI_SONGS[songIdx].diffs?
-        Math.min(2,MAI_SONGS[songIdx].diffs.length-1):0;
+        Math.floor(Math.random()*
+          MAI_SONGS[songIdx].diffs.length):0;
       var rp=maiRemoteEnsure(o,side);
       if(!rp){npcEndAct(n);return;}
       rp.npc=true;rp.songIdx=songIdx;rp.diffIdx=diffIdx;
@@ -1968,7 +2197,7 @@ function npcMaiUpdate(n,dt){
       rp.state='playing';rp.anchorPos=-2.0;
       rp.anchorAt=performance.now();rp.pos=-2.0;
       rp.accPlus=0;rp.accMinus=100;rp.combo=0;
-      act.rp=rp;act.songIdx=songIdx;
+      act.rp=rp;act.songIdx=songIdx;act.diffIdx=diffIdx;
       act.playDur=Math.min(MAI_SONGS[songIdx].duration||42,48);
       n.av.play={type:'maimai',since:performance.now()};
       n.av.maiCab=o;n.av.maiSide=side;n.av.maiTaps={};
@@ -3101,6 +3330,42 @@ var isTouch=window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;
 if(isTouch){
   document.body.classList.add('touch');
 }
+/* v0.10.32 user: 平板模式的小地圖改左上角 -- tablet mode =
+   coarse pointer with short side >=600px (phones stay
+   right-top via the max-width media query, desktop
+   bottom-left); re-evaluated on resize/rotation. */
+var isTablet=false;
+function updateTabletMode(){
+  isTablet=!!isTouch&&Math.min(window.innerWidth,
+    window.innerHeight)>=600;
+  document.body.classList.toggle('tablet',isTablet);}
+updateTabletMode();
+window.addEventListener('resize',updateTabletMode);
+window.addEventListener('orientationchange',updateTabletMode);
+/* v0.10.32 user: 手機/平板 按鈕增加 跑步 跳躍 -- hold 跑步 =
+   Shift speed (FAST_MS), tap 跳躍 = Space jump. Touch only
+   (CSS body.touch), desktop never shows them. */
+var touchRunHeld=false;
+(function(){
+  var run=document.getElementById('runBtn'),
+      jump=document.getElementById('jumpBtn');
+  function runOn(e){e.preventDefault();touchRunHeld=true;
+    run.classList.add('held');
+    try{run.setPointerCapture(e.pointerId);}catch(err){}}
+  function runOff(){touchRunHeld=false;
+    run.classList.remove('held');}
+  run.addEventListener('pointerdown',runOn);
+  run.addEventListener('pointerup',runOff);
+  run.addEventListener('pointercancel',runOff);
+  run.addEventListener('contextmenu',function(e){
+    e.preventDefault();});
+  jump.addEventListener('pointerdown',function(e){
+    e.preventDefault();
+    if(player.grounded&&!riding){
+      player.vy=5.0;player.grounded=false;}});
+  jump.addEventListener('contextmenu',function(e){
+    e.preventDefault();});
+})();
 var dragging=null;
 canvas.addEventListener('pointerdown',function(e){
   if(maiFPActive()){
@@ -6052,7 +6317,8 @@ function maiSongStart(o,side,songIdx,diffIdx){
     if(mesh){
       maiSong.mesh=mesh;maiSong.origMap=mesh.material.map;
       maiSong.cv=document.createElement('canvas');
-      maiSong.cv.width=maiSong.cv.height=MAI_DISC_PX;
+      maiSong.cv.width=maiSong.cv.height=
+        maiTouchFull()?1024:MAI_DISC_PX;
       maiSong.tex=maiTexHD(new THREE.CanvasTexture(maiSong.cv));
       mesh.material.map=maiSong.tex;mesh.material.needsUpdate=true;
     }
@@ -6062,7 +6328,7 @@ function maiSongStart(o,side,songIdx,diffIdx){
   maiSongDraw();maiSongHud();
   if(o.subMesh)maiSubDraw(o); /* v0.10.21 sub-screen title = playing song at once */
 }
-var maiPosOverride=null,maiAutoMode=null;
+var maiPosOverride=null,maiAutoMode=null,maiDrawCount=0;
 function maiSongStop(silent){
   maiPosOverride=null;maiAutoMode=null;maiPointers={};
   if(!maiSong){
@@ -7494,11 +7760,16 @@ function maiSongUpdate(){
     document.getElementById('maiFastLate').style.opacity='0';
     s.judgeText='';
   }
-  /* dynamic disc texture at ~30fps: plenty for note motion,
-     avoids a 2048px canvas upload every rendered frame */
+  /* v0.10.32 user: Miamia畫面能改60fps嗎 -- disc redrawn
+     every animation frame (was throttled to ~30fps), so
+     note motion runs at the display refresh rate up to
+     60fps+; judgement was already 60-frame based. Texture
+     upload cost is bounded by the disc canvas size (2048
+     desktop FP / 1024 touch fullscreen, where the 3D scene
+     is not rendered and the canvas is drawn directly). */
   var nowMs=performance.now();
-  if(!s.lastDraw||nowMs-s.lastDraw>=33){
-    s.lastDraw=nowMs;maiSongDraw();maiFullDraw();}
+  s.lastDraw=nowMs;maiSongDraw();maiFullDraw();
+  maiDrawCount++;
   if(s.o&&s.o.subMesh&&nowMs-(s.o.subLastDraw||0)>=250)
     maiSubDraw(s.o);
 }
@@ -7859,7 +8130,8 @@ function maiSoloApply(){
   if(!maiSoloActive()){
     if(maiSoloSaved){
       maiSoloSaved.forEach(function(v,c){c.visible=v;});
-      maiSoloSaved=null;}
+      maiSoloSaved=null;
+      if(typeof instSyncAll==='function')instSyncAll();}
     return;}
   if(!maiSoloSaved)maiSoloSaved=new Map();
   var o=maiFP.o;
@@ -7892,6 +8164,7 @@ function maiSoloApply(){
       (def.h||1)*ob.scale)+0.1;
     ob.group.visible=maiSoloSaved.get(ob.group)&&
       _soloFrustum.intersectsSphere(_soloSphere);});
+  if(typeof instSyncAll==='function')instSyncAll();
 }
 function maiSoloStats(){
   var visObj=0;OBJECTS.forEach(function(ob){
@@ -7910,6 +8183,7 @@ function maiFullGeom(){
   var sq=Math.min(w,h);
   return {w:w,h:h,sq:sq,cx:w/2,cy:h/2,r:sq/2};
 }
+var maiFullGrad=null,maiFullGradKey='';
 function maiFullDraw(){
   if(!maiTouchFull()||!maiFP.active||maiThirdPerson)return;
   var dpr=Math.min(3,window.devicePixelRatio||1);
@@ -7922,10 +8196,16 @@ function maiFullDraw(){
   var g=maiFullCv.getContext('2d');
   g.setTransform(dpr,0,0,dpr,0,0);
   g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
-  var grad=g.createRadialGradient(gm.cx,gm.cy,gm.r*0.2,
-    gm.cx,gm.cy,Math.max(gm.w,gm.h)*0.75);
-  grad.addColorStop(0,'#241040');grad.addColorStop(0.55,'#120826');
-  grad.addColorStop(1,'#06030f');
+  var gradKey=gm.w+'x'+gm.h+'@'+Math.round(gm.cx)+','+
+    Math.round(gm.cy)+','+Math.round(gm.r);
+  if(maiFullGradKey!==gradKey){
+    maiFullGradKey=gradKey;
+    maiFullGrad=g.createRadialGradient(gm.cx,gm.cy,gm.r*0.2,
+      gm.cx,gm.cy,Math.max(gm.w,gm.h)*0.75);
+    maiFullGrad.addColorStop(0,'#241040');
+    maiFullGrad.addColorStop(0.55,'#120826');
+    maiFullGrad.addColorStop(1,'#06030f');}
+  var grad=maiFullGrad;
   g.fillStyle=grad;g.fillRect(0,0,gm.w,gm.h);
   if(maiSong&&maiSong.cv){
     g.save();
@@ -9688,7 +9968,7 @@ function frame(now){
   if(keys.KeyA||keys.ArrowLeft)r-=1;
   f+=-joyVec.y;r+=joyVec.x;
   var len=Math.hypot(f,r);if(len>1){f/=len;r/=len;}
-  var speedM=(keys.ShiftLeft||keys.ShiftRight)?FAST_MS:WALK_MS;
+  var speedM=(keys.ShiftLeft||keys.ShiftRight||touchRunHeld)?FAST_MS:WALK_MS;
   var sy=Math.sin(camYaw),cy=Math.cos(camYaw);
   /* movement relative to camera facing */
   var mvx=sy*f+cy*r, mvy=-cy*f+sy*r;
@@ -9781,7 +10061,7 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.31',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.32',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -10092,11 +10372,11 @@ window.__store1={version:'v0.10.31',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     return PLAY_TYPES[x.model]==='maimai'&&x.subCv;})[0];
     return o?o.subCv.toDataURL():null;},
   get maiLaneDeg(){var o=[];for(var i=0;i<8;i++)o.push(+(maiLaneAng(i)*180/Math.PI).toFixed(1));return o;},
-  get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.75*HERO_SCALE).toFixed(3);},get yuHeightM(){return +(1.75*YU_SCALE).toFixed(3);},get faceState(){return {player:localAvatar.faceName||'default',yu:catClerk.faceName||'default',npcs:catNpcs.map(function(n){return n.av.faceName||'default';})};},setFace:function(who,name){if(who==='yu')setFace(catClerk,name,6000);else if(who==='npc')catNpcs.forEach(function(n){setFace(n.av,name,6000);});else setFace(localAvatar,name,6000);return name;},get catColorIdx(){return localCatColorIdx;},get interactState(){var it=nearInteract();return {near:it?it.kind+':'+it.label:null,sitting:sitting?sitting.i:null,washing:!!washing,yuLine:catClerk.line||'',yuUntil:catClerk.interactUntil||0};},get catNpcs(){return catNpcs.map(function(n){return {px:+n.px.toFixed(1),py:+n.py.toFixed(1),state:n.state,heading:+n.heading.toFixed(3),act:n.act?n.act.kind:null,sub:n.sub||null,claim:n.claim,songsDone:n.songsDone||0,requestSongIdx:n.requestSongIdx!=null?n.requestSongIdx:null,actSong:n.act&&n.act.songIdx!=null?n.act.songIdx:null,actObj:n.act&&n.act.o?OBJECTS.indexOf(n.act.o):null,repaths:n.repathTotal||0,stuck:+(n.stuckTotal||0).toFixed(1),inWall:collidesWall(n.px,n.py,0.2),colorIdx:n.colorIdx,line:n.line||'',visible:n.av.group.visible,loaded:!!n.av.model,phone:!!n.av.phonePose,bubbleVisible:!!(n.bubble&&n.bubble.visible)};});},npcCabTalk:function(i,type,ctx){var n=catNpcs[i];if(!n)return false;n.interactUntil=performance.now()+5200;n.chatHold=true;return openCabTalk(n,{type:type,ctx:ctx||'n'});},cabTalkTypes:function(){return Object.keys(CAB_TALK);},npcForce:function(i,kind){var n=catNpcs[i];if(!n)return false;npcEndAct(n);n.actsDone=0;return npcPickActivity(n,kind);},
+  get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.75*HERO_SCALE).toFixed(3);},get yuHeightM(){return +(1.75*YU_SCALE).toFixed(3);},get faceState(){return {player:localAvatar.faceName||'default',yu:catClerk.faceName||'default',npcs:catNpcs.map(function(n){return n.av.faceName||'default';})};},setFace:function(who,name){if(who==='yu')setFace(catClerk,name,6000);else if(who==='npc')catNpcs.forEach(function(n){setFace(n.av,name,6000);});else setFace(localAvatar,name,6000);return name;},get catColorIdx(){return localCatColorIdx;},get interactState(){var it=nearInteract();return {near:it?it.kind+':'+it.label:null,sitting:sitting?sitting.i:null,washing:!!washing,yuLine:catClerk.line||'',yuUntil:catClerk.interactUntil||0};},get catNpcs(){return catNpcs.map(function(n){return {px:+n.px.toFixed(1),py:+n.py.toFixed(1),state:n.state,heading:+n.heading.toFixed(3),act:n.act?n.act.kind:null,sub:n.sub||null,claim:n.claim,songsDone:n.songsDone||0,requestSongIdx:n.requestSongIdx!=null?n.requestSongIdx:null,actSong:n.act&&n.act.songIdx!=null?n.act.songIdx:null,actDiff:n.act&&n.act.diffIdx!=null?n.act.diffIdx:null,actObj:n.act&&n.act.o?OBJECTS.indexOf(n.act.o):null,repaths:n.repathTotal||0,stuck:+(n.stuckTotal||0).toFixed(1),inWall:collidesWall(n.px,n.py,0.2),colorIdx:n.colorIdx,line:n.line||'',visible:n.av.group.visible,loaded:!!n.av.model,phone:!!n.av.phonePose,bubbleVisible:!!(n.bubble&&n.bubble.visible)};});},npcCabTalk:function(i,type,ctx){var n=catNpcs[i];if(!n)return false;n.interactUntil=performance.now()+5200;n.chatHold=true;return openCabTalk(n,{type:type,ctx:ctx||'n'});},cabTalkTypes:function(){return Object.keys(CAB_TALK);},npcForce:function(i,kind){var n=catNpcs[i];if(!n)return false;npcEndAct(n);n.actsDone=0;return npcPickActivity(n,kind);},npcMaiPickDiff:function(i,songIdx){var n=catNpcs[i];if(!n)return null;var o=OBJECTS.filter(function(x){return x.model==='maimai-glb';})[0];npcEndAct(n);n.actsDone=0;n.act={kind:'mai',o:o,side:'L'};n.claim='maiCab'+OBJECTS.indexOf(o);n.sub='select';n.subTimer=99;n.songsDone=0;n.requestSongIdx=songIdx;n.state='act';npcMaiUpdate(n,0.1);var d=n.act?n.act.diffIdx:null;var lv=(d!=null&&MAI_SONGS[songIdx].diffs)?MAI_SONGS[songIdx].diffs[d].lv:null;npcEndAct(n);n.actsDone=0;n.state='idle';n.timer=999;return {diffIdx:d,lv:lv};},
   npcPhonePose:function(i){var n=catNpcs[i];if(!n)return false;var stools=OBJECTS.filter(function(o){return o.model==='plastic-stool-glb';});if(!stools.length)return false;npcEndAct(n);n.act={kind:'stool',o:stools[0],heading:Math.PI};n.claim='stool'+OBJECTS.indexOf(stools[0]);n.px=stools[0].px;n.py=stools[0].py;n.state='act';n.heading=Math.PI;n.av.group.rotation.y=0;npcStartAct(n);n.timer=999;setFace(n.av,'curious',999000);return {px:n.px,py:n.py,phone:!!n.av.phonePose,face:n.av.faceName};},
   get lightState(){return {hemi:+hemiLight.intensity.toFixed(3),hemiCol:hemiLight.color.getHexString(),indoor:indoorLights.map(function(l){return {i:+l.intensity.toFixed(1),dist:l.distance,decay:l.decay,pool:l.userData.pool,col:l.color.getHexString()};})};},
   playStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||null);if(!info)return null;return {type:info.type,side:info.side,nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),dist:+info.dist.toFixed(3),lat:+info.lat.toFixed(3),collides:collides(info.nx,info.ny,0.34),collidesIgnoreOwn:collides(info.nx,info.ny,0.34,o),pathFromSpawn:(function(){var p=yuPathFind(42,88.5,info.nx,info.ny);return p?p.length:null;})()};},
-  maiStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||'L');return {gap:PLAY_CTRL.maimai.gap,dist:+info.dist.toFixed(3),nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),fx:+info.fx.toFixed(3),fy:+info.fy.toFixed(3)};},get modelsLoaded(){return MODELS_LOADED;},setModelsLoaded:setModelsLoaded,get footBoxCount(){return OBJECTS.filter(function(o){return !!o.footBox;}).length;},get modelCloneCount(){return OBJECTS.filter(function(o){return !o.footBox&&o.group.children.length>0;}).length;},get npcCount(){return catNpcs.length;},maiDistGain:maiDistGain,cabDuckGain:cabDuckGain,cabDuck:CAB_DUCK,get specAudio(){return Object.keys(maiSpecSources).map(function(k){var e=maiSpecSources[k];return {key:k,pending:!!e.pending,songIdx:e.songIdx,gain:+(e.gainVal||0).toFixed(3),dist:+(e.dist||0).toFixed(2),pos:e.startPos!=null&&coinAudio?+(e.startPos+(coinAudio.currentTime-e.startCtx)).toFixed(2):null};});},specGainFor:maiSpecGainFor,get playerRadiusM(){return RADIUS_M;},
+  maiStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||'L');return {gap:PLAY_CTRL.maimai.gap,dist:+info.dist.toFixed(3),nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),fx:+info.fx.toFixed(3),fy:+info.fy.toFixed(3)};},get maiDrawCount(){return maiDrawCount;},maiDrawBench:function(n){if(!maiSong)return null;n=n||60;var t0=performance.now();for(var i=0;i<n;i++)maiSongDraw();var ms=performance.now()-t0;return {n:n,msPerDraw:+(ms/n).toFixed(2),canvasPx:maiSong.cv.width};},get isTouch(){return !!isTouch;},get isTablet(){return isTablet;},get touchRunHeld(){return touchRunHeld;},get modelsLoaded(){return MODELS_LOADED;},setModelsLoaded:setModelsLoaded,setObjectLoaded:setObjectLoaded,get modelOffKeys(){return Object.keys(MODEL_OFF);},get objLoadState(){return OBJECTS.map(function(o,i){return {i:i,key:objLoadKey(o),wanted:objWanted(o),foot:!!o.footBox,clone:objHasModel(o)};});},get footBoxCount(){return OBJECTS.filter(function(o){return !!o.footBox;}).length;},get modelCloneCount(){return OBJECTS.filter(objHasModel).length;},instState:function(){var types=0,draws=0,instances=0;Object.keys(MODELS).forEach(function(id){var d=MODELS[id];if(d.inst){types++;draws+=d.inst.meshes.length;instances+=d.inst.objs.length;}});return {types:types,instancedDraws:draws,instances:instances};},get npcCount(){return catNpcs.length;},maiDistGain:maiDistGain,cabDuckGain:cabDuckGain,cabDuck:CAB_DUCK,get specAudio(){return Object.keys(maiSpecSources).map(function(k){var e=maiSpecSources[k];return {key:k,pending:!!e.pending,songIdx:e.songIdx,gain:+(e.gainVal||0).toFixed(3),dist:+(e.dist||0).toFixed(2),pos:e.startPos!=null&&coinAudio?+(e.startPos+(coinAudio.currentTime-e.startCtx)).toFixed(2):null};});},specGainFor:maiSpecGainFor,get playerRadiusM(){return RADIUS_M;},
   get maiSong(){if(!maiSong)return null;
     var pos=maiSongPos(),next=null;
     for(var i=0;i<maiSong.notes.length;i++){
@@ -10123,7 +10403,7 @@ window.__store1={version:'v0.10.31',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.31 正式版（修復選歌第二頁「下一個分類」爆錯 songIdx）]');
+console.log('[靜音堂一號店 v0.10.32 正式版（自定義模型載入：逐台勾選）]');
 })();
 </script>
 </body>
