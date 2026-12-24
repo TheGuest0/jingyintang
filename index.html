@@ -207,10 +207,14 @@
   #mpLog .n{color:#8fd4ff;font-weight:800}
   #mpLog .sys{color:rgba(255,255,255,.55);font-size:12px}
   body.chatOpen #joy{opacity:0;visibility:hidden}
-  #storeScaleRow{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
-  #storeScaleRow button{padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(20,24,40,.85);color:#fff;font-weight:800;cursor:pointer}
-  #storeScaleRange{flex:1;min-width:110px}
-  #storeScaleVal{font-weight:900;color:#ffd7ec;min-width:44px;text-align:center}
+  #modelLoadRow{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+  #modelLoadRow button{padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(20,24,40,.85);color:#fff;font-weight:800;cursor:pointer}
+  #modelLoadRow button.on{background:#d63384;border-color:#ffd7ec}
+  #modelLoadVal{font-weight:900;color:#ffd7ec}
+  #fullmap #mapSettingsDot{position:absolute;box-sizing:border-box;z-index:6;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;border:1.5px solid rgba(255,215,236,.75);background:#d63384;color:#fff;font-size:17px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  #mapSettingsPanel{position:absolute;z-index:6;right:14px;bottom:calc(62px + env(safe-area-inset-bottom,0px));width:min(340px,calc(100vw - 28px));box-sizing:border-box;background:rgba(8,12,26,.92);border:1.5px solid rgba(255,215,236,.5);border-radius:14px;padding:12px 14px;color:#fff;backdrop-filter:blur(6px);box-shadow:0 8px 26px rgba(0,0,0,.5);display:none;touch-action:pan-y}
+  #mapSettingsPanel.open{display:block}
+  #mapSettingsPanel h3{margin:0 0 4px;font-size:15px;letter-spacing:2px;color:#ffd7ec}
   @media (max-width:560px){#minimapWrap{left:auto;right:12px;bottom:auto;top:calc(10px + env(safe-area-inset-top,0px))}#minimap{width:112px;height:112px}#mpPanel{left:8px;right:8px;top:auto;bottom:calc(104px + env(safe-area-inset-bottom,0px));width:auto;max-height:46dvh}#mpLog{max-height:72px}}
 
   /* v0.10.25 song-select UI redo (user reference layout, own art) */
@@ -274,8 +278,12 @@
     <span class="sw" style="background:#2f7fe0"></span>廁所門<br>
     <span id="storeDims">27×28公尺・756平方公尺・約228.7坪（1格＝1公尺）</span>
   </div>
-  <div id="storeScaleRow"><span>店面大小</span><button id="storeScaleMinus" type="button">－</button><input id="storeScaleRange" type="range" min="50" max="200" step="5" value="100"><button id="storeScalePlus" type="button">＋</button><span id="storeScaleVal">100%</span><button id="storeScaleReset" type="button">重置100%</button></div>
   <div class="row"><button id="closeMap" type="button">關閉地圖</button></div>
+  </div>
+  <button id="mapSettingsDot" type="button" aria-label="設定" title="設定">⚙</button>
+  <div id="mapSettingsPanel">
+    <h3>設定</h3>
+    <div id="modelLoadRow"><span>模型載入</span><button id="modelLoadOn" type="button">載入</button><button id="modelLoadOff" type="button">不載入</button><span id="modelLoadVal"></span></div>
   </div>
 <div id="mpPanel">
   <div id="mpHead"><span id="mpDot"></span><span id="mpRoom">房間</span><span id="mpCount">線上 1 人</span><button type="button" id="mpToggle" aria-label="收合多人面板">–</button></div>
@@ -372,78 +380,17 @@ window.addEventListener('error',function(e){errBox.style.display='block';errBox.
    Scale (user 2026-12-21): plan 1格 = 1m, shop 27m x 28m = 756 m2,
    approx 228.7坪. Floor rect is 98.1 x 98 plan units. */
 var SX=27/98.1, SZ=28/98;
-/* v0.10.22 user: 把測試版店面大小調整功能同步正式版 -- whole-store
-   scale 50%..200% about the plan centre. X/Z include the scale so
-   every plan-based position (player/NPC/Yu/vehicles included) lands
-   on the scaled store; store-owned meshes are registered with
-   their base transform and re-applied at the new scale (floor,
-   walls, glass, WC doors, ceiling, lights, models, screens,
-   storefront shell + sign). Person height/eye/speed stay in real
-   metres; collision distances convert with the scale. Saved. */
-var STORE_SCALE=1;
-try{var _ss=parseFloat(localStorage.getItem('jingyintang-store-scale'));
-  if(isFinite(_ss))STORE_SCALE=Math.max(0.5,Math.min(2,_ss));}catch(e){}
-var storeRoots=[];
-function storeReg(obj){
-  if(!obj||obj.userData._sb)return obj;
-  obj.userData._sb={px:obj.position.x/STORE_SCALE,py:obj.position.y,
-    pz:obj.position.z/STORE_SCALE,sx:obj.scale.x,sy:obj.scale.y,
-    sz:obj.scale.z};
-  storeRoots.push(obj);applyStoreRoot(obj);return obj;}
-function applyStoreRoot(obj){
-  var b=obj.userData._sb;if(!b)return;
-  obj.position.x=b.px*STORE_SCALE;obj.position.y=b.py*STORE_SCALE;
-  obj.position.z=b.pz*STORE_SCALE;
-  obj.scale.set(b.sx*STORE_SCALE,b.sy*STORE_SCALE,b.sz*STORE_SCALE);}
-function storeDimsText(){
-  var w=27*STORE_SCALE,d=28*STORE_SCALE,a=w*d;
-  return w.toFixed(1)+'×'+d.toFixed(1)+'公尺・'+a.toFixed(0)+
-    '平方公尺・約'+(a*0.3025).toFixed(1)+'坪（1格＝'+
-    STORE_SCALE.toFixed(2)+'公尺）';}
-function setStoreScale(v){
-  if(!isFinite(v))return STORE_SCALE;
-  STORE_SCALE=Math.max(0.5,Math.min(2,v));
-  try{localStorage.setItem('jingyintang-store-scale',
-    String(STORE_SCALE));}catch(e){}
-  storeRoots.forEach(applyStoreRoot);
-  if(typeof indoorLights!=='undefined')indoorLights.forEach(
-    function(l){l.distance=26*STORE_SCALE;});
-  if(typeof applyAutoDoor==='function')applyAutoDoor();
-  if(typeof OBJECTS!=='undefined')OBJECTS.forEach(function(o){
-    if(o.screenMesh){scene.remove(o.screenMesh);o.screenMesh=null;}
-    if(o.subMesh){scene.remove(o.subMesh);o.subMesh=null;o.subSide=null;}
-    if(typeof refreshCoinScreen==='function')refreshCoinScreen(o);});
-  var r=document.getElementById('storeScaleRange');
-  if(r)r.value=Math.round(STORE_SCALE*100);
-  var val=document.getElementById('storeScaleVal');
-  if(val)val.textContent=Math.round(STORE_SCALE*100)+'%';
-  var dims=document.getElementById('storeDims');
-  if(dims)dims.textContent=storeDimsText();
-  if(typeof camPos!=='undefined')camPos=null;
-  return STORE_SCALE;}
-(function(){
-  var r=document.getElementById('storeScaleRange');
-  if(r){r.value=Math.round(STORE_SCALE*100);
-    r.addEventListener('input',function(){
-      setStoreScale(parseInt(r.value,10)/100);});}
-  var mn=document.getElementById('storeScaleMinus');
-  if(mn)mn.addEventListener('click',function(){
-    setStoreScale(STORE_SCALE-0.05);});
-  var pl=document.getElementById('storeScalePlus');
-  if(pl)pl.addEventListener('click',function(){
-    setStoreScale(STORE_SCALE+0.05);});
-  var rs=document.getElementById('storeScaleReset');
-  if(rs)rs.addEventListener('click',function(){setStoreScale(1);});
-  var val=document.getElementById('storeScaleVal');
-  if(val)val.textContent=Math.round(STORE_SCALE*100)+'%';
-  var dims=document.getElementById('storeDims');
-  if(dims)dims.textContent=storeDimsText();
-})();
+/* v0.10.30 user: 調整店內大小的功能可以在正式版移除 因為沒有作用
+   -- whole-store size adjustment removed from formal (slider
+   UI + scaling logic + saved setting); store fixed at 100%
+   (27x28m, 1格=1公尺). Test version keeps it. storeReg stays
+   as a no-op so its many call sites need no churn. */
+function storeReg(obj){return obj;}
 var WALL_H=4.0;               /* ceiling height, metres (v10: 天花板 4m) */
 var RADIUS_M=0.34; /* v0.10.18: 2.5m cat, 0.41*2.5/3.0=0.342 */            /* player collision radius, metres (2.50m chibi; v0.10.6 0.46->0.40 so WC channels pass) */
 var WALK_MS=3.36, FAST_MS=6.24;
-function X(px){return (px-50)*SX*STORE_SCALE;}
-function Z(py){return (py-50)*SZ*STORE_SCALE;}
+function X(px){return (px-50)*SX;}
+function Z(py){return (py-50)*SZ;}
 
 var WALLS=[
   [0,0,1.3,98],
@@ -552,7 +499,7 @@ INDOOR_POOL.forEach(function(p){
   var l=new THREE.PointLight(0xffdfbc,20,26,1.55); /* v0.10.19 wider/softer falloff, same 4000K colour */
   l.position.set(X(p[0]),WALL_H-0.28,Z(p[1]));
   l.userData.pool=p[2];
-  scene.add(l);storeReg(l);l.distance=26*STORE_SCALE;indoorLights.push(l);
+  scene.add(l);storeReg(l);l.distance=26;indoorLights.push(l);
 });
 
 /* ============ CANVAS TEXTURES ============ */
@@ -940,7 +887,7 @@ var sensorLedMat=new THREE.MeshStandardMaterial({color:0x222222,
 function autoDoorEased(){var o=autoDoor.open;return o*o*(3-2*o);}
 function applyAutoDoor(){
   if(!autoDoor.left||!autoDoor.right)return;
-  var pw=(ENTRANCE[2]-ENTRANCE[0])*SX*STORE_SCALE/2;
+  var pw=(ENTRANCE[2]-ENTRANCE[0])*SX/2;
   var slide=autoDoorEased()*pw*0.94;
   autoDoor.left.position.x=X(ENTRANCE[0])+pw/2-slide;
   autoDoor.right.position.x=X(ENTRANCE[2])-pw/2+slide;
@@ -1287,7 +1234,134 @@ function prepareGlbTemplate(inner,targetH,def){
   return {template:template,wM:size.x*norm,dM:size.z*norm,hM:size.y*norm};
 }
 var loadNote=document.getElementById('mapLoad'); /* 載入文字只顯示在全螢幕地圖內 */
+/* v0.10.30 user: 正式版增加模型載入選項 -- same load/unload
+   toggle as test v24, now in the formal fullscreen-map
+   (settings-dot panel), default 載入, saved. Scope: the 49
+   placed objects (cabinets/furniture/partitions). 不載入
+   unloads their GLB geometry (clones removed, template
+   geometry/materials disposed, GLBs not even fetched when
+   the saved setting is off at boot) and leaves only a
+   footprint box + name label per object; collision, coin/
+   play, multiplayer and NPCs read OBJECTS/MODELS data, not
+   the meshes, and the disc/sub screens are scene-level, so
+   everything keeps working. Characters, Yu, vehicles,
+   storefront shell and WC doors are not part of the toggle.
+   Switching back reloads in place, box swapped for the
+   model as each GLB arrives. */
+var MODELS_LOADED=true;
+try{if(localStorage.getItem('jingyintang-models-loaded')==='0')
+  MODELS_LOADED=false;}catch(e){}
+var objectsGen=0; /* bumped on toggle/arrival: collision caches */
+var modelLoadGen=0; /* cancels an in-flight load queue */
+var footNameTex={};
+function footNameTexture(id,def){
+  if(footNameTex[id])return footNameTex[id];
+  var cv=document.createElement('canvas');cv.width=512;cv.height=96;
+  var c=cv.getContext('2d');
+  c.fillStyle='rgba(10,14,28,0.72)';
+  if(c.roundRect){c.beginPath();c.roundRect(6,10,500,76,20);c.fill();}
+  else c.fillRect(6,10,500,76);
+  c.font='700 42px sans-serif';c.textAlign='center';
+  c.textBaseline='middle';c.fillStyle='#fff';
+  c.fillText(def.name,256,50);
+  var tex=new THREE.CanvasTexture(cv);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  footNameTex[id]=tex;return tex;}
+function makeFootBox(o){
+  var def=MODELS[o.model];
+  var g=new THREE.Group();g.name='footBox';
+  /* o.group local units: x/z are plan units x0.24 (group scale
+     carries SX/0.24), y is metres; see applyObjTransform */
+  var w=Math.max(0.2,def.w*0.24),d=Math.max(0.2,def.d*0.24),
+      h=Math.max(0.2,def.h||1);
+  var geo=new THREE.BoxGeometry(w,h,d);
+  var col=new THREE.Color(def.css||'#8a8f98');
+  var box=new THREE.Mesh(geo,new THREE.MeshStandardMaterial(
+    {color:col,transparent:true,opacity:0.32,roughness:0.85,
+     depthWrite:false}));
+  box.position.y=h/2;g.add(box);
+  var edges=new THREE.LineSegments(new THREE.EdgesGeometry(geo),
+    new THREE.LineBasicMaterial({color:col}));
+  edges.position.y=h/2;g.add(edges);
+  var sp=new THREE.Sprite(new THREE.SpriteMaterial(
+    {map:footNameTexture(o.model,def),transparent:true,
+     depthWrite:false}));
+  var worldW=Math.min(2.4,Math.max(1.0,def.w*SX*o.scale*(o.sx||1)));
+  sp.scale.set(worldW/(o.scale*(o.sx||1)*SX/0.24),0.45/o.scale,1);
+  sp.position.y=h+0.35/o.scale;
+  g.add(sp);
+  return g;}
+function removeFootBox(o){
+  if(!o.footBox)return;
+  o.group.remove(o.footBox);
+  o.footBox.traverse(function(m){
+    if(m.geometry)m.geometry.dispose();
+    if(m.material)m.material.dispose(); /* name tex cached/shared */
+  });
+  o.footBox=null;}
+function disposeTemplate(def){
+  if(!def.template)return;
+  def.template.traverse(function(m){
+    if(m.geometry)m.geometry.dispose();
+    var mats=Array.isArray(m.material)?m.material:
+      (m.material?[m.material]:[]);
+    mats.forEach(function(mat){
+      for(var k in mat)
+        if(mat[k]&&mat[k].isTexture)mat[k].dispose();
+      mat.dispose();});});
+  def.template=null;}
+function refreshModelLoadUI(){
+  var on=document.getElementById('modelLoadOn'),
+      off=document.getElementById('modelLoadOff'),
+      val=document.getElementById('modelLoadVal');
+  if(on)on.className=MODELS_LOADED?'on':'';
+  if(off)off.className=MODELS_LOADED?'':'on';
+  if(val)val.textContent=MODELS_LOADED?'載入':'不載入（佔地盒）';}
+function setModelsLoaded(on){
+  on=!!on;
+  if(on===MODELS_LOADED){refreshModelLoadUI();return MODELS_LOADED;}
+  MODELS_LOADED=on;
+  try{localStorage.setItem('jingyintang-models-loaded',
+    on?'1':'0');}catch(e){}
+  modelLoadGen++;objectsGen++;
+  refreshModelLoadUI();
+  if(!on){
+    OBJECTS.forEach(function(o){
+      /* drop GLB clones, keep only the footprint box */
+      for(var i=o.group.children.length-1;i>=0;i--)
+        o.group.remove(o.group.children[i]);
+      o.footBox=makeFootBox(o);o.group.add(o.footBox);});
+    Object.keys(MODELS).forEach(function(id){
+      disposeTemplate(MODELS[id]);});
+    objectsLoaded=OBJECTS.length;objectsFailed=[];
+    loadNote.style.display='block';loadNote.className='';
+    loadNote.textContent='模型不載入（佔地盒模式）';
+    setTimeout(function(){
+      if(!MODELS_LOADED)loadNote.style.display='none';},1500);
+  }else{
+    loadFixedObjects(); /* boxes swapped out as GLBs arrive */
+  }
+  return MODELS_LOADED;}
+(function(){
+  var on=document.getElementById('modelLoadOn'),
+      off=document.getElementById('modelLoadOff');
+  if(on)on.addEventListener('click',function(){
+    setModelsLoaded(true);});
+  if(off)off.addEventListener('click',function(){
+    setModelsLoaded(false);});
+  refreshModelLoadUI();})();
 function loadFixedObjects(){
+  if(!MODELS_LOADED){
+    OBJECTS.forEach(function(o){
+      if(!o.footBox){o.footBox=makeFootBox(o);
+        o.group.add(o.footBox);}});
+    objectsLoaded=OBJECTS.length;
+    loadNote.style.display='block';loadNote.className='';
+    loadNote.textContent='模型不載入（佔地盒模式）';
+    setTimeout(function(){
+      if(!MODELS_LOADED)loadNote.style.display='none';},1500);
+    return;}
+  var gen=++modelLoadGen;
   var queue=Object.keys(MODELS).filter(function(id){return MODELS[id].file;}),total=queue.length,done=0;
   loadNote.style.display='block';
   loadNote.textContent='模型載入中 0/'+total+'…';
@@ -1302,6 +1376,7 @@ function loadFixedObjects(){
       }
       return;
     }
+    if(gen!==modelLoadGen||!MODELS_LOADED)return; /* toggled off */
     var id=queue.shift(),def=MODELS[id];
     fetch(def.file).then(function(r){
       if(!r.ok)throw new Error('HTTP '+r.status);
@@ -1317,17 +1392,23 @@ function loadFixedObjects(){
       def.w=Math.max(0.5,prep.wM/SX);
       def.d=Math.max(0.5,prep.dM/SZ);
       def.h=prep.hM;
+      if(gen!==modelLoadGen||!MODELS_LOADED){
+        disposeTemplate(def);return;}
       OBJECTS.forEach(function(o){
         if(o.model!==id)return;
+        removeFootBox(o);
         o.group.add(def.template.clone(true));
-        objectsLoaded++;
       });
+      objectsGen++;
+      objectsLoaded=OBJECTS.filter(function(o){
+        return o.group.children.length>0;}).length;
     }).catch(function(err){
       objectsFailed.push(def.name);
       loadNote.className='err';loadNote.style.display='block';
       loadNote.textContent='模型載入失敗：'+def.name+'（'+def.file+'）'+
         ((err&&err.message)||err)+'。沒有放進任何替代模型，重新整理可再試。';
     }).then(function(){
+      if(gen!==modelLoadGen||!MODELS_LOADED)return;
       done++;
       if(!objectsFailed.length)loadNote.textContent='模型載入中 '+done+'/'+total+'…';
       setTimeout(next,30);
@@ -1818,7 +1899,7 @@ function npcWalkStep(n,dt){
   var wp=n.path&&n.path[n.pathI];
   if(!wp)return true;
   var dx=wp[0]-n.px,dy=wp[1]-n.py;
-  var dM=Math.hypot(dx*SX*STORE_SCALE,dy*SZ*STORE_SCALE);
+  var dM=Math.hypot(dx*SX,dy*SZ);
   if(dM<0.10){n.pathI++;n.wpT=0;n.stuckT=0;
     return n.pathI>=n.path.length;}
   n.wpT=(n.wpT||0)+dt;
@@ -2868,16 +2949,16 @@ var NO_COLLIDE=/[?&]nocollide=1/.test(location.search);
 var _obbCache=null,_obbLoaded=-1;
 function maiObbCache(){
   /* def.w/d are measured as GLBs load; rebuild until all in */
-  if(_obbCache&&_obbLoaded===objectsLoaded)return _obbCache;
-  _obbLoaded=objectsLoaded;
+  if(_obbCache&&_obbLoaded===objectsLoaded+':'+objectsGen)return _obbCache;
+  _obbLoaded=objectsLoaded+':'+objectsGen;
   _obbCache=[];
   for(var j=0;j<OBJECTS.length;j++){
     var o=OBJECTS[j],def=MODELS[o.model];
     if(!def)continue;
     var a=-o.rot*Math.PI/180;
-    var hw=def.w*o.scale*(o.sx||1)*SX*STORE_SCALE/2,
-        hd=def.d*o.scale*(o.sy||1)*SZ*STORE_SCALE/2;
-    var frontLy=def.pad?def.pad.bodyLy*STORE_SCALE:hd;
+    var hw=def.w*o.scale*(o.sx||1)*SX/2,
+        hd=def.d*o.scale*(o.sy||1)*SZ/2;
+    var frontLy=def.pad?def.pad.bodyLy:hd;
     _obbCache.push({o:o,px:o.px,py:o.py,cos:Math.cos(a),
       sin:Math.sin(a),hw:hw,hd:hd,frontLy:frontLy,
       boundR:Math.hypot(hw,Math.max(hd,Math.abs(frontLy)))});
@@ -2890,7 +2971,7 @@ function collides(px,py,rad,ignoreObj){
   for(var i=0;i<COLLIDERS.length;i++){
     var r=COLLIDERS[i];
     var cx=Math.max(r[0],Math.min(px,r[2])),cy=Math.max(r[1],Math.min(py,r[3]));
-    var dx=(px-cx)*SX*STORE_SCALE,dy=(py-cy)*SZ*STORE_SCALE;
+    var dx=(px-cx)*SX,dy=(py-cy)*SZ;
     if(dx*dx+dy*dy<rr*rr)return true;
   }
   /* automatic-door panels collide only where the glass currently is */
@@ -2903,7 +2984,7 @@ function collides(px,py,rad,ignoreObj){
       var pr=panels[k];
       var pcx=Math.max(pr[0],Math.min(px,pr[2])),
           pcy=Math.max(pr[1],Math.min(py,pr[3]));
-      var pdx=(px-pcx)*SX*STORE_SCALE,pdy=(py-pcy)*SZ*STORE_SCALE;
+      var pdx=(px-pcx)*SX,pdy=(py-pcy)*SZ;
       if(pdx*pdx+pdy*pdy<rr*rr)return true;
     }
   }
@@ -2915,7 +2996,7 @@ function collides(px,py,rad,ignoreObj){
       var dd2=wd.def;
       var qx2=Math.max(dd2.x-dd2.gap/2,Math.min(px,dd2.x+dd2.gap/2));
       var qy2=Math.max(dd2.y-0.3,Math.min(py,dd2.y+0.3));
-      var ddx2=(px-qx2)*SX*STORE_SCALE,ddy2=(py-qy2)*SZ*STORE_SCALE;
+      var ddx2=(px-qx2)*SX,ddy2=(py-qy2)*SZ;
       if(ddx2*ddx2+ddy2*ddy2<rr*rr)return true;
     }
   }
@@ -2928,7 +3009,7 @@ function collides(px,py,rad,ignoreObj){
   for(var j=0;j<obs.length;j++){
     var b=obs[j];
     if(b.o===ignoreObj)continue;
-    var ox=(px-b.px)*SX*STORE_SCALE,oy=(py-b.py)*SZ*STORE_SCALE;
+    var ox=(px-b.px)*SX,oy=(py-b.py)*SZ;
     var br=b.boundR+rr;
     if(ox*ox+oy*oy>br*br)continue; /* broad phase */
     var lx=ox*b.cos-oy*b.sin,ly=ox*b.sin+oy*b.cos;
@@ -2954,10 +3035,10 @@ function platformHeightAt(px,py){
   for(var j=0;j<OBJECTS.length;j++){
     var o=OBJECTS[j],def=MODELS[o.model];
     if(!def||!def.pad)continue;
-    var a=-o.rot*Math.PI/180,ox=(px-o.px)*SX*STORE_SCALE,oy=(py-o.py)*SZ*STORE_SCALE;
+    var a=-o.rot*Math.PI/180,ox=(px-o.px)*SX,oy=(py-o.py)*SZ;
     var lx=ox*Math.cos(a)-oy*Math.sin(a),ly=ox*Math.sin(a)+oy*Math.cos(a);
-    var hw=def.w*o.scale*(o.sx||1)*SX*STORE_SCALE/2,hd=def.d*o.scale*(o.sy||1)*SZ*STORE_SCALE/2;
-    if(Math.abs(lx)<=hw&&ly>=def.pad.bodyLy*STORE_SCALE&&ly<=hd)return def.pad.h*STORE_SCALE;
+    var hw=def.w*o.scale*(o.sx||1)*SX/2,hd=def.d*o.scale*(o.sy||1)*SZ/2;
+    if(Math.abs(lx)<=hw&&ly>=def.pad.bodyLy&&ly<=hd)return def.pad.h;
   }
   return 0;
 }
@@ -3268,15 +3349,19 @@ function toggleMap(){
   if(window.__mpClearUnread)window.__mpClearUnread();
 }
 function closeMap(){full.classList.remove('open');mapPts={};mapDrag=null;mapPinch0=null;
+  var sp=document.getElementById('mapSettingsPanel');
+  if(sp)sp.classList.remove('open');
   var ae=document.activeElement;if(ae&&ae.tagName==='INPUT')ae.blur();}
 document.getElementById('minimapWrap').addEventListener('click',toggleMap);
+document.getElementById('mapSettingsDot').addEventListener('click',function(){
+  document.getElementById('mapSettingsPanel').classList.toggle('open');});
 document.getElementById('closeMap').addEventListener('click',closeMap);
 window.addEventListener('resize',function(){
   if(full.classList.contains('open'))drawFull();
 });
 /* wheel zoom about the pointer */
 full.addEventListener('wheel',function(e){
-  if(e.target&&e.target.closest&&e.target.closest('#mpPanel,#clockBox'))return; /* 面板內捲動聊天 */
+  if(e.target&&e.target.closest&&e.target.closest('#mpPanel,#clockBox,#mapSettingsPanel,#mapSettingsDot'))return; /* 面板內捲動聊天 */
   e.preventDefault();
   var anchor=mapScreenToPlan(e.clientX,e.clientY);
   var f=Math.exp(-e.deltaY*(e.deltaMode===1?0.05:0.0016));
@@ -3288,7 +3373,7 @@ full.addEventListener('contextmenu',function(e){e.preventDefault();});
 var mapPts={},mapDrag=null,mapPinch0=null;
 full.addEventListener('pointerdown',function(e){
   if(e.target&&e.target.id==='closeMap')return;
-  if(e.target&&e.target.closest&&e.target.closest('#mpPanel,#clockBox'))return; /* 面板點擊不拖地圖 */
+  if(e.target&&e.target.closest&&e.target.closest('#mpPanel,#clockBox,#mapSettingsPanel,#mapSettingsDot'))return; /* 面板點擊不拖地圖 */
   try{full.setPointerCapture(e.pointerId);}catch(err){}
   mapPts[e.pointerId]={x:e.clientX,y:e.clientY};
   var ids=Object.keys(mapPts);
@@ -3847,7 +3932,7 @@ function cameraAllowedDist(tx,ty,tz,dx,dy,dz,maxDist){
   var best=maxDist,t,i,r;
   if(dy>1e-6){t=(WALL_H-0.08-ty)/dy;if(t>0&&t<best)best=t;}
   if(dy<-1e-6){t=(0.15-ty)/dy;if(t>0&&t<best)best=t;}
-  var key=objectsLoaded+'|'+WALL_H+'|'+COLLIDERS.length;
+  var key=objectsLoaded+':'+objectsGen+'|'+WALL_H+'|'+COLLIDERS.length;
   if(_camCacheKey!==key){
     _camCacheKey=key;
     _camCache={rects:COLLIDERS.map(function(r){
@@ -3917,7 +4002,7 @@ function seatPlanPos(v,seat){
   return {px:v.px+(rx*sp.lat+fx*sp.fwd)/SX,
           py:v.py+(ry*sp.lat+fy*sp.fwd)/SZ, y:sp.y};
 }
-function distM(ax,ay,bx,by){var dx=(ax-bx)*SX*STORE_SCALE,dy=(ay-by)*SZ*STORE_SCALE;return Math.hypot(dx,dy);}
+function distM(ax,ay,bx,by){var dx=(ax-bx)*SX,dy=(ay-by)*SZ;return Math.hypot(dx,dy);}
 function nearVehicle(){
   var best=null,bd=1e9;
   VEHICLES.forEach(function(v){
@@ -4053,20 +4138,20 @@ function playStandInfo(o,side){
   var fx=-Math.sin(rot),fy=Math.cos(rot);
   var rx=fy,ry=-fx;
   var def=MODELS[o.model];
-  var halfD=(def?def.d*o.scale*SZ/2:0.8)*STORE_SCALE;
+  var halfD=(def?def.d*o.scale*SZ/2:0.8);
   var ctrl=PLAY_CTRL[type]||{gap:0.45,lat:0};
   var onPad=(type==='ddr'||type==='dancewalk');
-  var dist=ctrl.dist!=null?ctrl.dist*STORE_SCALE:
+  var dist=ctrl.dist!=null?ctrl.dist:
     (ctrl.pad!=null?halfD*ctrl.pad:halfD+ctrl.gap);
-  var lat=(ctrl.lat||0)*STORE_SCALE;
+  var lat=(ctrl.lat||0);
   if(type==='maimai'&&side)
-    lat=maiSideSign(side)*Math.abs(SCREEN_CFG.maimai.lats[0])*o.scale*STORE_SCALE;
+    lat=maiSideSign(side)*Math.abs(SCREEN_CFG.maimai.lats[0])*o.scale;
   else if(type==='ddr'&&side)
-    lat=maiSideSign(side)*0.48*o.scale*STORE_SCALE;
+    lat=maiSideSign(side)*0.48*o.scale;
   else if(type==='taiko'&&side)
-    lat=maiSideSign(side)*0.42*o.scale*STORE_SCALE;
+    lat=maiSideSign(side)*0.42*o.scale;
   return {type:type,side:side||null,fx:fx,fy:fy,onPad:onPad,dist:dist,lat:lat,
-    nx:o.px+(fx*dist+rx*lat)/(SX*STORE_SCALE),ny:o.py+(fy*dist+ry*lat)/(SZ*STORE_SCALE)};
+    nx:o.px+(fx*dist+rx*lat)/(SX),ny:o.py+(fy*dist+ry*lat)/(SZ)};
 }
 function nearCabinetInfo(){
   /* Pick by distance to the stand point, not the cabinet centre:
@@ -4839,16 +4924,16 @@ function refreshCoinScreen(o){
     var grp=new THREE.Group();
     (cfg.lats||[0]).forEach(function(latOff,li){
       var geom=cfg.circle?
-        new THREE.CircleGeometry(cfg.w*o.scale*STORE_SCALE/2,48):
-        new THREE.PlaneGeometry(cfg.w*o.scale*STORE_SCALE,cfg.h*o.scale*STORE_SCALE);
+        new THREE.CircleGeometry(cfg.w*o.scale/2,48):
+        new THREE.PlaneGeometry(cfg.w*o.scale,cfg.h*o.scale);
       var m=new THREE.Mesh(geom,
         new THREE.MeshBasicMaterial({map:coinScreenTex[type],
           toneMapped:false}));
       m.position.copy(origin)
-        .addScaledVector(lat,latOff*o.scale*STORE_SCALE)
-        .addScaledVector(up,cfg.y*o.scale*STORE_SCALE)
-        .addScaledVector(front,cfg.z*o.scale*STORE_SCALE)
-        .addScaledVector(normal,0.006*o.scale*STORE_SCALE);
+        .addScaledVector(lat,latOff*o.scale)
+        .addScaledVector(up,cfg.y*o.scale)
+        .addScaledVector(front,cfg.z*o.scale)
+        .addScaledVector(normal,0.006*o.scale);
       m.quaternion.copy(quat);
       if(isMai)m.name=(li===0?'L':'R'); /* lats [-x,+x] = left,right side */
       grp.add(m);
@@ -4916,7 +5001,7 @@ function maiSubEnsure(o){
     var cv=document.createElement('canvas');
     cv.width=1408;cv.height=560;
     var tex=maiTexHD(new THREE.CanvasTexture(cv));
-    var k=o.scale*STORE_SCALE;
+    var k=o.scale;
     var m=new THREE.Mesh(
       new THREE.PlaneGeometry(MAI_SUB.w*k,MAI_SUB.h*k),
       new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));
@@ -7458,14 +7543,14 @@ function maiScreenGeom(o,side){
     .addScaledVector(front,-Math.sin(tilt));
   var normal=front.clone().multiplyScalar(Math.cos(tilt))
     .addScaledVector(up,Math.sin(tilt));
-  var origin=new THREE.Vector3(X(o.px),cfg.y*o.scale*STORE_SCALE,Z(o.py))
-    .addScaledVector(front,cfg.z*o.scale*STORE_SCALE);
-  var discLat=Math.abs(cfg.lats[0])*o.scale*STORE_SCALE;
+  var origin=new THREE.Vector3(X(o.px),cfg.y*o.scale,Z(o.py))
+    .addScaledVector(front,cfg.z*o.scale);
+  var discLat=Math.abs(cfg.lats[0])*o.scale;
   return {cfg:cfg,front:front,lat:lat,planeUp:planeUp,
     normal:normal,origin:origin,discLat:discLat,
     /* centre of the played side's disc (0 = legacy twin view) */
     centerLat:side?maiSideSign(side)*discLat:0,
-    radius:cfg.w*o.scale*STORE_SCALE/2};
+    radius:cfg.w*o.scale/2};
 }
 function maiTargetFromNorm(o,u,v,side){
   var g=maiScreenGeom(o,side);
@@ -7733,18 +7818,43 @@ function maiTouchFull(){return !!(isTouch||maiTouchForce);}
    spectators still see the live disc + palm. Restored on exit. */
 function maiModelsRemoved(){return !!(maiFP.active&&maiTouchFull()&&!maiThirdPerson);}
 /* v0.10.11 user: "電腦遊玩時 把除了maimai以外的所有模型移除
-   不然好卡 遊戲結束再移回來" -- desktop miamia play (first
-   AND third person) renders only the cabinet being played
-   (+ its disc/sub screens), the player avatar and the FP
-   wrist arms; every other scene model (other cabinets,
-   furniture, walls, storefront, vehicles, remote players)
-   is hidden, not unloaded. Lights stay (not models) so the
-   cabinet is lit. Prior visibility is saved and restored on
-   exit; multiplayer packets keep flowing. Phone/tablet keep
-   the v0.10.6 whole-scene removal (third person there still
-   restores models, unchanged). */
+   不然好卡 遊戲結束再移回來" -- desktop miamia solo render.
+   v0.10.30 user: "然後其實視角內的模型也要載入" (screenshot:
+   only the cabinet + blue sky) -- models inside the camera
+   frustum (floor, walls, neighbouring cabinets, NPCs...)
+   now render too; only out-of-frustum scene roots / object
+   groups are hidden for performance (per-mesh frustum
+   culling still applies on top). The played cabinet, its
+   disc/sub screens, avatar and FP arms always stay. Lights
+   stay. Prior visibility saved/restored on exit; multiplayer
+   packets keep flowing. Phone/tablet keep the v0.10.6
+   whole-scene removal. */
 var maiSoloSaved=null;
 function maiSoloActive(){return !!(maiFP.active&&!maiTouchFull());}
+var _soloFrustum=new THREE.Frustum(),_soloMat=new THREE.Matrix4(),
+    _soloSphere=new THREE.Sphere();
+function soloChildSphere(c){
+  /* local bounding sphere cached per scene root; world sphere
+     re-derived from matrixWorld each frame so moving roots
+     (NPCs, vehicles, avatars) track correctly */
+  if(c.userData._soloSph)return c.userData._soloSph;
+  var box=new THREE.Box3().setFromObject(c),sph;
+  if(box.isEmpty())
+    sph=new THREE.Sphere(new THREE.Vector3(0,1,0),1.6);
+  else{
+    sph=box.getBoundingSphere(new THREE.Sphere());
+    c.updateWorldMatrix(true,false);
+    var inv=new THREE.Matrix4().copy(c.matrixWorld).invert();
+    sph.center.applyMatrix4(inv);
+    var e=c.matrixWorld.elements;
+    var ms=Math.max(Math.hypot(e[0],e[1],e[2]),
+      Math.hypot(e[4],e[5],e[6]),
+      Math.hypot(e[8],e[9],e[10]))||1;
+    sph.radius=Math.max(1.6,sph.radius/ms*1.15+0.05);}
+  c.userData._soloSph=sph;return sph;}
+function soloInFrustum(c){
+  _soloSphere.copy(soloChildSphere(c)).applyMatrix4(c.matrixWorld);
+  return _soloFrustum.intersectsSphere(_soloSphere);}
 function maiSoloApply(){
   if(!maiSoloActive()){
     if(maiSoloSaved){
@@ -7757,19 +7867,31 @@ function maiSoloApply(){
   keep.add(objectsGroup);keep.add(localAvatar.group);
   if(typeof mpSelfName!=='undefined')keep.add(mpSelfName);
   if(o){if(o.screenMesh)keep.add(o.screenMesh);
-    if(o.subMesh)keep.add(o.subMesh);
-}
+    if(o.subMesh)keep.add(o.subMesh);}
   if(maiFP.arms){keep.add(maiFP.arms.L.grp);keep.add(maiFP.arms.R.grp);}
   maiFP.rings.forEach(function(r){keep.add(r.m);});
+  camera.updateMatrixWorld();
+  _soloMat.multiplyMatrices(camera.projectionMatrix,
+    camera.matrixWorldInverse);
+  _soloFrustum.setFromProjectionMatrix(_soloMat);
   scene.children.forEach(function(c){
     if(c.isLight)return;
     if(!maiSoloSaved.has(c))maiSoloSaved.set(c,c.visible);
     if(keep.has(c)){if(c!==mpSelfName)c.visible=true;}
-    else c.visible=false;});
+    else c.visible=maiSoloSaved.get(c)&&soloInFrustum(c);});
   OBJECTS.forEach(function(ob){
     if(!maiSoloSaved.has(ob.group))
       maiSoloSaved.set(ob.group,ob.group.visible);
-    ob.group.visible=(ob===o);});
+    if(ob===o){ob.group.visible=true;return;}
+    var def=MODELS[ob.model];
+    _soloSphere.center.set(X(ob.px),
+      (def.h||1)*ob.scale/2,Z(ob.py));
+    _soloSphere.radius=0.5*Math.hypot(
+      def.w*SX*ob.scale*(ob.sx||1),
+      def.d*SZ*ob.scale*(ob.sy||1),
+      (def.h||1)*ob.scale)+0.1;
+    ob.group.visible=maiSoloSaved.get(ob.group)&&
+      _soloFrustum.intersectsSphere(_soloSphere);});
 }
 function maiSoloStats(){
   var visObj=0;OBJECTS.forEach(function(ob){
@@ -8976,7 +9098,7 @@ function collidesWall(px,py,rad,forPath){
     var r=COLLIDERS[i];
     var cx=Math.max(r[0],Math.min(px,r[2])),
         cy=Math.max(r[1],Math.min(py,r[3]));
-    var dx=(px-cx)*SX*STORE_SCALE,dy=(py-cy)*SZ*STORE_SCALE;
+    var dx=(px-cx)*SX,dy=(py-cy)*SZ;
     if(dx*dx+dy*dy<rr*rr)return true;
   }
   if(!forPath&&autoDoor.open<0.99){ /* pathfinding: sensor door opens on approach */
@@ -8988,7 +9110,7 @@ function collidesWall(px,py,rad,forPath){
       var pr=panels[k];
       var pcx=Math.max(pr[0],Math.min(px,pr[2])),
           pcy=Math.max(pr[1],Math.min(py,pr[3]));
-      var pdx=(px-pcx)*SX*STORE_SCALE,pdy=(py-pcy)*SZ*STORE_SCALE;
+      var pdx=(px-pcx)*SX,pdy=(py-pcy)*SZ;
       if(pdx*pdx+pdy*pdy<rr*rr)return true;
     }
   }
@@ -8998,7 +9120,7 @@ function collidesWall(px,py,rad,forPath){
       var dd2=wd.def;
       var qx2=Math.max(dd2.x-dd2.gap/2,Math.min(px,dd2.x+dd2.gap/2));
       var qy2=Math.max(dd2.y-0.3,Math.min(py,dd2.y+0.3));
-      var ddx2=(px-qx2)*SX*STORE_SCALE,ddy2=(py-qy2)*SZ*STORE_SCALE;
+      var ddx2=(px-qx2)*SX,ddy2=(py-qy2)*SZ;
       if(ddx2*ddx2+ddy2*ddy2<rr*rr)return true;
     }
   }
@@ -9010,7 +9132,7 @@ function collidesPath(px,py,rad){
   var obs=maiObbCache(),rr=(rad==null?0.42:rad);
   for(var j=0;j<obs.length;j++){
     var b=obs[j];
-    var ox=(px-b.px)*SX*STORE_SCALE,oy=(py-b.py)*SZ*STORE_SCALE;
+    var ox=(px-b.px)*SX,oy=(py-b.py)*SZ;
     var br=b.boundR+rr;
     if(ox*ox+oy*oy>br*br)continue;
     var lx=ox*b.cos-oy*b.sin,ly=ox*b.sin+oy*b.cos;
@@ -9024,7 +9146,7 @@ function collidesPath(px,py,rad){
 var _pathGrid=null,_pathGridSig='';
 function pathGrid(){
   var sig=wcDoors.map(function(w){return w.amt>0.7?1:0;}).join('')+
-    ':'+objectsLoaded;
+    ':'+objectsLoaded+':'+objectsGen;
   if(_pathGrid&&_pathGridSig===sig)return _pathGrid;
   _pathGridSig=sig;_pathGrid={};
   for(var x=2;x<=98;x++)for(var y=2;y<=132;y++)
@@ -9197,7 +9319,7 @@ function updateYuTask(dt){
   if(catClerk.mode==='idle'){catClerk.owner=false;return;}
   var homeD=distM(catClerk.px,catClerk.py,
     CAT_CLERK_PLAN.px,CAT_CLERK_PLAN.py);
-  var targetBaseY=(catClerk.mode==='return'&&homeD<1.2)?0.55*STORE_SCALE:0;
+  var targetBaseY=(catClerk.mode==='return'&&homeD<1.2)?0.55:0;
   catClerk.baseY+=(targetBaseY-catClerk.baseY)*Math.min(1,dt*2.5);
   if(catClerk.mode==='press'){
     var o=catClerk.targetObj;
@@ -9222,14 +9344,14 @@ function updateYuTask(dt){
       yuSay('開始按囉！',3000);
     }else{
       catClerk.mode='idle';catClerk.owner=false;
-      catClerk.heading=-Math.PI/2;catClerk.baseY=0.55*STORE_SCALE;
+      catClerk.heading=-Math.PI/2;catClerk.baseY=0.55;
       yuSay('按好了，慢慢玩喔！',4500);
     }
     if(typeof mpPublish==='function')mpPublish(mpStatePayload());
     return;
   }
   var dx=wp[0]-catClerk.px,dy=wp[1]-catClerk.py;
-  var dM=Math.hypot(dx*SX*STORE_SCALE,dy*SZ*STORE_SCALE);
+  var dM=Math.hypot(dx*SX,dy*SZ);
   var speed=2.6; /* Yu m/s, brisk staff pace */
   if(dM<0.02){catClerk.pathI++;return;}
   var step=Math.min(dM,speed*dt);
@@ -9574,7 +9696,7 @@ function frame(now){
     updateDriving(dt,f,r);
     moving=false;
   }else if(moving){
-    tryMove(mvx*speedM*dt/(SX*STORE_SCALE),mvy*speedM*dt/(SZ*STORE_SCALE));
+    tryMove(mvx*speedM*dt/(SX),mvy*speedM*dt/(SZ));
     player.heading=angleLerp(player.heading,Math.atan2(mvx,-mvy),
       Math.min(1,dt*10));
     walkPhase+=dt*speedM*2.1;
@@ -9651,7 +9773,7 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.29',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.30',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -9966,7 +10088,7 @@ window.__store1={version:'v0.10.29',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   npcPhonePose:function(i){var n=catNpcs[i];if(!n)return false;var stools=OBJECTS.filter(function(o){return o.model==='plastic-stool-glb';});if(!stools.length)return false;npcEndAct(n);n.act={kind:'stool',o:stools[0],heading:Math.PI};n.claim='stool'+OBJECTS.indexOf(stools[0]);n.px=stools[0].px;n.py=stools[0].py;n.state='act';n.heading=Math.PI;n.av.group.rotation.y=0;npcStartAct(n);n.timer=999;setFace(n.av,'curious',999000);return {px:n.px,py:n.py,phone:!!n.av.phonePose,face:n.av.faceName};},
   get lightState(){return {hemi:+hemiLight.intensity.toFixed(3),hemiCol:hemiLight.color.getHexString(),indoor:indoorLights.map(function(l){return {i:+l.intensity.toFixed(1),dist:l.distance,decay:l.decay,pool:l.userData.pool,col:l.color.getHexString()};})};},
   playStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||null);if(!info)return null;return {type:info.type,side:info.side,nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),dist:+info.dist.toFixed(3),lat:+info.lat.toFixed(3),collides:collides(info.nx,info.ny,0.34),collidesIgnoreOwn:collides(info.nx,info.ny,0.34,o),pathFromSpawn:(function(){var p=yuPathFind(42,88.5,info.nx,info.ny);return p?p.length:null;})()};},
-  maiStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||'L');return {gap:PLAY_CTRL.maimai.gap,dist:+info.dist.toFixed(3),nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),fx:+info.fx.toFixed(3),fy:+info.fy.toFixed(3)};},get storeScale(){return STORE_SCALE;},setStoreScale:setStoreScale,maiDistGain:maiDistGain,cabDuckGain:cabDuckGain,cabDuck:CAB_DUCK,get specAudio(){return Object.keys(maiSpecSources).map(function(k){var e=maiSpecSources[k];return {key:k,pending:!!e.pending,songIdx:e.songIdx,gain:+(e.gainVal||0).toFixed(3),dist:+(e.dist||0).toFixed(2),pos:e.startPos!=null&&coinAudio?+(e.startPos+(coinAudio.currentTime-e.startCtx)).toFixed(2):null};});},specGainFor:maiSpecGainFor,get playerRadiusM(){return RADIUS_M;},
+  maiStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||'L');return {gap:PLAY_CTRL.maimai.gap,dist:+info.dist.toFixed(3),nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),fx:+info.fx.toFixed(3),fy:+info.fy.toFixed(3)};},get modelsLoaded(){return MODELS_LOADED;},setModelsLoaded:setModelsLoaded,get footBoxCount(){return OBJECTS.filter(function(o){return !!o.footBox;}).length;},get modelCloneCount(){return OBJECTS.filter(function(o){return !o.footBox&&o.group.children.length>0;}).length;},get npcCount(){return catNpcs.length;},maiDistGain:maiDistGain,cabDuckGain:cabDuckGain,cabDuck:CAB_DUCK,get specAudio(){return Object.keys(maiSpecSources).map(function(k){var e=maiSpecSources[k];return {key:k,pending:!!e.pending,songIdx:e.songIdx,gain:+(e.gainVal||0).toFixed(3),dist:+(e.dist||0).toFixed(2),pos:e.startPos!=null&&coinAudio?+(e.startPos+(coinAudio.currentTime-e.startCtx)).toFixed(2):null};});},specGainFor:maiSpecGainFor,get playerRadiusM(){return RADIUS_M;},
   get maiSong(){if(!maiSong)return null;
     var pos=maiSongPos(),next=null;
     for(var i=0;i<maiSong.notes.length;i++){
@@ -9993,7 +10115,7 @@ window.__store1={version:'v0.10.29',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.29 正式版（結算介面參考：簡要/詳細兩頁結算＋副螢幕判定明細表；其他機台幾乎靜音：遊玩中其他機台剩3%）]');
+console.log('[靜音堂一號店 v0.10.30 正式版（模型載入選項：全螢幕地圖小圓點設定面板可切載入/不載入，不載入只留佔地盒＋名稱，碰撞/投幣/遊玩/多人/NPC照常，設定保存；電腦遊玩視角內模型也顯示、視角外不渲染）]');
 })();
 </script>
 </body>
