@@ -1,4 +1,8 @@
-# 靜音堂一號店 v0.10.33 正式版
+# 靜音堂一號店 v0.10.34 正式版
+
+v0.10.34：修手機真機截圖左邊圓屏深藍黑屏——兩首之間離開選單回 3D、剩道數未用完時，圓屏釋放後因 session 等待中不播 attract 而落到深藍 fallback。等待中的本機 session 圓屏持續顯示選歌（等級選擇＋剩 X 首）畫面，離開遊玩當下立即更新；fallback 貼圖改亮色選歌底圖，不再是空白深藍。
+判定區再往內一點（使用者原話）：判定環小圓點半徑 0.88R→0.82R，角度/outline 形狀不變，音符到位、點擊扇區、命中、A/B/C/D/E sensor 分區等比同步，時間窗不變。音符從C區外圍淡入出現由小變到原始尺寸（使用者原話，取代 0.14R）：TAP/HOLD/SLIDE 星在 C 區外圍淡入、小尺寸往外擴張到判定區變原始尺寸。路人在機台上也要會自己選曲（使用者原話）：路人完整流程投幣→轉場→等級選擇→選歌（圓屏真選、歌曲輪播後停）→選難度→最終確認→OPTION 調設定（速度/sensor/timing 圓屏可見變化）→轉場→完整打完（不再截斷 48 秒）→結算圓屏→下一首，3 首下機。
+
 
 我發現konami區會卡（使用者原話）：Konami 區機台（dance dance evolution／Skibidi Voltex／MOTADORA 鼓機・吉他／dod'u music／dancewalk stepdoom／chubeat）貼圖優化——DDR 14 張 2048 PNG（22.5MB）改 baseColor 2048 JPEG、emissive/normal 1024、metallicRoughness/occlusion 512（2.1MB）；Voltex 4 張 4096（14.3MB）改 base/emissive 2048、MR/normal 1024（1.0MB）；dancewalk LED 地板改 JPEG。不透明 Konami 材質改 FrontSide（原全 doubleSided 背面也畫）降 overdraw，色彩貼圖 anisotropy 4、資料貼圖 1、mipmap 開；合併保留 uv1/uv2/uv3（DDR texCoord 1-3 原本合併後遺失）。移除模型載入功能（使用者原話）：逐台勾選全移除、49 件永遠全載入、舊 localStorage 設定清除，Instancing 合併保留。設定小圓點保留，改放角色身高（使用者原話「設定可以調角色身高」）：滑桿 1.2~3.5m 步長 0.05、預設 2.5m、保存，模型／碰撞半徑／相機／名牌隨比例，多人同步身高給別人看。先試 WebRTC P2P（使用者選）：遊戲狀態優先走 WebRTC DataChannel 直連，MQTT 只做 signaling 牽線＋聊天＋1Hz presence，連不上/NAT 失敗自動退回 MQTT 10Hz；公開 STUN、TURN 未接；多人面板顯示連線方式（P2P/MQTT）與延遲 ms。Miamia追加設定介面 顯示sensor（使用者原話）：OPTION 加「顯示 sensor」開關保存，開啟遊玩畫面疊加 A/B/C/D/E 觸摸分區形狀＋區名半透明，觸發該區高亮，判定不變。圓屏也要顯示轉場/選曲畫面和結算畫面（使用者原話）：左右圓屏各顯示自己邊的轉場、選曲全流程（等級/選歌/選難度/最終確認/OPTION）與結算，旁觀者同步看得到（選曲/結算/轉場狀態隨狀態封包同步，旁觀圓屏維持距離節流、512px）。譜面結束到結算畫面也要有轉場（使用者原話）：譜面結束播同款圓屏轉場，蓋滿切結算再揭開，操作端與機台圓屏同步。轉場在全螢幕的時候是全屏包覆 不是只有圓形（使用者原話）：手機/平板全螢幕轉場全屏鋪滿斜紋＋白貓置中，機台圓屏維持圓形，所有轉場一致。
 其他不動。
