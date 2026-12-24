@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>靜音堂一號店</title>
 <style>
-  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#202226;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;touch-action:none}
+  :root{--sa-t:env(safe-area-inset-top,0px);--sa-r:env(safe-area-inset-right,0px);--sa-b:env(safe-area-inset-bottom,0px);--sa-l:env(safe-area-inset-left,0px)}
+  body.maiDiscUiMode #maiMenu,body.maiDiscUiMode #maiResult{display:none!important}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background:#202226;font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;color:#fff;-webkit-user-select:none;user-select:none;touch-action:none}
   #c{position:fixed;inset:0;display:block}
   .hud{position:fixed;z-index:10;pointer-events:none}
   #minimapWrap{left:12px;bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));pointer-events:auto;cursor:pointer}
@@ -79,8 +84,10 @@
   #maiHint{position:fixed;z-index:21;left:50%;transform:translateX(-50%);bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:rgba(8,12,26,.72);border:1px solid rgba(255,143,216,.55);color:#ffe3f2;border-radius:999px;padding:7px 16px;font-size:13.5px;font-weight:700;pointer-events:none;display:none;white-space:nowrap}
   body.maimaiFP #maiHint{display:block}
   /* touch devices: fullscreen 2D game output (v0.10.5) */
-  #maiFull{position:fixed;inset:0;width:100%;height:100%;z-index:20;display:none;touch-action:none;background:#0a0618}
+  #maiFull{position:fixed;left:0;top:0;width:100%;height:100%;z-index:20;display:none;touch-action:none;overscroll-behavior:none;background:#0a0618}
   body.maiTouchFull #maiFull{display:block}
+  #maiIosHint{position:fixed;z-index:26;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));max-width:min(92vw,520px);background:rgba(8,12,26,.88);border:1px solid rgba(140,220,255,.6);color:#dff3ff;border-radius:12px;padding:8px 12px;font-size:12.5px;line-height:1.5;text-align:center;display:none}
+  #maiIosHint button{margin-left:8px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer}
   body.maiTouchFull #maiJudge{top:6%}
   body.maiTouchFull #maiFastLate{top:calc(6% + 48px)}
   /* maimai one-song prototype (v0.10, presentation v0.10.1):
@@ -101,7 +108,7 @@
   /* v0.10.29 result redo (user 結算介面參考, layout only,
      own CSS/SVG art): round card, sky+rainbow top, green
      field, simple page default / detail page toggle */
-  #maiResult{position:fixed;z-index:24;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,8,18,.45)}
+  #maiResult{position:fixed;z-index:24;inset:0;display:none;touch-action:none;overscroll-behavior:none;align-items:center;justify-content:center;background:rgba(6,8,18,.45)}
   #maiResultCard{position:relative;width:min(96vw,96vh,760px);aspect-ratio:1;border-radius:50%;overflow:hidden;box-sizing:border-box;color:#fff;font-family:inherit;box-shadow:0 18px 60px rgba(0,0,0,.65);background:linear-gradient(180deg,#3db9f2 0 27%,#67c93e 27.2% 100%)}
   body.maiTouchFull #maiResultCard{width:min(100vw,100vh)}
   .resSky{position:absolute;inset:0 0 auto 0;height:29%;background:radial-gradient(circle at 50% 118%,transparent 52%,#8e5bd6 52.5% 55%,#3f8fe0 55.5% 58%,#39c26d 58.5% 61%,#ffd23e 61.5% 64%,#ff8c1a 64.5% 67%,#ff4d5e 67.5% 70%,transparent 70.5%),linear-gradient(180deg,#2ea9ec,#9fe3ff)}
@@ -156,9 +163,9 @@
   #maiResLeave{position:absolute;right:13.5%;bottom:8.5%;transform:rotate(-16deg);background:#ff7a1a;color:#fff;border:.55vmin solid #e85d04;border-radius:1.6vmin;padding:1.4vmin 4.2vmin;font-size:3.4vmin;font-weight:900;cursor:pointer;font-family:inherit;z-index:3;box-shadow:0 .8vmin 0 rgba(0,0,0,.2)}
   @keyframes coinFly{0%{opacity:1;transform:translateX(-50%) translateY(26px) scale(1.25) rotateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(-96px) scale(.55) rotateY(540deg)}}
   /* v0.10.8: 1 credit = 3 songs; select -> confirm(+settings) */
-  #maiTrans{position:fixed;inset:0;width:100%;height:100%;z-index:40;pointer-events:none;display:none}
-  #maiMenu{position:fixed;z-index:23;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,8,18,.55);font-family:inherit}
-  #maiMenuCard{background:rgba(10,14,36,.96);border:2px solid rgba(255,143,216,.75);border-radius:22px;padding:24px 30px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.65);width:min(92vw,560px);box-sizing:border-box;color:#fff;max-height:92dvh;overflow-y:auto}
+  #maiTrans{position:fixed;left:0;top:0;width:100%;height:100%;z-index:40;pointer-events:none;display:none;touch-action:none;overscroll-behavior:none}
+  #maiMenu{position:fixed;z-index:23;inset:0;display:none;touch-action:none;overscroll-behavior:none;align-items:center;justify-content:center;background:rgba(6,8,18,.55);font-family:inherit}
+  #maiMenuCard{touch-action:pan-y;overscroll-behavior:contain;background:rgba(10,14,36,.96);border:2px solid rgba(255,143,216,.75);border-radius:22px;padding:24px 30px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.65);width:min(92vw,560px);box-sizing:border-box;color:#fff;max-height:92dvh;overflow-y:auto}
   #maiMenuTitle{font-size:26px;font-weight:900;letter-spacing:2px;color:#ffd7ec}
   #maiMenuCredit{font-size:15px;font-weight:800;color:#ffd23e;margin:6px 0 16px}
   .maiSongItem{display:block;width:100%;box-sizing:border-box;text-align:left;background:rgba(255,95,168,.14);border:1.5px solid rgba(255,143,216,.6);border-radius:14px;color:#fff;padding:14px 16px;margin:8px 0;cursor:pointer;font-family:inherit}
@@ -385,6 +392,7 @@
 </div>
 </div></div>
 <canvas id="maiTrans"></canvas>
+<div id="maiIosHint">iOS Safari 無法完全擋下滑手勢，往下滑的 Slide 可能觸發離開全螢幕提示。建議用分享選單「加入主畫面」後開啟遊玩。<button id="maiIosHintOff" type="button">知道了</button></div>
 <div id="err"></div>
 
 <script src="assets/vendor.js"></script>
@@ -3174,13 +3182,8 @@ var walkFirstPerson=false,maiThirdPerson=false;
 function toggleView(){
   if(typeof maiFP!=='undefined'&&maiFP.active){
     maiThirdPerson=!maiThirdPerson;
-    if(maiTouchFull()){
-      /* phone/tablet: third person = back to 3D scene with
-         models; first = fullscreen 2D output again */
-      scene.visible=maiThirdPerson;
-      document.body.classList.toggle('maiTouchFull',!maiThirdPerson);
-      if(!maiThirdPerson)maiFullDraw();
-    }
+    if(maiTouchFull()&&typeof maiPhaseViewUpdate==='function')
+      maiPhaseViewUpdate('toggle-view');
     if(localAvatar.model)localAvatar.model.visible=maiThirdPerson;
     mpSelfName.visible=maiThirdPerson;
     if(maiFP.arms&&maiThirdPerson){
@@ -3393,6 +3396,11 @@ var dragging=null;
 canvas.addEventListener('pointerdown',function(e){
   if(maiFPActive()){
     var uv=maiClientToNorm(e.clientX,e.clientY);
+    if(uv&&typeof maiDiscTap==='function'&&maiDiscTap(uv.u,uv.v)){
+      maiPointerDown(e.pointerId,uv.u,uv.v);
+      maiPointerUp(e.pointerId);
+      try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+      return;}
     if(uv)maiPointerDown(e.pointerId,uv.u,uv.v);
     try{canvas.setPointerCapture(e.pointerId);}catch(err){}
     return;}
@@ -5411,7 +5419,10 @@ function maiTransition(midFn,label,immediate){
   if(tr.active){if(midFn)midFn();return;}
   tr.active=true;tr.midDone=false;tr.midFn=midFn||null;
   tr.label=label||null;tr.t0=performance.now();
-  cv.style.display='block';
+  cv.style.display=(typeof maiTouchFull==='function'&&
+    maiTouchFull()&&typeof maiFP!=='undefined'&&maiFP.active&&
+    !(typeof maiSongFullActive==='function'&&maiSongFullActive())&&
+    label!=='select-play')?'none':'block';
   var v=tr.video;
   try{v.currentTime=0;}catch(e){}
   var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});
@@ -5428,7 +5439,9 @@ function maiTransition(midFn,label,immediate){
   function draw(){
     if(!tr.active)return;
     var now=performance.now(),el=(now-tr.t0)/1000;
-    var w=window.innerWidth,h=window.innerHeight;
+    var _vs=(typeof maiViewportSize==='function')?
+      maiViewportSize():{w:window.innerWidth,h:window.innerHeight};
+    var w=_vs.w,h=_vs.h;
     var dpr=Math.min(2,window.devicePixelRatio||1);
     if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){
       cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
@@ -5442,11 +5455,14 @@ function maiTransition(midFn,label,immediate){
        centred, swap at full cover, sweep out. The cabinet
        round disc keeps the circular transition (disc UI
        composite). Desktop overlay unchanged. */
-    if(typeof maiTouchFull==='function'&&maiTouchFull()&&
-       typeof maiFP!=='undefined'&&(maiFP.active||
-       (typeof maiMenuPhase!=='undefined'&&maiMenuPhase)||
-       (typeof maiSong!=='undefined'&&maiSong))){
+    if(typeof maiSongFullActive==='function'&&maiSongFullActive()){
       maiTransFullDraw(g,w,h,el);
+    }else if(typeof maiTouchFull==='function'&&maiTouchFull()&&
+       typeof maiFP!=='undefined'&&maiFP.active){
+      /* v0.10.35 touch non-song phases: FP disc view, the
+         transition plays on the cabinet disc composite;
+         no fullscreen overlay */
+      cv.style.display='none';
     }else
     if(tr.alphaOK===false){
       /* fallback wipe (no alpha): teal/pink radial cover+reveal */
@@ -5830,15 +5846,15 @@ var MAI_JUDGE_SLIDE_START={critical:0.23333,perfect:0.26667,
    0.90 -> 0.85. Judgement ring untouched. */
 var MAI_JUDGE_TOUCH={critical:0.150,perfect:0.200,great:0.250,good:0.300,early:0.150}; /* Touch: no FAST, CP -9..+9f */
 var MAI_TOUCH_RADIUS=0.52;
-/* v0.10.34 user: 判定區再往內一點 -- judgement ring dots
-   move inward: ring radius 0.88 -> 0.82 of disc radius
-   (angles/outline shape unchanged, dots still on
-   maiLaneAng). Note arrival, slide endpoints, tap hit
-   point, keyboard pointer, NPC tap target and the A/B/C/
-   D/E sensor geometry all scale by the same factor so
-   they stay aligned with the dots. Timing windows
-   unchanged. */
-var MAI_RING_R=0.82,MAI_ZONE_SCALE=MAI_RING_R/0.88;
+/* v0.10.34 user: 判定區再往內一點 -- ring 0.88 -> 0.82.
+   v0.10.35 user: 判定環往外擴大到0.92R -- ring radius
+   0.82 -> 0.92 of disc radius (angles/outline shape
+   unchanged, dots still on maiLaneAng). Note arrival,
+   slide endpoints, tap hit point, keyboard pointer, NPC
+   tap target and the A/B/C/D/E sensor geometry all scale
+   by the same factor (MAI_ZONE_SCALE=0.92/0.88) so they
+   stay aligned with the dots. Timing windows unchanged. */
+var MAI_RING_R=0.92,MAI_ZONE_SCALE=MAI_RING_R/0.88;
 /* v0.10.34 user: 音符從C區外圍淡入出現由小變到原始尺寸
    -- replaces the 0.14R birth: TAP/HOLD/SLIDE-star notes
    fade in at the C-zone outer edge (r=0.28*zoneScale disc
@@ -6603,6 +6619,8 @@ function maiTone(ctx,dest,freq,t,dur,type,vol,slideTo){
   o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+0.05);
 }
 function maiSongStart(o,side,songIdx,diffIdx){
+  if(typeof maiCalibrateSoon==='function')
+    maiCalibrateSoon('song-start'); /* v0.10.35 stage entry */
   maiSongStop(true);maiPreviewStop();
   if(songIdx!=null)maiSongIdx=songIdx;
   if(diffIdx!=null)maiDiffIdx=diffIdx;
@@ -6667,7 +6685,8 @@ function maiSongStart(o,side,songIdx,diffIdx){
   }
   document.getElementById('maiHud').style.display='block';
   document.getElementById('maiResult').style.display='none';
-  maiSongDraw();maiSongHud();
+  maiPhaseViewUpdate('song-start'); /* touch: fullscreen now */
+  maiSongDraw();maiSongHud();maiFullDraw();
   if(o.subMesh)maiSubDraw(o); /* v0.10.21 sub-screen title = playing song at once */
 }
 var maiPosOverride=null,maiAutoMode=null,maiDrawCount=0;
@@ -8081,6 +8100,120 @@ function maiDiscRoundRect(g,x,y,w,h,r){
   g.beginPath();g.moveTo(x+r,y);
   g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);
   g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+/* v0.10.35 user: 遊玩歌曲才進全螢幕，其他階段第一人稱
+   看著圓屏操作 -- tappable button zones drawn on the disc
+   (512 canvas coords, inside the r252 clip). Taps raycast
+   to disc u/v, convert x=256+u*256 / y=256-v*256 (texture
+   mapping), and click the same DOM controls the desktop
+   menu uses, so flow/countdown/settings stay identical. */
+function maiDiscZones(phase){
+  var B={x:116,y:420,w:104,h:44,label:'BACK',act:'back'};
+  var N={x:292,y:420,w:104,h:44,label:'NEXT',act:'next'};
+  var L={x:28,y:210,w:56,h:92,label:'◀',act:'prev'};
+  var R={x:428,y:210,w:56,h:92,label:'▶',act:'nextItem'};
+  if(phase==='lv')return [L,R,B,N];
+  if(phase==='select')return [L,R,
+    {x:318,y:96,w:104,h:42,label:'下一個分類',act:'nextCat'},
+    {x:166,y:168,w:180,h:180,label:'',act:'next'},B,N];
+  if(phase==='diff')return [L,R,
+    {x:166,y:168,w:180,h:180,label:'',act:'next'},B,N];
+  if(phase==='confirm')return [
+    {x:318,y:96,w:104,h:42,label:'OPTION',act:'option'},
+    {x:166,y:168,w:180,h:180,label:'',act:'option'},B,
+    {x:272,y:420,w:124,h:44,label:'TRACK START',act:'next'}];
+  if(phase==='option'){
+    var rows=[['TAP 速度','tapMinus','tapPlus'],
+      ['TOUCH 速度','touchMinus','touchPlus'],
+      ['TIMING A','timAMinus','timAPlus'],
+      ['TIMING B','timBMinus','timBPlus']];
+    var z=[];
+    rows.forEach(function(r,i){
+      var y=150+i*52;
+      z.push({x:118,y:y,w:52,h:42,label:'−',act:r[1]});
+      z.push({x:342,y:y,w:52,h:42,label:'＋',act:r[2]});});
+    z.push({x:176,y:358,w:160,h:42,label:'SENSOR 切換',
+      act:'sensor'});
+    z.push(B);z.push({x:272,y:420,w:124,h:44,
+      label:'TRACK START',act:'next'});
+    return z;}
+  if(phase==='result')return [
+    {x:36,y:300,w:84,h:48,label:'詳細',act:'resDetail'},
+    {x:392,y:300,w:84,h:48,label:'下一步',act:'resNext'}];
+  return [];}
+function maiDiscZoneDraw(g,phase){
+  maiDiscZones(phase).forEach(function(z){
+    if(!z.label)return;
+    g.fillStyle='rgba(20,40,90,.82)';
+    maiDiscRoundRect(g,z.x,z.y,z.w,z.h,14);g.fill();
+    g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=2.5;
+    maiDiscRoundRect(g,z.x,z.y,z.w,z.h,14);g.stroke();
+    g.fillStyle='#fff';
+    g.font='900 '+(z.w<70?30:19)+'px system-ui,sans-serif';
+    g.fillText(z.label,z.x+z.w/2,z.y+z.h/2+1);});
+  if(phase==='option'&&typeof maiSettings!=='undefined'){
+    var vals=[maiSpeedLabel(maiSettings.tapSpeed),
+      maiSpeedLabel(maiSettings.touchSpeed),
+      maiSettings.timingA.toFixed(1)+'幀',
+      maiSettings.timingB.toFixed(1)+'幀'];
+    var names=['TAP 速度','TOUCH 速度','TIMING A','TIMING B'];
+    g.fillStyle='#17324a';g.font='800 20px system-ui,sans-serif';
+    names.forEach(function(n,i){
+      g.fillText(n+'  '+vals[i],256,150+i*52+22);});
+    g.fillText('SENSOR '+(maiSettings.showSensor?'ON':'OFF'),
+      256,380);}}
+function maiDiscTap(u,v){
+  if(typeof maiDiscUiMode!=='function'||!maiDiscUiMode())
+    return false;
+  if(typeof maiBoot!=='undefined'&&maiBoot.trans&&
+     maiBoot.trans.active)return true; /* swallow mid-transition */
+  var phase=(typeof maiMenuPhase!=='undefined'&&maiMenuPhase)||
+    ((typeof maiSong!=='undefined'&&maiSong&&
+      maiSong.state==='result')?'result':null);
+  if(!phase)return false;
+  var x=256+u*256,y=256-v*256,hit=null;
+  maiDiscZones(phase).forEach(function(z){
+    if(x>=z.x&&x<=z.x+z.w&&y>=z.y&&y<=z.y+z.h)hit=z;});
+  if(!hit)return true;
+  var click=function(sel){var el=document.querySelector(sel);
+    if(el)el.click();return !!el;};
+  var clickId=function(id){var el=document.getElementById(id);
+    if(el)el.click();return !!el;};
+  var act=hit.act;
+  /* scope to the current phase view: hidden pages keep
+     their own .selBack/.selNext/.selArrow in the DOM */
+  var scope={lv:'#maiSongList ',select:'#maiSongList ',
+    diff:'#maiDiffList ',confirm:'#maiFinalList '}[phase]||'';
+  if(act==='back'){
+    if(phase==='lv'){if(!clickId('maiMenuLeave'))stopPlay();}
+    else if(phase==='option')clickId('maiConfirmBack');
+    else click(scope+'.selBack');}
+  else if(act==='next'){
+    if(phase==='confirm'||phase==='option')
+      clickId('maiConfirmStart');
+    else click(scope+'.selNext');}
+  else if(act==='prev'||act==='nextItem'){
+    if(phase==='diff'){
+      var cards=document.querySelectorAll('#maiDiffList .selCard');
+      var di=maiDiffIdx+(act==='prev'?-1:1);
+      if(cards[di])cards[di].click();}
+    else{var ars=document.querySelectorAll(scope+'.selArrow');
+      var a=ars[act==='prev'?0:ars.length-1];
+      if(a)a.click();}}
+  else if(act==='nextCat')click('.selNextCat');
+  else if(act==='option')clickId('maiOptionCard');
+  else if(act==='resDetail')clickId('maiResToggle');
+  else if(act==='resNext')clickId('maiResLeave');
+  else if(act==='sensor')
+    click('.maiSensorBtn[data-on="'+
+      (maiSettings.showSensor?'0':'1')+'"]');
+  else clickId({tapMinus:'maiTapMinus',tapPlus:'maiTapPlus',
+    touchMinus:'maiTouchMinus',touchPlus:'maiTouchPlus',
+    timAMinus:'maiTimAMinus',timAPlus:'maiTimAPlus',
+    timBMinus:'maiTimBMinus',timBPlus:'maiTimBPlus'}[act]);
+  maiDiscUiDirty=true;
+  if(typeof maiDiscUiUpdate==='function')
+    maiDiscUiUpdate(performance.now());
+  return true;}
 function maiDiscUiDraw(g,info){
   var song=(typeof MAI_SONGS!=='undefined'&&
     MAI_SONGS[info.si||0])||null;
@@ -8131,6 +8264,15 @@ function maiDiscUiDraw(g,info){
     g.fillText((res.grade||'')+(res.fc?'  '+res.fc:''),256,452);
     g.fillStyle='#cfe4ff';g.font='700 19px system-ui,sans-serif';
     g.fillText('MAX COMBO '+(res.combo||0),256,484);
+    if(info.detail&&res.counts){
+      g.fillStyle='rgba(6,8,24,.88)';
+      maiDiscRoundRect(g,126,150,260,190,16);g.fill();
+      g.fillStyle='#fff';g.font='800 22px system-ui,sans-serif';
+      var _rows=[['CRITICAL',res.counts.critical],
+        ['PERFECT',res.counts.perfect],['GREAT',res.counts.great],
+        ['GOOD',res.counts.good],['MISS',res.counts.miss]];
+      _rows.forEach(function(r,i){
+        g.fillText(r[0]+'  '+(r[1]||0),256,182+i*34);});}
   }else{
     var titles={lv:'等級選擇',select:'選歌',diff:'選難度',
       confirm:'最終確認',option:'OPTION'};
@@ -8144,7 +8286,7 @@ function maiDiscUiDraw(g,info){
       maiDiscRoundRect(g,116,92,280,64,32);g.fill();
       g.fillStyle='#fff';g.font='900 40px system-ui,sans-serif';
       g.fillText('LV '+(info.lv!=null?info.lv:'—'),256,125);}
-    if(song){
+    if(song&&info.phase!=='option'){
       var im2=maiCoverImg(song);
       g.save();maiDiscRoundRect(g,166,168,180,180,16);g.clip();
       if(im2)g.drawImage(im2,166,168,180,180);
@@ -8174,6 +8316,7 @@ function maiDiscUiDraw(g,info){
       g.fillStyle='#e06423';g.font='900 22px system-ui,sans-serif';
       g.fillText('剩 '+info.credit+' 首',256,478);}
   }
+  maiDiscZoneDraw(g,info.phase);
   g.restore();}
 function maiDiscTransComposite(g,el){
   /* circular transition over the disc base picture */
@@ -8291,8 +8434,10 @@ function maiDiscUiUpdate(now){
     maiDiscUiDraw(g,{phase:phase,
       si:info.st.songIdx||0,di:maiDiffIdx,lv:maiSelLv,
       cd:maiSelCount,credit:info.st.credit||0,
+      detail:(typeof maiResDetailOn!=='undefined'&&maiResDetailOn),
       res:(info.inSong?{acc:maiSong.resAcc||0,
         grade:maiSong.resGrade||'',fc:maiSong.resFc||'',
+        counts:maiSong.counts,
         combo:maiSong.maxCombo||0,track:maiSong.resTrack||1}:null),
       opt:(phase==='option'?'SENSOR '+
         (maiSettings.showSensor?'ON':'OFF')+'・SPEED '+
@@ -8432,6 +8577,7 @@ function maiSongFinish(){
      round transition covers, result swaps in underneath,
      then reveals; disc + fullscreen stay in sync via
      maiDiscUiUpdate / maiTransFullDraw. */
+  maiPhaseViewUpdate('song-result'); /* touch: back to FP disc */
   maiTransition(function(){
     if(maiSong!==s||s.state!=='result')return;
     s.resShown=true;maiDiscUiDirty=true;
@@ -8800,12 +8946,48 @@ function maiTapNorm(side,u,v){
    either-hand allocation. Desktop keeps 3D first person. */
 var maiTouchForce=false;
 function maiTouchFull(){return !!(isTouch||maiTouchForce);}
+/* v0.10.35 user: 只有遊玩歌曲中進全螢幕，其他階段
+   (選曲/選難度/最終確認/調設定/結算/轉場) 切第一人稱
+   看著機台圓屏操作，電腦照舊. maiSongFullActive is the
+   only fullscreen-output state; every other touch phase
+   is FP disc view (scene visible, solo frustum, DOM menu
+   hidden, disc button zones tappable). */
+function maiSongFullActive(){
+  return !!(maiTouchFull()&&maiFP.active&&!maiThirdPerson&&
+    typeof maiSong!=='undefined'&&maiSong&&
+    (maiSong.state==='count'||maiSong.state==='playing'));}
+function maiDiscUiMode(){
+  return !!(maiTouchFull()&&maiFP.active&&!maiSongFullActive());}
+function maiPhaseViewUpdate(reason){
+  if(!maiTouchFull())return;
+  var full=maiSongFullActive();
+  document.body.classList.toggle('maiTouchFull',full);
+  document.body.classList.toggle('maiDiscUiMode',
+    maiFP.active&&!full);
+  scene.visible=!full;
+  if(full){
+    try{var de=document.documentElement;
+      if(de.requestFullscreen&&!document.fullscreenElement){
+        var pr=de.requestFullscreen();
+        if(pr&&pr.catch)pr.catch(function(){});}}catch(err){}
+    if(typeof maiCalibrateSoon==='function')
+      maiCalibrateSoon('song-full:'+(reason||''));
+  }else{
+    if(typeof maiSoloApply==='function')maiSoloApply();
+    if(typeof maiCalibrate==='function')
+      maiCalibrate('phase-fp:'+(reason||''));
+  }
+  if(typeof maiIosHintUpdate==='function')maiIosHintUpdate();
+  maiDiscUiDirty=true;
+  if(typeof maiDiscUiUpdate==='function')
+    maiDiscUiUpdate(performance.now());
+}
 /* v0.10.6: on phone/tablet the fullscreen 2D game replaces the
    3D scene -- remove every model from rendering (scene hidden +
    render/anim skipped in frame()) so it does not lag; GLB
    resources stay loaded, multiplayer packets keep flowing so
    spectators still see the live disc + palm. Restored on exit. */
-function maiModelsRemoved(){return !!(maiFP.active&&maiTouchFull()&&!maiThirdPerson);}
+function maiModelsRemoved(){return maiSongFullActive();}
 /* v0.10.11 user: "電腦遊玩時 把除了maimai以外的所有模型移除
    不然好卡 遊戲結束再移回來" -- desktop miamia solo render.
    v0.10.30 user: "然後其實視角內的模型也要載入" (screenshot:
@@ -8819,7 +9001,7 @@ function maiModelsRemoved(){return !!(maiFP.active&&maiTouchFull()&&!maiThirdPer
    packets keep flowing. Phone/tablet keep the v0.10.6
    whole-scene removal. */
 var maiSoloSaved=null;
-function maiSoloActive(){return !!(maiFP.active&&!maiTouchFull());}
+function maiSoloActive(){return !!(maiFP.active&&!maiSongFullActive());}
 var _soloFrustum=new THREE.Frustum(),_soloMat=new THREE.Matrix4(),
     _soloSphere=new THREE.Sphere();
 function soloChildSphere(c){
@@ -8896,15 +9078,107 @@ function maiSoloStats(){
     drawCalls:renderer.info.render.calls,
     triangles:renderer.info.render.triangles};}
 var maiFullCv=document.getElementById('maiFull');
+/* v0.10.35 布蕾德 iOS 實測: (1) entering the stage after a
+   swipe-down (Safari toolbar / fullscreen-exit hint) left
+   the disc ratio stale -- canvas/DPR/disc position/touch
+   mapping were never recalibrated; (2) the iOS swipe-down
+   gesture fights downward Slides. Fix: calibrate from
+   visualViewport (the actually-visible area on iOS) on
+   entering FP, on song start, and on every size change
+   (resize/orientation/fullscreen/visualViewport), plus
+   delayed recalibrations while the iOS toolbar settles.
+   Touch mapping goes through getBoundingClientRect so it
+   always matches the drawn disc. */
+var maiView=null,maiCalibLog=[];
+function maiViewportSize(){
+  var vv=window.visualViewport;
+  if(vv&&vv.width>0&&vv.height>0)
+    return {w:vv.width,h:vv.height,ox:vv.offsetLeft||0,
+      oy:vv.offsetTop||0,scale:vv.scale||1,src:'visualViewport'};
+  return {w:window.innerWidth,h:window.innerHeight,ox:0,oy:0,
+    scale:1,src:'inner'};
+}
+function maiIsIOS(){
+  var ua=navigator.userAgent||'';
+  return /iPhone|iPad|iPod/.test(ua)||
+    (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+}
+function maiStandalone(){
+  return !!(navigator.standalone||
+    (window.matchMedia&&window.matchMedia(
+      '(display-mode: standalone)').matches));
+}
+function maiCalibrate(reason){
+  var vs=maiViewportSize();
+  var dpr=Math.min(3,window.devicePixelRatio||1);
+  maiView={w:vs.w,h:vs.h,ox:vs.ox,oy:vs.oy,scale:vs.scale,
+    src:vs.src,dpr:dpr,reason:reason||'',at:performance.now()};
+  maiCalibLog.push({reason:maiView.reason,
+    w:Math.round(vs.w),h:Math.round(vs.h),dpr:dpr,src:vs.src});
+  if(maiCalibLog.length>24)maiCalibLog.shift();
+  /* fullscreen disc canvas = visible viewport exactly */
+  maiFullCv.style.left=vs.ox+'px';maiFullCv.style.top=vs.oy+'px';
+  maiFullCv.style.width=vs.w+'px';maiFullCv.style.height=vs.h+'px';
+  if(maiFullCv.width!==Math.round(vs.w*dpr)||
+     maiFullCv.height!==Math.round(vs.h*dpr)){
+    maiFullCv.width=Math.round(vs.w*dpr);
+    maiFullCv.height=Math.round(vs.h*dpr);}
+  var tc=document.getElementById('maiTrans');
+  if(tc){tc.style.left=vs.ox+'px';tc.style.top=vs.oy+'px';
+    tc.style.width=vs.w+'px';tc.style.height=vs.h+'px';}
+  if(typeof resize==='function')resize(); /* renderer DPR+aspect */
+  if(typeof maiFullDraw==='function')maiFullDraw();
+  maiIosHintUpdate();
+  return maiView;
+}
+var maiCalibTimers=[];
+function maiCalibrateSoon(reason){
+  maiCalibrate(reason);
+  maiCalibTimers.forEach(clearTimeout);maiCalibTimers=[];
+  /* iOS toolbar/fullscreen animation settles over ~0.5s:
+     recalibrate again so the ratio never stays stale */
+  [120,350,700].forEach(function(ms){
+    maiCalibTimers.push(setTimeout(function(){
+      maiCalibrate(reason+'+'+ms);},ms));});
+}
+function maiIosHintUpdate(){
+  var el=document.getElementById('maiIosHint');if(!el)return;
+  var show=maiIsIOS()&&!maiStandalone()&&maiTouchFull()&&
+    typeof maiFP!=='undefined'&&maiFP.active&&
+    !(typeof maiSong!=='undefined'&&maiSong&&
+      (maiSong.state==='playing'||maiSong.state==='count'))&&
+    !(function(){try{return sessionStorage.getItem('maiIosHintOff');}catch(e){return null;}})();
+  el.style.display=show?'block':'none';
+}
+function maiSafeInsets(){
+  var cs=getComputedStyle(document.documentElement);
+  function px(n){var v=parseFloat(cs.getPropertyValue(n));
+    return isFinite(v)?v:0;}
+  return {t:px('--sa-t'),r:px('--sa-r'),b:px('--sa-b'),
+    l:px('--sa-l')};}
 function maiFullGeom(){
-  var w=window.innerWidth,h=window.innerHeight;
-  var sq=Math.min(w,h);
-  return {w:w,h:h,sq:sq,cx:w/2,cy:h/2,r:sq/2};
+  var vs=maiViewportSize(); /* live, never stale */
+  var sa=maiSafeInsets();
+  /* v0.10.35 iPad+Chrome auto-fullscreen: bottom bar /
+     home indicator overlays the disc edge. Inset the disc
+     by safe-area + a margin (extra bottom guard while
+     browser-fullscreen) so the whole disc stays visible;
+     touch mapping uses this same geometry. */
+  var margin=Math.max(12,Math.min(vs.w,vs.h)*0.02);
+  var botGuard=Math.max(sa.b,
+    document.fullscreenElement?margin*1.5:0);
+  var availW=vs.w-sa.l-sa.r-margin*2;
+  var availH=vs.h-sa.t-botGuard-margin*2;
+  var sq=Math.max(80,Math.min(availW,availH));
+  return {w:vs.w,h:vs.h,sq:sq,
+    cx:sa.l+margin+availW/2,cy:sa.t+margin+availH/2,r:sq/2,
+    ox:vs.ox,oy:vs.oy,sa:sa,margin:margin,botGuard:botGuard};
 }
 var maiFullGrad=null,maiFullGradKey='';
 function maiFullDraw(){
-  if(!maiTouchFull()||!maiFP.active||maiThirdPerson)return;
-  var dpr=Math.min(3,window.devicePixelRatio||1);
+  if(!maiSongFullActive())return;
+  var dpr=(maiView&&maiView.dpr)||
+    Math.min(3,window.devicePixelRatio||1);
   var gm=maiFullGeom();
   if(maiFullCv.width!==Math.round(gm.w*dpr)||
      maiFullCv.height!==Math.round(gm.h*dpr)){
@@ -8960,7 +9234,13 @@ function maiFullDraw(){
 }
 function maiFullUV(e){
   var gm=maiFullGeom();
-  return {u:(e.clientX-gm.cx)/gm.r,v:-(e.clientY-gm.cy)/gm.r};
+  var rect=maiFullCv.getBoundingClientRect();
+  /* clientX is visual-viewport relative; rect anchors the
+     mapping to where the disc is actually drawn */
+  var lx=e.clientX-rect.left,ly=e.clientY-rect.top;
+  var sx=rect.width>0?gm.w/rect.width:1;
+  var sy=rect.height>0?gm.h/rect.height:1;
+  return {u:(lx*sx-gm.cx)/gm.r,v:-(ly*sy-gm.cy)/gm.r};
 }
 maiFullCv.addEventListener('pointerdown',function(e){
   if(!maiFP.active)return;
@@ -8988,7 +9268,46 @@ maiFullCv.addEventListener('gesturestart',function(e){
 maiFullCv.addEventListener('contextmenu',function(e){
   e.preventDefault();});
 maiFullCv.addEventListener('pointercancel',maiFullPtrEnd);
-window.addEventListener('resize',function(){maiFullDraw();});
+window.addEventListener('resize',function(){
+  maiCalibrate('resize');});
+window.addEventListener('orientationchange',function(){
+  maiCalibrateSoon('orientation');});
+document.addEventListener('fullscreenchange',function(){
+  maiCalibrateSoon('fullscreenchange');});
+window.addEventListener('pageshow',function(){
+  maiCalibrate('pageshow');});
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',function(){
+    maiCalibrate('vv-resize');});
+  window.visualViewport.addEventListener('scroll',function(){
+    if(typeof maiFP!=='undefined'&&maiFP.active&&maiTouchFull())
+      maiCalibrate('vv-scroll');});
+}
+/* v0.10.35 iOS gesture guard: while in touch-fullscreen
+   play, browser scroll/pull gestures must not steal
+   Slides. touch-action:none + overscroll-behavior:none in
+   CSS, plus non-passive preventDefault here. Menu-card
+   scrolling stays allowed outside the song itself.
+   iOS Safari limit: the system edge swipe (home bar /
+   notification shade) and the fullscreen-exit swipe
+   cannot be fully blocked from a web page -- the hint
+   suggests Add to Home Screen (standalone) instead. */
+document.addEventListener('touchmove',function(e){
+  if(typeof maiFP==='undefined'||!maiFP.active||!maiTouchFull())
+    return;
+  var inSong=(typeof maiSong!=='undefined'&&maiSong&&
+    (maiSong.state==='playing'||maiSong.state==='count'));
+  if(!inSong&&e.target&&e.target.closest&&
+     e.target.closest('#maiMenuCard'))return;
+  e.preventDefault();
+},{passive:false});
+['gesturestart','gesturechange','gestureend'].forEach(
+  function(ev){document.addEventListener(ev,function(e){
+    if(typeof maiFP!=='undefined'&&maiFP.active&&maiTouchFull())
+      e.preventDefault();},{passive:false});});
+document.addEventListener('dblclick',function(e){
+  if(typeof maiFP!=='undefined'&&maiFP.active&&maiTouchFull())
+    e.preventDefault();});
 
 /* ---- v0.10.8: 1 credit = 3 songs, select -> confirm ----
    Song list structure reserves multiple songs; only the test
@@ -9478,6 +9797,7 @@ function maiMenuOpen(phase){
   if(['diff','confirm','option'].indexOf(phase)>=0)maiPreviewStart(MAI_SONGS[st.songIdx||0]);
   else maiPreviewStop();
   if(maiFP.o){refreshCoinScreen(maiFP.o);maiSubDraw(maiFP.o);}
+  maiPhaseViewUpdate('menu-'+phase);
   maiFullDraw();
   if(typeof mpPublish==='function')mpSendState();
 }
@@ -9539,6 +9859,9 @@ document.querySelectorAll('.maiSensorBtn').forEach(function(b){
     maiZoneOverlay=maiSettings.showSensor;
     maiSettingsSave();maiMenuRender();
     if(maiSong)maiSongDraw();});});
+document.getElementById('maiIosHintOff').addEventListener('click',
+  function(){try{sessionStorage.setItem('maiIosHintOff','1');}catch(e){}
+    maiIosHintUpdate();});
 document.getElementById('maiConfirmBack').addEventListener('click',
   function(){maiMenuOpen('confirm');});
 document.getElementById('maiConfirmStart').addEventListener('click',
@@ -9561,15 +9884,9 @@ function enterMaimaiFP(o,side){
   maiFP.hands.L.anim=null;maiFP.hands.R.anim=null;
   joyVec.x=joyVec.y=0;
   document.body.classList.add('maimaiFP');
-  if(maiTouchFull()){
-    scene.visible=false; /* all models removed while playing */
-    document.body.classList.add('maiTouchFull');
-    try{var de=document.documentElement;
-      if(de.requestFullscreen&&!document.fullscreenElement){
-        var pr=de.requestFullscreen();
-        if(pr&&pr.catch)pr.catch(function(){});}}catch(err){}
-  }
   maiThirdPerson=false;
+  maiCalibrateSoon('enter-fp'); /* v0.10.35 recalibrate first */
+  maiPhaseViewUpdate('enter-fp'); /* FP disc view for select */
   maiTransition(function(){maiMenuOpen('lv');},'idle-select'); /* v0.10.21 attract -> select under transition cover */
   maiFullDraw();
   if(localAvatar.model)localAvatar.model.visible=false;
@@ -9586,10 +9903,15 @@ function exitMaimaiFP(){
   maiSoloApply(); /* maiFP.active=false above: restores saved visibility */
   if(localAvatar.model)localAvatar.model.visible=!walkFirstPerson;
   document.body.classList.remove('maiTouchFull');
+  document.body.classList.remove('maiDiscUiMode');
+  try{if(document.fullscreenElement&&document.exitFullscreen){
+    var _xp=document.exitFullscreen();
+    if(_xp&&_xp.catch)_xp.catch(function(){});}}catch(err){}
   maiFP.fromPos=camera.position.clone();
   var dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
   maiFP.fromLook=camera.position.clone().addScaledVector(dir,3);
   document.body.classList.remove('maimaiFP');
+  maiIosHintUpdate();
   mpSelfName.visible=true;
 }
 function maiUpdateArms(now,dt){
@@ -10794,7 +11116,7 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.34',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.35',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -10984,9 +11306,21 @@ window.__store1={version:'v0.10.34',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
         shapes:n.segments?n.segments.map(function(sg){
           return sg.shape;}).join(''):null};});},
   maiForceTouchFull:function(on){maiTouchForce=!!on;
-    if(on&&maiFP.active)document.body.classList.add('maiTouchFull');
-    if(!on)document.body.classList.remove('maiTouchFull');
+    if(!on){document.body.classList.remove('maiTouchFull');
+      document.body.classList.remove('maiDiscUiMode');
+      scene.visible=true;}
+    else maiPhaseViewUpdate('force-touch');
     maiFullDraw();return maiTouchFull();},
+  maiDiscTapProbe:function(u,v){return maiDiscTap(u,v);},
+  get maiPhaseView(){return {songFull:maiSongFullActive(),
+    discUi:maiDiscUiMode(),sceneVisible:scene.visible,
+    bodyClass:document.body.className,
+    menuPhase:maiMenuPhase,blend:+maiFP.blend.toFixed(3),
+    player:[+player.px.toFixed(2),+player.py.toFixed(2)],
+    cam:[+camera.position.x.toFixed(2),
+      +camera.position.y.toFixed(2),
+      +camera.position.z.toFixed(2)],
+    songState:maiSong?maiSong.state:null};},
   get maiMenu(){var st=(maiFP.o&&maiFP.side)?maiSides(maiFP.o)[maiFP.side]:null;
     return {phase:maiMenuPhase,credit:st?st.credit:null,
       sidePhase:st?st.phase:null,settings:Object.assign({},maiSettings),
@@ -11004,6 +11338,13 @@ window.__store1={version:'v0.10.34',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     maiThirdPerson:maiThirdPerson,
     modelVisible:localAvatar.model?localAvatar.model.visible:null};},
   get maiTouchFullOn(){return document.body.classList.contains('maiTouchFull');},
+  maiCalibrate:function(r){return maiCalibrate(r||'debug');},
+  get maiViewState(){var gm=maiFullGeom();return {
+    view:maiView,geom:gm,ios:maiIsIOS(),
+    standalone:maiStandalone(),log:maiCalibLog.slice()};},
+  maiFullUVProbe:function(x,y){return maiFullUV({clientX:x,clientY:y});},
+  maiEnterFP:function(i,side){enterMaimaiFP(OBJECTS[i||1],side||'L');return true;},
+  maiStartPlay:function(i,side){startPlay(OBJECTS[i||0],side||'L');return true;},
   get maiDisc(){return maiSong&&maiSong.cv?maiSong.cv.toDataURL():null;},
   get maiOutlineReady(){return maiOutlineReady;},
   get maiSkinReady(){return MAI_SKIN_READY+'/'+MAI_SKIN_TOTAL;},
