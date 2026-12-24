@@ -8118,6 +8118,12 @@ function maiSelectRender(st){
   var curSong=MAI_SONGS[st.songIdx||0];
   var curLv=curSong.diffs?String(curSong.diffs[maiDiffIdx].lv):'—';
   if(maiSelLv==null||lvs.indexOf(maiSelLv)<0)maiSelLv=curLv;
+  /* v0.10.31 BUG fix (user: 按下一個分類按鈕會爆錯 songIdx):
+     lvPos was declared only inside the page==='lv' branch, so on
+     page 2 nextCat computed lvs[undefined+1]=undefined, filtered
+     to an empty list and pickEntry(undefined) threw reading
+     'songIdx'. Compute it once here for both pages. */
+  var lvPos=lvs.indexOf(maiSelLv);if(lvPos<0)lvPos=0;
   var filtered=entries.filter(function(e){return e.lv===maiSelLv;});
   if(!filtered.length)filtered=entries;
   var curPos=filtered.findIndex(function(e){
@@ -8126,6 +8132,7 @@ function maiSelectRender(st){
     st.songIdx=filtered[0].songIdx;maiSongIdx=st.songIdx;
     maiDiffIdx=filtered[0].diffIdx;curSong=MAI_SONGS[st.songIdx];}
   function pickEntry(e){
+    if(!e||e.songIdx==null||!MAI_SONGS[e.songIdx])return;
     st.songIdx=e.songIdx;maiSongIdx=e.songIdx;
     maiDiffIdx=e.diffIdx;maiSelLv=e.lv;
     maiSettings.diffBySong[MAI_SONGS[e.songIdx].id]=e.diffIdx;
@@ -8151,7 +8158,6 @@ function maiSelectRender(st){
   if(page==='lv'){
   /* page 1: LV cards row (no song cards here) */
   var lvRow=document.createElement('div');lvRow.className='selLvRow big';
-  var lvPos=lvs.indexOf(maiSelLv);
   [-1,0,1].forEach(function(off){
     var lv=lvs[(lvPos+off+lvs.length)%lvs.length];
     var ents=entries.filter(function(e){return e.lv===lv;});
@@ -8235,8 +8241,10 @@ function maiSelectRender(st){
   nextCat.className='selNextCat';
   nextCat.innerHTML='下一個分類<b>➜</b>';
   nextCat.addEventListener('click',function(){
+    if(!lvs.length)return;
     var lv=lvs[(lvPos+1)%lvs.length];maiSelLv=lv;
-    pickEntry(entries.filter(function(e){return e.lv===lv;})[0]);});
+    var ents=entries.filter(function(e){return e.lv===lv;});
+    if(ents.length)pickEntry(ents[0]);else maiMenuRender();});
   row.appendChild(nextCat);
   var next=document.createElement('button');next.className='selArrow';
   next.textContent='▶';
@@ -9773,7 +9781,7 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.30',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.31',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -10115,7 +10123,7 @@ window.__store1={version:'v0.10.30',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.30 正式版（模型載入選項：全螢幕地圖小圓點設定面板可切載入/不載入，不載入只留佔地盒＋名稱，碰撞/投幣/遊玩/多人/NPC照常，設定保存；電腦遊玩視角內模型也顯示、視角外不渲染）]');
+console.log('[靜音堂一號店 v0.10.31 正式版（修復選歌第二頁「下一個分類」爆錯 songIdx）]');
 })();
 </script>
 </body>
