@@ -156,7 +156,7 @@
   #maiResLeave{position:absolute;right:13.5%;bottom:8.5%;transform:rotate(-16deg);background:#ff7a1a;color:#fff;border:.55vmin solid #e85d04;border-radius:1.6vmin;padding:1.4vmin 4.2vmin;font-size:3.4vmin;font-weight:900;cursor:pointer;font-family:inherit;z-index:3;box-shadow:0 .8vmin 0 rgba(0,0,0,.2)}
   @keyframes coinFly{0%{opacity:1;transform:translateX(-50%) translateY(26px) scale(1.25) rotateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(-96px) scale(.55) rotateY(540deg)}}
   /* v0.10.8: 1 credit = 3 songs; select -> confirm(+settings) */
-  #maiTrans{position:fixed;inset:0;width:100%;height:100%;z-index:25;pointer-events:none;display:none}
+  #maiTrans{position:fixed;inset:0;width:100%;height:100%;z-index:40;pointer-events:none;display:none}
   #maiMenu{position:fixed;z-index:23;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,8,18,.55);font-family:inherit}
   #maiMenuCard{background:rgba(10,14,36,.96);border:2px solid rgba(255,143,216,.75);border-radius:22px;padding:24px 30px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.65);width:min(92vw,560px);box-sizing:border-box;color:#fff;max-height:92dvh;overflow-y:auto}
   #maiMenuTitle{font-size:26px;font-weight:900;letter-spacing:2px;color:#ffd7ec}
@@ -184,10 +184,10 @@
   #maiConfirmMeta{font-size:14px;font-weight:700;color:#ffd7ec;margin-bottom:8px}
   #viewBtn{position:fixed;z-index:22;right:14px;bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:none;min-height:44px;padding:9px 16px;border-radius:999px;border:1.5px solid rgba(140,220,255,.7);background:rgba(8,20,34,.92);color:#dff3ff;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit}
   body.touch #viewBtn{display:block}
-  /* v0.10.32 user: 平板模式的小地圖改左上角 (tablet = coarse
+  /* v0.10.33 user: 平板模式的小地圖改左上角 (tablet = coarse
      pointer + short side >=600px; phone/desktop unchanged) */
   body.tablet #minimapWrap{left:12px;right:auto;bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
-  /* v0.10.32 user: 手機/平板 按鈕增加 跑步 跳躍 (touch only,
+  /* v0.10.33 user: 手機/平板 按鈕增加 跑步 跳躍 (touch only,
      right-thumb stack above 視角/動作, clear of joystick) */
   #runBtn,#jumpBtn{position:fixed;z-index:22;right:14px;width:62px;height:62px;border-radius:50%;border:1.5px solid rgba(140,220,255,.75);background:rgba(8,20,34,.85);color:#dff3ff;font-size:15px;font-weight:900;cursor:pointer;font-family:inherit;display:none;touch-action:none;-webkit-tap-highlight-color:transparent}
   #jumpBtn{bottom:calc(134px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -220,16 +220,12 @@
   #mpLog .n{color:#8fd4ff;font-weight:800}
   #mpLog .sys{color:rgba(255,255,255,.55);font-size:12px}
   body.chatOpen #joy{opacity:0;visibility:hidden}
-  #modelLoadRow{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
-  #modelLoadRow button{padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(20,24,40,.85);color:#fff;font-weight:800;cursor:pointer}
-  #modelLoadRow button.on{background:#d63384;border-color:#ffd7ec}
-  #modelLoadVal{font-weight:900;color:#ffd7ec}
-  #modelLoadList{margin-top:8px;max-height:min(46vh,420px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;border-top:1px solid rgba(255,255,255,.16)}
-  .modelLoadItem{display:flex;align-items:center;gap:9px;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,.09);cursor:pointer;font-size:14px;font-weight:700}
-  .modelLoadItem input{flex:none;width:19px;height:19px;accent-color:#d63384;cursor:pointer}
-  .modelLoadItem .mlName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .modelLoadItem .mlPos{flex:none;font-size:11px;color:rgba(255,255,255,.55);font-weight:600}
-  .modelLoadItem.off{color:rgba(255,255,255,.45)}
+  #heightRow{display:flex;align-items:center;gap:10px;margin-top:10px}
+  #heightRow label{flex:none;font-weight:800}
+  #heightSlider{flex:1;min-width:0;accent-color:#d63384;height:28px;cursor:pointer}
+  #heightVal{flex:none;font-weight:900;color:#ffd7ec;min-width:58px;text-align:right}
+  #heightReset{flex:none;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:rgba(20,24,40,.85);color:#fff;font-weight:800;cursor:pointer}
+  #mpConn{font-size:12px;color:#9fe8dd;margin:-4px 0 8px;font-weight:700}
   #fullmap #mapSettingsDot{position:absolute;box-sizing:border-box;z-index:6;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;border:1.5px solid rgba(255,215,236,.75);background:#d63384;color:#fff;font-size:17px;line-height:1;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.5)}
   #mapSettingsPanel{position:absolute;z-index:6;right:14px;bottom:calc(62px + env(safe-area-inset-bottom,0px));width:min(340px,calc(100vw - 28px));box-sizing:border-box;background:rgba(8,12,26,.92);border:1.5px solid rgba(255,215,236,.5);border-radius:14px;padding:12px 14px;color:#fff;backdrop-filter:blur(6px);box-shadow:0 8px 26px rgba(0,0,0,.5);display:none;touch-action:pan-y}
   #mapSettingsPanel.open{display:block}
@@ -302,13 +298,13 @@
   <button id="mapSettingsDot" type="button" aria-label="設定" title="設定">⚙</button>
   <div id="mapSettingsPanel">
     <h3>設定</h3>
-    <div id="modelLoadRow"><span>模型載入</span><button id="modelLoadOn" type="button">全選</button><button id="modelLoadOff" type="button">全不選</button><span id="modelLoadVal"></span></div>
-    <div id="modelLoadList" aria-label="逐件模型載入清單"></div>
+    <div id="heightRow"><label for="heightSlider">角色身高</label><input id="heightSlider" type="range" min="1.2" max="3.5" step="0.05" value="2.5" aria-label="角色身高"><span id="heightVal">2.50m</span><button id="heightReset" type="button">重置</button></div>
   </div>
 <div id="mpPanel">
   <div id="mpHead"><span id="mpDot"></span><span id="mpRoom">房間</span><span id="mpCount">線上 1 人</span><button type="button" id="mpToggle" aria-label="收合多人面板">–</button></div>
   <div id="mpBody">
     <div id="mpStatus">開啟地圖後連線多人（公開房）</div>
+    <div id="mpConn">連線方式：MQTT</div>
     <div class="mpRow"><input id="mpNick" maxlength="12" aria-label="暱稱" placeholder="暱稱"><button type="button" class="mpBtn" id="mpInvite">複製邀請</button></div>
     <div id="mpLog" aria-live="polite"></div>
     <div class="mpRow"><input id="mpChat" maxlength="80" aria-label="聊天訊息" placeholder="說點什麼…（Enter 送出）"><button type="button" class="mpBtn" id="mpSend">送出</button></div>
@@ -381,6 +377,8 @@
 <div class="maiSetRow"><span>JUDGMENT TIMING B</span><span class="maiSetCtl"><button class="maiSetBtn" id="maiTimBMinus" type="button">−</button><span class="maiSetVal" id="maiTimBVal"></span><button class="maiSetBtn" id="maiTimBPlus" type="button">＋</button></span></div>
 <div class="maiSetHint">B＝目壓／判定手感：只移判定中心，不動音樂與音符（FAST 多往 −、LATE 多往 ＋）・1.0＝20ms</div>
 <div><button class="maiSetReset" id="maiTimReset" type="button">判定 Timing 重置（A/B 歸 0）</button></div>
+<div class="maiSetRow"><span>顯示 sensor</span><span class="maiSetCtl"><button class="maiDiffBtn maiSensorBtn" data-on="1" type="button">開</button><button class="maiDiffBtn maiSensorBtn" data-on="0" type="button">關</button></span></div>
+<div class="maiSetHint">遊玩畫面疊加 A／B／C／D／E 觸摸分區，觸發的區會高亮（判定不變）</div>
 <div class="maiSetRow"><span>分數顯示</span><span class="maiSetCtl"><button class="maiDiffBtn maiScoreModeBtn" data-mode="plus" type="button">0→101%</button><button class="maiDiffBtn maiScoreModeBtn" data-mode="minus" type="button">101→0%</button><button class="maiDiffBtn maiScoreModeBtn" data-mode="none" type="button">無</button></span></div>
 <div class="maiSetHint">達成率顯示方式：由 0 累加／由 101 扣減／不顯示（結算仍顯示達成率）</div>
 <div class="maiMenuBtns"><button class="maiMenuBtn" id="maiConfirmBack" type="button">返回確認</button><button class="maiMenuBtn primary" id="maiConfirmStart" type="button">TRACK START</button></div>
@@ -1015,7 +1013,7 @@ function toggleWCDoor(w){
   wcDoorState.by=(typeof mpId!=='undefined')?mpId:'me';
   coinTone(w.target?660:520,0,0.08);
   updateRidePrompt();
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
 }
 function wcDoorwayBlocked(w,px,py,pad){
   var d=w.def;
@@ -1113,19 +1111,19 @@ var MODELS={
     file:'assets/taiko.glb',targetH:1.95,yawFix:-90,template:null},
   'acrylic-partition-glb':{name:'透明隔音板',w:4.0,d:2.1,h:1.90,css:'#bfe0ea',
     file:'assets/acrylic-partition.glb',targetH:1.90,template:null},
-  'ddr-glb':{name:'dance dance evolution',w:6,d:6,h:2.05,css:'#ffd23e',
+  'ddr-glb':{konami:1,name:'dance dance evolution',w:6,d:6,h:2.05,css:'#ffd23e',
     file:'assets/ddr.glb',targetH:2.2,template:null,pad:{bodyLy:0.10,h:0.30}},
-  'dancewalk-stepdoom-glb':{name:'dancewalk stepdoom',w:4.19,d:6.69,h:2.05,
+  'dancewalk-stepdoom-glb':{konami:1,name:'dancewalk stepdoom',w:4.19,d:6.69,h:2.05,
     css:'#ff4fd8',file:'assets/dancewalk-stepdoom.glb',targetH:2.05,template:null,pad:{bodyLy:0.0,h:0.27}},
-  'motadora-guitar-glb':{name:'MOTADORA 吉他版',w:6.8,d:3.8,h:2.26,
+  'motadora-guitar-glb':{konami:1,name:'MOTADORA 吉他版',w:6.8,d:3.8,h:2.26,
     css:'#ff7a3c',file:'assets/motadora-guitar.glb',targetH:2.26,template:null},
-  'motadora-drum-glb':{name:'MOTADORA 鼓機版',w:6.85,d:4.81,h:2.26,
+  'motadora-drum-glb':{konami:1,name:'MOTADORA 鼓機版',w:6.85,d:4.81,h:2.26,
     css:'#2e9be6',file:'assets/motadora-drum.glb',targetH:2.26,template:null},
-  'sdvx-glb':{name:'Skibidi Voltex',w:4,d:3,h:1.95,css:'#e23b4e',
+  'sdvx-glb':{konami:1,name:'Skibidi Voltex',w:4,d:3,h:1.95,css:'#e23b4e',
     file:'assets/sdvx.glb',targetH:1.95,template:null},
-  'chubeat-glb':{name:'chubeat',w:3.42,d:3.44,h:2.15,css:'#7fd4ff',
+  'chubeat-glb':{konami:1,name:'chubeat',w:3.42,d:3.44,h:2.15,css:'#7fd4ff',
     file:'assets/chubeat.glb',targetH:2.15,template:null},
-  'dodu-music-glb':{name:"dod'u music",w:3.82,d:3.40,h:2.05,css:'#ff5f7a',
+  'dodu-music-glb':{konami:1,name:"dod'u music",w:3.82,d:3.40,h:2.05,css:'#ff5f7a',
     file:'assets/dodu-music.glb',targetH:2.05,template:null},
   /* v18 furniture (uncompressed GLB): workstation/stool/table/vanity */
   'pc-workstation-glb':{name:'電腦工作站',w:3,d:2.5,h:1.615,css:'#37c8e8',
@@ -1246,7 +1244,26 @@ function prepareGlbTemplate(inner,targetH,def){
         if(mat.transparent)mat.depthWrite=false;
         /* v0.9.2: screens/marquee glow stands out in dim room */
         if(mat.emissive&&(mat.emissive.r+mat.emissive.g+mat.emissive.b)>0.02)
-          mat.emissiveIntensity=Math.min(3.2,(mat.emissiveIntensity||1)*1.7);});}
+          mat.emissiveIntensity=Math.min(3.2,(mat.emissiveIntensity||1)*1.7);
+        /* v0.10.33 user: konami區會卡 -- opaque Konami cabinet
+           materials were all doubleSided (Blender export), so
+           back faces rasterised too: FrontSide halves that
+           fragment/overdraw cost. Colour maps anisotropy 4,
+           data maps 1, mipmaps on (sampler already trilinear). */
+        if(def&&def.konami&&!mat.transparent)
+          mat.side=THREE.FrontSide;
+        ['map','emissiveMap'].forEach(function(k){
+          var t=mat[k];if(!t)return;
+          t.generateMipmaps=true;
+          t.minFilter=THREE.LinearMipmapLinearFilter;
+          t.anisotropy=Math.min(4,
+            renderer.capabilities.getMaxAnisotropy());});
+        ['normalMap','roughnessMap','metalnessMap','aoMap']
+        .forEach(function(k){var t=mat[k];if(!t)return;
+          t.generateMipmaps=true;
+          t.minFilter=THREE.LinearMipmapLinearFilter;
+          t.anisotropy=1;});
+      });}
   });
   var wrap=new THREE.Group();
   wrap.scale.set(norm/(SX/0.24),norm,norm/(SZ/0.24));
@@ -1256,52 +1273,18 @@ function prepareGlbTemplate(inner,targetH,def){
   return {template:template,wM:size.x*norm,dM:size.z*norm,hM:size.y*norm};
 }
 var loadNote=document.getElementById('mapLoad'); /* 載入文字只顯示在全螢幕地圖內 */
-/* v0.10.30 user: 正式版增加模型載入選項 (settings-dot panel).
-   v0.10.32 user: 我想自定義模型載入 -> 逐台機台勾選載入:
-   per-object checklist (all 49 placed objects, name +
-   checkbox, scrollable, 全選/全不選 shortcuts) in the same
-   panel. Unchecking one object unloads just that clone and
-   leaves its footprint box + name label; re-checking reloads
-   it in place (box swapped for the model when its GLB
-   arrives; a model file shared by several objects is
-   fetched once and its template disposed only when no
-   checked object still uses it). Per-object choice saved in
-   localStorage 'jingyintang-model-off' (array of unchecked
-   keys 'model@x,y'); boot fetches only GLBs that at least
-   one checked object needs. The old all-or-nothing
-   'jingyintang-models-loaded'='0' migrates to all-unchecked.
-   Collision, coin/play, multiplayer and NPCs read
-   OBJECTS/MODELS data, not the meshes, and the disc/sub
-   screens are scene-level, so everything keeps working.
-   Characters, Yu, vehicles, storefront shell and WC doors
-   are not part of the toggle. */
-function objLoadKey(o){return o.model+'@'+o.px+','+o.py;}
-var MODEL_OFF={};
-try{
-  var savedOff=JSON.parse(localStorage.getItem(
-    'jingyintang-model-off')||'null');
-  if(Array.isArray(savedOff))
-    savedOff.forEach(function(k){MODEL_OFF[k]=1;});
-  else if(localStorage.getItem('jingyintang-models-loaded')==='0')
-    OBJECTS.forEach(function(o){MODEL_OFF[objLoadKey(o)]=1;});
-}catch(e){}
-var MODELS_LOADED=true; /* derived: every object checked */
-var objectsGen=0; /* bumped on toggle/arrival: collision caches */
+/* Placed-object loading: sequential GLB queue, footprint
+   placeholder until arrival, failed model shows an error
+   and is never replaced by a fake. */
+/* v0.10.33 user: 移除模型載入功能 -- the per-object load
+   checklist is gone; all 49 placed objects always load
+   (instancing/merge kept). Old localStorage choices are
+   cleared so a previously-unchecked cabinet cannot stay
+   unloaded. Settings dot now holds 角色身高 instead. */
+try{localStorage.removeItem('jingyintang-model-off');
+  localStorage.removeItem('jingyintang-models-loaded');}catch(e){}
+var objectsGen=0; /* bumped on model arrival: collision caches */
 var footNameTex={};
-function objWanted(o){return !MODEL_OFF[objLoadKey(o)];}
-function wantedCount(){
-  return OBJECTS.filter(objWanted).length;}
-function saveModelOff(){
-  try{
-    localStorage.setItem('jingyintang-model-off',
-      JSON.stringify(Object.keys(MODEL_OFF)));
-    var n=wantedCount();
-    if(n===OBJECTS.length)
-      localStorage.setItem('jingyintang-models-loaded','1');
-    else if(n===0)
-      localStorage.setItem('jingyintang-models-loaded','0');
-    else localStorage.removeItem('jingyintang-models-loaded');
-  }catch(e){}}
 function footNameTexture(id,def){
   if(footNameTex[id])return footNameTex[id];
   var cv=document.createElement('canvas');cv.width=512;cv.height=96;
@@ -1347,7 +1330,7 @@ function removeFootBox(o){
     if(m.material)m.material.dispose(); /* name tex cached/shared */
   });
   o.footBox=null;}
-/* v0.10.32 performance (user proposal): batch-merge each
+/* v0.10.33 performance (user proposal): batch-merge each
    placed-object template by material, then InstancedMesh
    the repeated types. Measured before: 14,554 meshes,
    13,312 draw calls at spawn view (maimai template alone
@@ -1355,11 +1338,8 @@ function removeFootBox(o){
    Merging by material keeps the exact same geometry /
    materials / textures (models NOT compressed, triangles
    unchanged); instancing shares one draw per merged
-   submesh across every copy. Per-object checklist stays
-   compatible: unchecking an instanced object zeroes its
-   instance matrix and shows its footprint box, re-checking
-   restores the matrix in place; the template/instances are
-   disposed only when no checked object uses the type.
+   submesh across every copy. Instanced types share one draw per merged submesh;
+   solo-play frustum culling zeroes hidden instances.
    Solo-play frustum culling re-syncs instance matrices
    from per-object group visibility (maiSoloApply). */
 function mergeTemplateByMaterial(template){
@@ -1387,6 +1367,13 @@ function mergeTemplateByMaterial(template){
   order.forEach(function(key){
     var grp=groups[key];
     var pos=[],nor=[],uv=[],col=[],idx=[],base=0,hasCol=false;
+    var uvExtra={}; /* v0.10.33: DDR maps use texCoord 1-3;
+      merging used to drop uv1/uv2/uv3 so those maps sampled
+      (0,0) -- keep every uv channel the parts carry */
+    grp.parts.forEach(function(part){
+      ['uv1','uv2','uv3'].forEach(function(k){
+        if(part.mesh.geometry.attributes[k]&&!uvExtra[k])
+          uvExtra[k]=[];});});
     grp.parts.forEach(function(part){
       if(part.mesh.geometry.attributes.color)hasCol=true;});
     grp.parts.forEach(function(part){
@@ -1407,6 +1394,9 @@ function mergeTemplateByMaterial(template){
           pos.push(pa.getX(v),pa.getY(v),pa.getZ(v));
           nor.push(na.getX(v),na.getY(v),na.getZ(v));
           uv.push(ua?ua.getX(v):0,ua?ua.getY(v):0);
+          Object.keys(uvExtra).forEach(function(k){
+            var a=g.attributes[k];
+            uvExtra[k].push(a?a.getX(v):0,a?a.getY(v):0);});
           if(hasCol)col.push(ca?ca.getX(v):1,
             ca?ca.getY(v):1,ca?ca.getZ(v):1);
         }
@@ -1420,6 +1410,9 @@ function mergeTemplateByMaterial(template){
       new THREE.Float32BufferAttribute(nor,3));
     merged.setAttribute('uv',
       new THREE.Float32BufferAttribute(uv,2));
+    Object.keys(uvExtra).forEach(function(k){
+      merged.setAttribute(k,
+        new THREE.Float32BufferAttribute(uvExtra[k],2));});
     if(hasCol)merged.setAttribute('color',
       new THREE.Float32BufferAttribute(col,3));
     merged.setIndex(idx);
@@ -1458,7 +1451,7 @@ var _instM=new THREE.Matrix4(),_instZero=new THREE.Matrix4()
 function instSyncType(def){
   if(!def.inst)return;
   def.inst.objs.forEach(function(o,slot){
-    var show=objWanted(o)&&o.group.visible;
+    var show=o.group.visible;
     if(show)o.group.updateMatrix();
     def.inst.meshes.forEach(function(im){
       if(show){
@@ -1477,7 +1470,7 @@ function instDispose(def){
   def.inst=null;}
 function objHasModel(o){
   var def=MODELS[o.model];
-  return !!(objWanted(o)&&def.template);}
+  return !!def.template;}
 function disposeTemplate(def){
   instDispose(def);
   if(!def.template)return;
@@ -1499,11 +1492,10 @@ function ensureFootBox(o){
   clearObjGroup(o);
   o.footBox=makeFootBox(o);o.group.add(o.footBox);}
 function recountObjects(){
-  objectsLoaded=OBJECTS.filter(function(o){
-    return o.footBox&&!objWanted(o)||objHasModel(o);}).length;}
+  objectsLoaded=OBJECTS.filter(objHasModel).length;}
 function modelStillWanted(id){
   return OBJECTS.some(function(o){
-    return o.model===id&&objWanted(o);});}
+    return o.model===id;});}
 var loadQueue=[],loadBusy=false,loadDone=0,loadTotal=0;
 function noteLoadProgress(){
   if(objectsFailed.length)return;
@@ -1546,7 +1538,7 @@ function pumpLoadQueue(){
     def.h=prep.hM;
     if(!modelStillWanted(id)){disposeTemplate(def);return;}
     OBJECTS.forEach(function(o){
-      if(o.model===id&&objWanted(o))applyObjectLoad(o);});
+      if(o.model===id)applyObjectLoad(o);});
     objectsGen++;
   }).catch(function(err){
     def.loadFailed=true;
@@ -1561,7 +1553,7 @@ function pumpLoadQueue(){
   });}
 function applyObjectLoad(o){
   var def=MODELS[o.model];
-  if(objWanted(o)&&def.template){
+  if(def.template){
     if(INST_TYPES[o.model]>=2){
       instBuild(def,o.model);
       clearObjGroup(o); /* model shows via InstancedMesh */
@@ -1570,74 +1562,14 @@ function applyObjectLoad(o){
       clearObjGroup(o);
       o.group.add(def.template.clone(true));}
   }else{
-    ensureFootBox(o);
+    ensureFootBox(o); /* placeholder until its GLB arrives */
     if(def.inst)instSyncType(def);
-    if(objWanted(o))queueModelLoad(o.model);
-    else if(!modelStillWanted(o.model)&&!def.loading)
-      disposeTemplate(def);
+    queueModelLoad(o.model);
   }
   recountObjects();}
-function refreshModelLoadUI(){
-  var val=document.getElementById('modelLoadVal');
-  if(val)val.textContent='載入 '+wantedCount()+'/'+OBJECTS.length;
-  var list=document.getElementById('modelLoadList');
-  if(!list)return;
-  Array.prototype.forEach.call(
-    list.querySelectorAll('input[data-obj]'),function(cb){
-      var o=OBJECTS[+cb.getAttribute('data-obj')];
-      cb.checked=objWanted(o);
-      cb.parentNode.className=
-        'modelLoadItem'+(cb.checked?'':' off');});}
-function afterModelToggle(){
-  MODELS_LOADED=wantedCount()===OBJECTS.length;
-  objectsGen++;saveModelOff();refreshModelLoadUI();}
-function setObjectLoaded(i,on){
-  var o=OBJECTS[i];if(!o)return false;
-  if(on)delete MODEL_OFF[objLoadKey(o)];
-  else MODEL_OFF[objLoadKey(o)]=1;
-  applyObjectLoad(o);afterModelToggle();
-  return objWanted(o);}
-function setModelsLoaded(on){ /* 全選 / 全不選 shortcut */
-  MODEL_OFF={};
-  if(!on)OBJECTS.forEach(function(o){
-    MODEL_OFF[objLoadKey(o)]=1;});
-  OBJECTS.forEach(applyObjectLoad);
-  afterModelToggle();
-  return MODELS_LOADED;}
-(function buildModelLoadList(){
-  var list=document.getElementById('modelLoadList');
-  if(list){
-    var seen={};
-    OBJECTS.forEach(function(o,i){
-      seen[o.model]=(seen[o.model]||0)+1;
-      var row=document.createElement('label');
-      row.className='modelLoadItem';
-      var cb=document.createElement('input');
-      cb.type='checkbox';cb.setAttribute('data-obj',i);
-      cb.checked=objWanted(o);
-      if(!cb.checked)row.className+=' off';
-      cb.addEventListener('change',function(){
-        setObjectLoaded(i,cb.checked);});
-      var nm=document.createElement('span');
-      nm.className='mlName';
-      nm.textContent=MODELS[o.model].name+' #'+seen[o.model];
-      var pos=document.createElement('span');
-      pos.className='mlPos';
-      pos.textContent='('+o.px+', '+o.py+')';
-      row.appendChild(cb);row.appendChild(nm);
-      row.appendChild(pos);list.appendChild(row);});
-  }
-  var on=document.getElementById('modelLoadOn'),
-      off=document.getElementById('modelLoadOff');
-  if(on)on.addEventListener('click',function(){
-    setModelsLoaded(true);});
-  if(off)off.addEventListener('click',function(){
-    setModelsLoaded(false);});
-  MODELS_LOADED=wantedCount()===OBJECTS.length;
-  refreshModelLoadUI();})();
 function loadFixedObjects(){
-  /* footBox placeholder for every object; checked ones swap
-     to their model as each needed GLB arrives */
+  /* footBox placeholder for every object; swaps to the
+     model as each GLB arrives (all 49 always load) */
   OBJECTS.forEach(applyObjectLoad);
   recountObjects();}
 loadFixedObjects();
@@ -1674,7 +1606,43 @@ function drawObjectsMap(g,mx,my,scaleX,scale){
    with a tinted hoodie. Load failure shows in the map, no fake
    substitute. */
 var HERO_SCALE=2.5/1.75, /* v0.10.18 user: player/NPC cat-v2 height 3.0->2.5m, width 1.704*2.5/1.75=2.43m; Yu stays 1.944m */
-  YU_SCALE=1.944/1.75,
+  YU_SCALE=1.944/1.75;
+/* v0.10.33 user: 設定可以調角色身高 -- own character height
+   slider in the settings dot (default 2.5m, 1.2-3.5m step
+   0.05, saved). Model scale, collision radius, camera eye/
+   target, nameplate and blob shadow follow the ratio; the
+   height rides the state packet (field h) so other players
+   see you at your height. NPCs/Yu unchanged. */
+var PLAYER_H=2.5;
+try{var _savedH=parseFloat(localStorage.getItem(
+  'jingyintang-player-height'));
+  if(isFinite(_savedH))PLAYER_H=Math.max(1.2,Math.min(3.5,_savedH));
+}catch(e){}
+function heroScaleFor(h){return h/1.75;}
+function applyPlayerHeight(){
+  RADIUS_M=0.34*PLAYER_H/2.5;
+  if(typeof localAvatar!=='undefined'&&localAvatar){
+    localAvatar.heightM=PLAYER_H;
+    if(localAvatar.model)
+      localAvatar.model.scale.setScalar(heroScaleFor(PLAYER_H));
+    if(localAvatar.blob)
+      localAvatar.blob.scale.setScalar(PLAYER_H/2.5);}
+  if(typeof mpSelfName!=='undefined'){
+    mpSelfName.position.y=PLAYER_H+0.22;
+    mpSelfBubble.position.y=PLAYER_H+0.62;}
+  var sl=document.getElementById('heightSlider'),
+      val=document.getElementById('heightVal');
+  if(sl)sl.value=PLAYER_H;
+  if(val)val.textContent=PLAYER_H.toFixed(2)+'m';}
+function setPlayerHeight(h,save){
+  PLAYER_H=Math.max(1.2,Math.min(3.5,
+    Math.round(h/0.05)*0.05));
+  if(save!==false)try{localStorage.setItem(
+    'jingyintang-player-height',String(PLAYER_H));}catch(e){}
+  applyPlayerHeight();
+  if(typeof mpSendState==='function')mpSendState();
+  return PLAYER_H;}
+var _heroUnused=0,
   heroTemplate=null, heroClips=[], heroLoadFailed=false;
 /* v0.10.12 cat body colours: one random colour per player,
    drawn once and kept for the room (synced in the state
@@ -1684,9 +1652,9 @@ var CAT_COLORS=[0xffb7d5,0xa8d8ff,0xb5e7a0,0xffe29a,0xd3b8ff,
   0xffc4a3,0x9fe8dd,0xf9f871,0xff9e9e,0xa3c8ff];
 var localCatColorIdx=Math.floor(Math.random()*CAT_COLORS.length);
 var heroAvatars=[];
-function heroClone(tint){
+function heroClone(tint,heightM){
   var root=THREE.SkeletonUtils.clone(heroTemplate);
-  root.scale.setScalar(HERO_SCALE);
+  root.scale.setScalar(heroScaleFor(heightM||2.5));
   root.traverse(function(o){
     if(o.isMesh){
       o.castShadow=false;o.receiveShadow=false;
@@ -1741,14 +1709,14 @@ function makeAvatar(pal){
   var blob=new THREE.Mesh(new THREE.CircleGeometry(0.95,28),
     new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.18,depthWrite:false}));
   blob.rotation.x=-Math.PI/2; blob.position.y=0.012; group.add(blob);
-  var av={group:group,blob:blob,tint:pal.tint||null,model:null,bones:null,rest:null};
+  var av={group:group,blob:blob,tint:pal.tint||null,model:null,bones:null,rest:null,heightM:pal.heightM||2.5};
   if(heroTemplate)attachHero(av);
   heroAvatars.push(av);
   return av;
 }
 function attachHero(av){
   if(av.model||!heroTemplate)return;
-  av.model=heroClone(av.tint);
+  av.model=heroClone(av.tint,av.heightM);
   if(av===localAvatar&&typeof maiFP!=='undefined'&&maiFP.active)
     av.model.visible=false; /* FP: view-model arms only */
   av.group.add(av.model);
@@ -2183,7 +2151,7 @@ function npcMaiUpdate(n,dt){
       var songIdx=(n.requestSongIdx!=null&&!(n.songsDone>0))?
         n.requestSongIdx:(Math.random()<0.65?0:1);
       if(n.songsDone>0)n.requestSongIdx=null;
-      /* v0.10.32 user: 路人也可以玩其他難度 -- random
+      /* v0.10.33 user: 路人也可以玩其他難度 -- random
          difficulty across all of the song's diffs (Space
          Harrier Lv6.0/8.3/11.7/13.6), requested songs too;
          sub-screen reads rp.diffIdx so it shows the pick */
@@ -3135,7 +3103,8 @@ function animateAvatar(av,phase,blend,airK,now,y){
     }
   }
 }
-var localAvatar=makeAvatar({tint:CAT_COLORS[localCatColorIdx]});
+var localAvatar=makeAvatar({tint:CAT_COLORS[localCatColorIdx],heightM:PLAYER_H});
+applyPlayerHeight();
 var avatar=localAvatar.group; scene.add(avatar);
 
 
@@ -3330,7 +3299,7 @@ var isTouch=window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;
 if(isTouch){
   document.body.classList.add('touch');
 }
-/* v0.10.32 user: 平板模式的小地圖改左上角 -- tablet mode =
+/* v0.10.33 user: 平板模式的小地圖改左上角 -- tablet mode =
    coarse pointer with short side >=600px (phones stay
    right-top via the max-width media query, desktop
    bottom-left); re-evaluated on resize/rotation. */
@@ -3342,7 +3311,7 @@ function updateTabletMode(){
 updateTabletMode();
 window.addEventListener('resize',updateTabletMode);
 window.addEventListener('orientationchange',updateTabletMode);
-/* v0.10.32 user: 手機/平板 按鈕增加 跑步 跳躍 -- hold 跑步 =
+/* v0.10.33 user: 手機/平板 按鈕增加 跑步 跳躍 -- hold 跑步 =
    Shift speed (FAST_MS), tap 跳躍 = Space jump. Touch only
    (CSS body.touch), desktop never shows them. */
 var touchRunHeld=false;
@@ -3620,6 +3589,14 @@ function closeMap(){full.classList.remove('open');mapPts={};mapDrag=null;mapPinc
 document.getElementById('minimapWrap').addEventListener('click',toggleMap);
 document.getElementById('mapSettingsDot').addEventListener('click',function(){
   document.getElementById('mapSettingsPanel').classList.toggle('open');});
+(function(){var sl=document.getElementById('heightSlider');
+  if(sl){sl.value=PLAYER_H;
+    sl.addEventListener('input',function(){
+      setPlayerHeight(parseFloat(sl.value));});}
+  var rs=document.getElementById('heightReset');
+  if(rs)rs.addEventListener('click',function(){
+    setPlayerHeight(2.5);});
+  applyPlayerHeight();})();
 document.getElementById('closeMap').addEventListener('click',closeMap);
 window.addEventListener('resize',function(){
   if(full.classList.contains('open'))drawFull();
@@ -3726,7 +3703,7 @@ var mpWS=null,mpReady=false,mpBrokerIdx=0,mpReconnectMs=2000,mpPubTimer=0,mpPing
     mpLastChatSend=0,mpBuf=new Uint8Array(0),mpClosed=false,mpStarted=false;
 var mpRemotes={}; /* id -> remote */
 var mpEl={};
-['mpPanel','mpDot','mpRoom','mpCount','mpStatus','mpNick','mpInvite','mpLog','mpChat','mpSend','mpToggle','mpBadge']
+['mpPanel','mpDot','mpRoom','mpCount','mpStatus','mpConn','mpNick','mpInvite','mpLog','mpChat','mpSend','mpToggle','mpBadge']
   .forEach(function(id){mpEl[id]=document.getElementById(id);});
 mpEl.mpRoom.textContent=mpRoom==='public'?'公開房':'房號 '+mpRoom;
 mpEl.mpNick.value=mpNick;
@@ -3826,20 +3803,40 @@ function mpPublish(obj){
     return true;}catch(e){return false;}
 }
 function mpStatePayload(){
+  var _play=playing||((typeof maiFP!=='undefined'&&maiFP.o&&
+    ((typeof maiMenuPhase!=='undefined'&&maiMenuPhase)||
+     (typeof maiSong!=='undefined'&&maiSong)))?
+    {o:maiFP.o,type:'maimai',side:maiFP.side}:null);
   return {t:'s',id:mpId,n:mpNick,c:mpColor,
     x:+player.px.toFixed(2),z:+player.py.toFixed(2),y:+player.y.toFixed(2),
-    f:+player.heading.toFixed(2),sp:+player.speedSm.toFixed(2),
+    f:+player.heading.toFixed(2),sp:+player.speedSm.toFixed(2),h:+PLAYER_H.toFixed(2),
     g:player.grounded?1:0,
     e:(performance.now()<localEmoteUntil)?localEmoteId:0,
-    play:playing?{type:playing.type,i:OBJECTS.indexOf(playing.o),
-      side:playing.side||null,
+    play:_play?{type:_play.type,i:OBJECTS.indexOf(_play.o),
+      side:_play.side||null,
       /* live song state so spectators replay the same chart
          on that disc (pos re-anchored on every 10Hz packet) */
-      ph:(playing.type==='maimai'&&playing.side&&typeof maiSides==='function')?
-        maiSides(playing.o)[playing.side].phase:null,
-      cr:(playing.type==='maimai'&&playing.side&&typeof maiSides==='function')?
-        (maiSides(playing.o)[playing.side].credit||0):null,
-      song:(playing.type==='maimai'&&typeof maiSong!=='undefined'&&maiSong)?
+      ph:(_play.type==='maimai'&&_play.side&&typeof maiSides==='function')?
+        maiSides(_play.o)[_play.side].phase:null,
+      /* v0.10.33 disc sync: selection + result + transition
+         ride the state packet so spectators see the same
+         select/result/transition on that side's round disc */
+      sel:(_play.type==='maimai'&&_play.side&&typeof maiSides==='function')?
+        {si:maiSides(_play.o)[_play.side].songIdx||0,
+         di:(typeof maiDiffIdx!=='undefined'?maiDiffIdx:0),
+         lv:(typeof maiSelLv!=='undefined'?maiSelLv:null),
+         cd:(typeof maiSelCount!=='undefined'?maiSelCount:null)}:null,
+      res:(_play.type==='maimai'&&typeof maiSong!=='undefined'&&
+        maiSong&&maiSong.state==='result')?
+        {acc:+(maiSong.resAcc||0).toFixed(4),grade:maiSong.resGrade||'',
+         fc:maiSong.resFc||'',combo:maiSong.maxCombo||0,
+         track:maiSong.resTrack||1}:null,
+      tr:(_play.type==='maimai'&&typeof maiBoot!=='undefined'&&
+        maiBoot.trans&&maiBoot.trans.active)?
+        +((performance.now()-maiBoot.trans.t0)/1000).toFixed(2):null,
+      cr:(_play.type==='maimai'&&_play.side&&typeof maiSides==='function')?
+        (maiSides(_play.o)[_play.side].credit||0):null,
+      song:(_play.type==='maimai'&&typeof maiSong!=='undefined'&&maiSong)?
         {pos:+maiSongPos().toFixed(2),st:maiSong.state,
          sc:Math.round(maiAccPlus(maiSong)*10000),mn:Math.round(maiAccMinus(maiSong)*10000),cb:maiSong.combo,
          si:maiSong.songIdx,di:maiSong.diffIdx}:null}:null,
@@ -3857,6 +3854,175 @@ function mpStatePayload(){
       f:+riding.v.heading.toFixed(3),sp:+riding.v.speed.toFixed(2),
       st:+(riding.v.steer||0).toFixed(2)}:null};
 }
+
+/* ---- v0.10.33 user: 先試 WebRTC P2P ----
+   Game state (position/action/coins/play) prefers a WebRTC
+   DataChannel straight to each peer; MQTT only does
+   signaling (offer/answer/ICE), chat, presence heartbeat
+   (1Hz while every peer is on P2P, so newcomers still find
+   us) and fallback: any peer whose channel is not open
+   (NAT failure, no TURN yet) keeps receiving state over
+   MQTT at the usual 10Hz. Public STUN only. The peer with
+   the smaller id initiates, so no offer glare. */
+var rtcPeers={}; /* id -> {pc,dc,rtt,failedAt,pendingIce,pingAt} */
+var rtcLastMqttState=0,rtcLastPing=0,rtcConnUiAt=0;
+function rtcSupported(){return typeof RTCPeerConnection!=='undefined';}
+function rtcDcOpen(id){
+  var p=rtcPeers[id];
+  return !!(p&&p.dc&&p.dc.readyState==='open');}
+var rtcLastSendAt=0;
+function rtcSendState(){
+  rtcLastSendAt=performance.now();
+  var payload=mpStatePayload(),text=JSON.stringify(payload);
+  var needMqtt=false,anyRemote=false;
+  Object.keys(mpRemotes).forEach(function(id){
+    anyRemote=true;
+    if(rtcDcOpen(id)){
+      try{rtcPeers[id].dc.send(text);}catch(e){needMqtt=true;}
+    }else needMqtt=true;});
+  var now=performance.now();
+  if(needMqtt||!anyRemote||now-rtcLastMqttState>=1000){
+    if(mpPublish(payload))rtcLastMqttState=now;}
+  return payload;}
+function mpSendState(){return rtcSendState();}
+function rtcSignal(to,kind,data){
+  var m={t:'rtc',id:mpId,to:to,kind:kind};
+  if(data.sdp)m.sdp=data.sdp;
+  if(data.candidate)m.candidate=data.candidate;
+  mpPublish(m);}
+function rtcClosePeer(id,markFailed){
+  var p=rtcPeers[id];if(!p)return;
+  try{if(p.dc)p.dc.close();}catch(e){}
+  try{p.pc.close();}catch(e){}
+  delete rtcPeers[id];
+  if(markFailed)rtcPeers[id]={failedAt:performance.now()};
+  rtcConnUi();}
+function rtcWireDc(id,dc){
+  var p=rtcPeers[id];if(!p)return;
+  p.dc=dc;
+  dc.onopen=function(){rtcConnUi();
+    try{dc.send(JSON.stringify(mpStatePayload()));}catch(e){}};
+  dc.onclose=function(){rtcConnUi();};
+  dc.onerror=function(){};
+  dc.onmessage=function(ev){
+    var msg;try{msg=JSON.parse(ev.data);}catch(e){return;}
+    if(msg.t==='ping'){
+      try{dc.send(JSON.stringify({t:'pong',id:mpId,ts:msg.ts}));}
+      catch(e){}
+      return;}
+    if(msg.t==='pong'){
+      var pp=rtcPeers[id];
+      if(pp)pp.rtt=Math.max(0,Math.round(performance.now()-msg.ts));
+      rtcConnUi();return;}
+    if(msg.id===id)mpOnMessage(msg); /* state via P2P */};}
+function rtcEnsure(id){
+  if(!rtcSupported()||id===mpId)return;
+  var p=rtcPeers[id];
+  if(p&&p.pc){
+    if(p.pc.connectionState==='failed'||
+       p.pc.connectionState==='closed')rtcClosePeer(id,true);
+    else return;}
+  if(p&&p.failedAt&&performance.now()-p.failedAt<15000)return;
+  var pc;
+  try{pc=new RTCPeerConnection({iceServers:[
+    {urls:'stun:stun.l.google.com:19302'},
+    {urls:'stun:stun.cloudflare.com:3478'}]});}
+  catch(e){rtcPeers[id]={failedAt:performance.now()};return;}
+  p=rtcPeers[id]={pc:pc,dc:null,rtt:null,pendingIce:[],
+    bornAt:performance.now()};
+  pc.onicecandidate=function(ev){
+    if(ev.candidate){var c=ev.candidate.toJSON();
+      (p.myIce=p.myIce||[]).push(c);
+      rtcSignal(id,'ice',{candidate:c});}};
+  pc.onconnectionstatechange=function(){
+    if(pc.connectionState==='failed'||
+       pc.connectionState==='closed')rtcClosePeer(id,true);
+    rtcConnUi();};
+  pc.ondatachannel=function(ev){rtcWireDc(id,ev.channel);};
+  if(mpId<id){ /* initiator */
+    rtcWireDc(id,pc.createDataChannel('state',
+      {ordered:false,maxRetransmits:0}));
+    pc.createOffer().then(function(offer){
+      return pc.setLocalDescription(offer);
+    }).then(function(){
+      p.offerSdp=pc.localDescription;p.offerAt=performance.now();
+      rtcSignal(id,'offer',{sdp:pc.localDescription});
+    }).catch(function(){rtcClosePeer(id,true);});
+  }
+  rtcConnUi();}
+function rtcOnSignal(msg){
+  if(msg.to!==mpId||!rtcSupported())return;
+  var id=msg.id;
+  if(msg.kind==='offer'){
+    rtcEnsure(id);
+    var p=rtcPeers[id];if(!p||!p.pc)return;
+    p.pc.setRemoteDescription(msg.sdp).then(function(){
+      (p.pendingIce||[]).forEach(function(c){
+        p.pc.addIceCandidate(c).catch(function(){});});
+      p.pendingIce=[];
+      return p.pc.createAnswer();
+    }).then(function(ans){
+      return p.pc.setLocalDescription(ans);
+    }).then(function(){
+      p.answerSdp=p.pc.localDescription;p.answerAt=performance.now();
+      rtcSignal(id,'answer',{sdp:p.pc.localDescription});
+    }).catch(function(){rtcClosePeer(id,true);});
+  }else if(msg.kind==='answer'){
+    var p2=rtcPeers[id];if(!p2||!p2.pc)return;
+    p2.pc.setRemoteDescription(msg.sdp).then(function(){
+      (p2.pendingIce||[]).forEach(function(c){
+        p2.pc.addIceCandidate(c).catch(function(){});});
+      p2.pendingIce=[];
+    }).catch(function(){rtcClosePeer(id,true);});
+  }else if(msg.kind==='ice'&&msg.candidate){
+    var p3=rtcPeers[id];
+    if(!p3||!p3.pc){rtcEnsure(id);p3=rtcPeers[id];}
+    if(!p3||!p3.pc)return;
+    if(p3.pc.remoteDescription)
+      p3.pc.addIceCandidate(msg.candidate).catch(function(){});
+    else (p3.pendingIce=p3.pendingIce||[]).push(msg.candidate);
+  }}
+function rtcConnUi(){
+  if(!mpEl.mpConn)return;
+  var ids=Object.keys(mpRemotes);
+  var p2p=ids.filter(rtcDcOpen);
+  var rtts=p2p.map(function(id){return rtcPeers[id].rtt;})
+    .filter(function(v){return v!=null;});
+  var lat=rtts.length?Math.round(
+    rtts.reduce(function(a,b){return a+b;},0)/rtts.length):null;
+  var text;
+  if(!ids.length)text='連線方式：MQTT（等待其他玩家）';
+  else if(p2p.length===ids.length)
+    text='連線方式：P2P 直連'+(lat!=null?'・延遲 '+lat+'ms':'');
+  else if(p2p.length)
+    text='連線方式：P2P '+p2p.length+' 人'+
+      (lat!=null?'（延遲 '+lat+'ms）':'')+
+      '・MQTT '+(ids.length-p2p.length)+' 人';
+  else text='連線方式：MQTT（P2P 連不上時自動退回）';
+  if(mpEl.mpConn.textContent!==text)
+    mpEl.mpConn.textContent=text;}
+function rtcTick(now){
+  Object.keys(mpRemotes).forEach(rtcEnsure);
+  if(now-rtcLastPing>=2000){
+    rtcLastPing=now;
+    Object.keys(rtcPeers).forEach(function(id){
+      if(rtcDcOpen(id))try{rtcPeers[id].dc.send(
+        JSON.stringify({t:'ping',id:mpId,ts:now}));}catch(e){}
+      var p=rtcPeers[id];
+      if(p&&p.pc&&p.offerSdp&&!p.pc.remoteDescription&&
+         now-(p.offerAt||0)>4000){p.offerAt=now;
+        rtcSignal(id,'offer',{sdp:p.offerSdp});
+        (p.myIce||[]).forEach(function(c){
+          rtcSignal(id,'ice',{candidate:c});});}
+      if(p&&p.pc&&p.answerSdp&&!rtcDcOpen(id)&&
+         p.pc.iceConnectionState==='new'&&
+         now-(p.answerAt||0)>4000){p.answerAt=now;
+        rtcSignal(id,'answer',{sdp:p.answerSdp});
+        (p.myIce||[]).forEach(function(c){
+          rtcSignal(id,'ice',{candidate:c});});}
+      if(p&&p.pc&&!rtcDcOpen(id)&&p.bornAt&&
+         now-p.bornAt>20000)rtcClosePeer(id,true);});}
+  if(now-rtcConnUiAt>=1000){rtcConnUiAt=now;rtcConnUi();}}
 function mpConnect(){
   if(mpClosed)return;
   var url=MP_BROKERS[mpBrokerIdx%MP_BROKERS.length];
@@ -3904,7 +4070,7 @@ function mpOnData(chunk){
       mpWS.send(mpPkt(0x82,[0,1].concat(mpEncStr(mpTopic),[0])));
       mpSetStatus('多人已連線・'+(mpRoom==='public'?'公開房':'房號 '+mpRoom),'on');
       mpPublish({t:'hi',id:mpId,n:mpNick,c:mpColor});
-      mpPublish(mpStatePayload());
+      mpSendState();
     }else if(type===3){ /* PUBLISH */
       var tl=(body[0]<<8)|body[1];
       var payload=mpDec.decode(body.slice(2+tl));
@@ -3938,6 +4104,7 @@ function mpRemoveRemote(id,quiet){
     if(v.driverId===id)v.driverId=null;
     if(v.passengerId===id)v.passengerId=null;
   });
+  rtcClosePeer(id,false);
   scene.remove(r.av.group);
   [r.name,r.bubble].forEach(function(sp){
     sp.userData.tex.dispose();sp.material.dispose();});
@@ -3948,8 +4115,10 @@ function mpRemoveRemote(id,quiet){
 function mpOnMessage(msg){
   if(!msg||typeof msg.id!=='string'||msg.id===mpId)return;
   msg.id=msg.id.slice(0,16);
-  if(msg.t==='bye'){mpRemoveRemote(msg.id);return;}
-  if(msg.t==='hi'){mpPublish(mpStatePayload());return;}
+  if(msg.t==='bye'){rtcClosePeer(msg.id,false);
+    mpRemoveRemote(msg.id);return;}
+  if(msg.t==='rtc'){rtcOnSignal(msg);return;}
+  if(msg.t==='hi'){rtcEnsure(msg.id);mpSendState();return;}
   if(msg.t==='s'){
     if(!isFinite(msg.x)||!isFinite(msg.z))return;
     if(isFinite(msg.gt)){ /* 房內時間一致：先連上者為基準 */
@@ -3959,6 +4128,13 @@ function mpOnMessage(msg){
         timeSynced=true;applyDayNight();}
     }
     var r=mpRemotes[msg.id]||mpSpawnRemote(msg);
+    rtcEnsure(msg.id);
+    if(isFinite(msg.h)){var rh=Math.max(1.2,Math.min(3.5,msg.h));
+      if(Math.abs((r.heightM||2.5)-rh)>0.001){r.heightM=rh;
+        r.av.heightM=rh;
+        if(r.av.model)r.av.model.scale.setScalar(heroScaleFor(rh));
+        if(r.av.blob)r.av.blob.scale.setScalar(rh/2.5);
+        r.name.position.y=rh+0.22;r.bubble.position.y=rh+0.62;}}
     r.tx=Math.max(0,Math.min(100,msg.x));r.tz=Math.max(0,Math.min(100,msg.z));
     r.ty=Math.max(0,Math.min(4,msg.y||0));r.tface=msg.f||0;
     r.sp=Math.max(0,Math.min(12,msg.sp||0));r.ground=msg.g!==0;
@@ -4089,17 +4265,25 @@ function mpAnimateRemote(r,t,dt){
     if(rb<=0)r.bubble.visible=false;
     else r.bubble.material.opacity=Math.min(1,rb/600);}
 }
+/* background tab: rAF stops, so keep signaling resends +
+   presence alive on a timer (P2P handshake must not stall
+   just because the tab lost focus) */
+setInterval(function(){
+  if(performance.now()-rtcLastSendAt<650)return;
+  rtcTick(performance.now());
+  if(mpReady)mpSendState();},500);
 function mpTick(t,dt){
   if(typeof maiRemoteUpdate==='function')maiRemoteUpdate(performance.now());
   if(maiFPActive()){mpSelfName.visible=false;mpSelfBubble.visible=false;}
-  mpSelfName.position.set(X(player.px),player.y+2.72,Z(player.py));
-  mpSelfBubble.position.set(X(player.px),player.y+3.12,Z(player.py));
+  mpSelfName.position.set(X(player.px),player.y+PLAYER_H+0.22,Z(player.py));
+  mpSelfBubble.position.set(X(player.px),player.y+PLAYER_H+0.62,Z(player.py));
   if(mpSelfBubble.visible){var sb=mpSelfBubbleUntil-performance.now();
     if(sb<=0)mpSelfBubble.visible=false;
     else mpSelfBubble.material.opacity=Math.min(1,sb/600);}
+  rtcTick(performance.now());
   if(mpReady){
     mpPubTimer+=dt;mpPingTimer+=dt;
-    if(mpPubTimer>=0.1){mpPubTimer=0;mpPublish(mpStatePayload());} /* 10Hz */
+    if(mpPubTimer>=0.1){mpPubTimer=0;mpSendState();} /* 10Hz */
     if(mpPingTimer>=20){mpPingTimer=0;
       try{mpWS.send(new Uint8Array([0xC0,0]));}catch(e){}}
   }
@@ -4107,7 +4291,8 @@ function mpTick(t,dt){
   var modelsGone2=(typeof maiModelsRemoved==='function'&&maiModelsRemoved());
   Object.keys(mpRemotes).forEach(function(id){
     var r=mpRemotes[id];
-    if(now-r.lastSeen>6000){mpRemoveRemote(id);return;} /* heartbeat 逾時 */
+    if(now-r.lastSeen>((rtcPeers[id]&&!rtcDcOpen(id))?20000:6000)){
+      mpRemoveRemote(id);return;} /* heartbeat 逾時 (P2P 牽線中放寬) */
     if(!modelsGone2)try{mpAnimateRemote(r,t,dt);}catch(e){}
   });
 }
@@ -4140,7 +4325,7 @@ mpEl.mpNick.addEventListener('change',function(){
   mpNick=v;mpEl.mpNick.value=v;
   try{localStorage.setItem('jingyintang-store1-nick',v);}catch(e){}
   mpDrawName(mpSelfName,mpNick,'#ff8fd8');
-  mpPublish(mpStatePayload());
+  mpSendState();
   mpLog('','暱稱改為 '+v,true);
 });
 mpEl.mpNick.addEventListener('keydown',function(e){
@@ -4244,7 +4429,7 @@ function triggerEmote(id){
   if(!player.grounded)return;
   playEmote(localAvatar,id,performance.now());
   localEmoteId=id;localEmoteUntil=performance.now()+(EMOTE_DUR[id]||0);
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
 }
 var emoteMenuEl=document.getElementById('emoteMenu');
 document.getElementById('emoteBtn').addEventListener('click',function(){
@@ -4288,7 +4473,7 @@ function enterVehicle(v,seat){
   localAvatar.group.scale.setScalar(v.id==='car'?0.50:0.85);
   player.grounded=true;player.y=v.seats[seat].y;
   camYaw=v.heading;camDistTarget=(v.id==='car'?10.5:8.5);camPos=null;
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
 }
 function exitVehicle(){
   if(!riding)return;
@@ -4306,7 +4491,7 @@ function exitVehicle(){
   }
   riding=null;localAvatar.sit=null;localAvatar.group.scale.setScalar(1);player.y=0;player.groundY=0;player.grounded=true;
   camDistTarget=7.2;camPos=null;
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
 }
 function toggleRide(){
   if(riding){exitVehicle();return;}
@@ -4386,7 +4571,7 @@ function maiSetMode(o,side,mode){
   o.maiMode=mode||null;o.maiModeSide=mode?side:null;
   o.maiModeOwner=mode?'self':null;o.maiModeUsed=false;
   refreshCoinScreen(o);updateRidePrompt();
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
   return o.maiMode;}
 function maiModeResetCheck(o){
   if(!o.maiMode||!o.maiModeUsed||PLAY_TYPES[o.model]!=='maimai')return;
@@ -4479,7 +4664,7 @@ function startPlay(o,side){
   if(type==='maimai')enterMaimaiFP(o,side); /* 第一人稱點擊該邊圓屏 */
   localAvatar.play={type:type,since:performance.now()};
   localAvatar.emoteId=0;
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
 }
 function stopPlay(){
   if(!playing)return;
@@ -4539,7 +4724,7 @@ function stopPlay(){
     }
     camPos=null;
   }
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
 }
 /* Safety net: never leave the player embedded in a collider
    outside play/ride (e.g. a stand fallback). Move to the
@@ -4677,7 +4862,7 @@ function insertCoin(o,side){
     if(!full)maiCoinSound(o); /* 投滿一道只播credits (maiAddBank) */
     coinFlyAnim();
     refreshCoinScreen(o);updateRidePrompt();
-    if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+    if(typeof mpPublish==='function')mpSendState();
     return;
   }
   if(isSidedType(PLAY_TYPES[o.model])&&side){
@@ -4688,7 +4873,7 @@ function insertCoin(o,side){
     if(st.coins>=price&&!st.ready)st.ready=true;
     coinSound(st.ready,o);coinFlyAnim();
     refreshCoinScreen(o);updateRidePrompt();
-    if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+    if(typeof mpPublish==='function')mpSendState();
     return;
   }
   if(o.ready)return;
@@ -4697,7 +4882,7 @@ function insertCoin(o,side){
   if(o.coins>=price)o.ready=true;
   coinSound(o.ready,o);coinFlyAnim();
   refreshCoinScreen(o);updateRidePrompt();
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
 }
 function coinPayload(){
   var out=[];
@@ -4985,6 +5170,7 @@ function maiBootVideo(webm,mp4,loop){
   return v;}
 function maiBootEnsure(){
   if(maiBoot.sub)return maiBoot;
+  maiCatImg(); /* preload white cat for transitions */
   [['sub','assets/miamia-xd-boot-sub.webm',
     'assets/miamia-xd-boot-sub.mp4'],
    ['round','assets/miamia-xd-boot-round.webm',
@@ -5098,6 +5284,55 @@ function maiIdleLoopCheck(){
   maiBoot.loopTrans={t0:performance.now(),reset:false};
   try{tr.video.currentTime=0;}catch(e){}
   var p2=tr.video.play();if(p2&&p2.catch)p2.catch(function(){});}
+var _maiCatImg=null;
+function maiCatImg(){
+  if(_maiCatImg)return _maiCatImg;
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 120 120">'+
+   '<path d="M28 38 L36 14 L52 30 M92 38 L84 14 L68 30" fill="#fff" stroke="#d8e2ee" stroke-width="4" stroke-linejoin="round"/>'+
+   '<ellipse cx="60" cy="82" rx="30" ry="26" fill="#fff" stroke="#d8e2ee" stroke-width="4"/>'+
+   '<circle cx="60" cy="52" r="34" fill="#fff" stroke="#d8e2ee" stroke-width="4"/>'+
+   '<circle cx="47" cy="50" r="4" fill="#334"/><circle cx="73" cy="50" r="4" fill="#334"/>'+
+   '<path d="M54 60 Q60 66 66 60" fill="none" stroke="#334" stroke-width="3.5" stroke-linecap="round"/>'+
+   '<circle cx="38" cy="60" r="6" fill="#ffd3e2"/><circle cx="82" cy="60" r="6" fill="#ffd3e2"/>'+
+   '<path d="M28 78 Q12 70 16 54 M92 78 Q108 70 104 54" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round"/>'+
+   '<path d="M88 100 Q108 104 104 88" fill="none" stroke="#d8e2ee" stroke-width="5" stroke-linecap="round"/></svg>';
+  _maiCatImg=new Image();
+  _maiCatImg.src='data:image/svg+xml;charset=utf-8,'+
+    encodeURIComponent(svg);
+  return _maiCatImg;}
+function maiTransCoverK(el){ /* 0 open .. 1 fully covered */
+  function ease(x){x=Math.max(0,Math.min(1,x));
+    return x*x*(3-2*x);}
+  if(el<1.15)return ease(el/1.15);
+  if(el<1.6)return 1;
+  return 1-ease((el-1.6)/0.95);}
+function maiTransFullDraw(g,w,h,el){
+  var k=maiTransCoverK(el);if(k<=0)return;
+  g.save();
+  /* diagonal coverage: clip polygon grows along x+y */
+  var diag=(w+h)*k;
+  g.beginPath();
+  g.moveTo(0,0);g.lineTo(Math.min(w,diag),0);
+  if(diag>w)g.lineTo(w,diag-w);
+  if(diag>h)g.lineTo(diag-h,h);
+  g.lineTo(0,Math.min(h,diag));g.closePath();g.clip();
+  var cols=['#17c9c0','#ffffff','#ff8fd8','#ffffff',
+    '#59c2ff','#ffffff'];
+  g.translate(w/2,h/2);g.rotate(-0.42);
+  var span=Math.sqrt(w*w+h*h),bw=54;
+  var off=(el*160)%(bw*cols.length);
+  for(var x=-span/2-bw*cols.length+off,i=0;x<span/2;x+=bw,i++){
+    g.fillStyle=cols[((i%cols.length)+cols.length)%cols.length];
+    g.fillRect(x,-span/2,bw+1,span);}
+  g.restore();
+  /* white cat centred, scales in with coverage */
+  var img=maiCatImg();
+  if(img.complete&&img.naturalWidth){
+    var cs=Math.min(w,h)*0.44*(0.55+0.45*k);
+    g.save();g.globalAlpha=Math.min(1,k*1.6);
+    g.shadowColor='rgba(20,60,90,.35)';g.shadowBlur=24;
+    g.drawImage(img,w/2-cs/2,h/2-cs/2+Math.sin(el*6)*4,cs,cs);
+    g.restore();}}
 function maiTransition(midFn,label,immediate){
   maiBootEnsure();
   var tr=maiBoot.trans,cv=document.getElementById('maiTrans');
@@ -5129,6 +5364,18 @@ function maiTransition(midFn,label,immediate){
     g.setTransform(dpr,0,0,dpr,0,0);
     g.clearRect(0,0,w,h);
     var sq=Math.max(w,h)*1.02;
+    /* v0.10.33 user: 轉場在全螢幕的時候是全屏包覆 不是
+       只有圓形 -- touch-fullscreen transition covers the
+       WHOLE screen: diagonal stripes sweep in, white cat
+       centred, swap at full cover, sweep out. The cabinet
+       round disc keeps the circular transition (disc UI
+       composite). Desktop overlay unchanged. */
+    if(typeof maiTouchFull==='function'&&maiTouchFull()&&
+       typeof maiFP!=='undefined'&&(maiFP.active||
+       (typeof maiMenuPhase!=='undefined'&&maiMenuPhase)||
+       (typeof maiSong!=='undefined'&&maiSong))){
+      maiTransFullDraw(g,w,h,el);
+    }else
     if(tr.alphaOK===false){
       /* fallback wipe (no alpha): teal/pink radial cover+reveal */
       var k=el<1.15?el/1.15:Math.max(0,1-(el-1.6)/0.9);
@@ -5150,7 +5397,12 @@ function maiTransition(midFn,label,immediate){
       try{v.pause();}catch(e){}
       return;}
     requestAnimationFrame(draw);}
-  requestAnimationFrame(draw);}
+  requestAnimationFrame(draw);
+  /* interval driver too: a starved rAF (heavy 3D frame)
+     must not leave the cover undrawn */
+  var _iv=setInterval(function(){
+    if(!tr.active){clearInterval(_iv);return;}
+    draw();},40);}
 function refreshCoinScreen(o){
   var isMai=isSidedType(PLAY_TYPES[o.model]);
   var sideOn=null,on;
@@ -5212,7 +5464,8 @@ function refreshCoinScreen(o){
         m.visible=true;
         var busyDisc=(typeof maiSong!=='undefined'&&maiSong&&
             maiSong.o===o&&maiSong.side===m.name)||
-          (o.maiRemote&&o.maiRemote[m.name]);
+          (o.maiRemote&&o.maiRemote[m.name])||
+          (o.discUi&&o.discUi[m.name]&&o.discUi[m.name].own);
         if(!busyDisc&&m.material)
           m.material.map=maiModeLocked(o,m.name)?maiLockTexture():
             maiBootIdle(o,m.name)?maiBootEnsure().round.tex:
@@ -5708,6 +5961,7 @@ function maiSensorAt(u,v){
   return best;
 }
 var maiZoneOverlay=false;
+var maiSensorFlash={}; /* zone -> performance.now of last trigger */
 function maiParseSimai(text){
   var notes=[],errors=[],i=0,bpm=120,div=4,unitSec=null;
   var beatPos=0,timePos=0,groupSeq=0;
@@ -6484,6 +6738,7 @@ function maiSongJudge(u,v,isButton){
   if(!maiSong||maiSong.state!=='playing')return '';
   var pos=maiJudgePos(maiSongPos()),best=null;
   var zone=maiSensorAt(u,v);
+  maiSensorFlash[zone]=performance.now();
   for(var i=0;i<maiSong.notes.length;i++){
     var n=maiSong.notes[i];
     if(n.judged||n.headJudged)continue;
@@ -6932,18 +7187,68 @@ function maiSongDraw(song,posOverride){
     g.restore();
   }
   if(maiZoneOverlay){
-    g.save();g.font='700 17px system-ui,sans-serif';
+    /* v0.10.33 user: 顯示sensor -- A/B/C/D/E touch zones
+       overlaid in their real shapes (same boundaries as
+       maiSensorAt: C r<0.28; A/D outer ring r>=0.68 split
+       at +-15deg around each lane; B inner sectors; E
+       squares (even) / diamonds (odd) between B zones),
+       translucent + labelled; a zone being touched or
+       just triggered highlights. Judgement unchanged. */
+    g.save();g.font='700 15px system-ui,sans-serif';
     g.textAlign='center';g.textBaseline='middle';
-    var zones=['A','B','D','E'];
-    zones.forEach(function(z){for(var k=1;k<=8;k++){
-      var c=maiSensorXY(z+k);
-      var q=discPt(c.x,c.y);
-      g.fillStyle='rgba(30,60,220,.45)';
-      g.beginPath();g.arc(q[0],q[1],z==='A'?34:24,0,7);g.fill();
-      g.fillStyle='#fff';g.fillText(z+k,q[0],q[1]);}});
-    g.fillStyle='rgba(30,60,220,.45)';
-    g.beginPath();g.arc(cx,cy,0.28*R,0,7);g.fill();
-    g.fillStyle='#fff';g.fillText('C',cx,cy);
+    var activeZones={};
+    if(s===maiSong)maiPointerList().forEach(function(pt){
+      activeZones[maiSensorAt(pt.u,pt.v)]=1;});
+    Object.keys(maiSensorFlash).forEach(function(z){
+      if(nowMs-maiSensorFlash[z]<260)activeZones[z]=1;});
+    var zoneCols={A:'255,95,168',B:'55,200,232',C:'255,210,62',
+      D:'160,92,255',E:'95,224,138'};
+    function zoneStyle(z){
+      var on=!!activeZones[z];
+      g.fillStyle='rgba('+zoneCols[z[0]]+','+(on?0.62:0.20)+')';
+      g.strokeStyle='rgba(255,255,255,'+(on?0.95:0.45)+')';
+      g.lineWidth=on?2.6:1.2;}
+    function sector(r0,r1,a0,a1){
+      g.beginPath();
+      g.arc(cx,cy,r1*R,-a0,-a1,true);
+      g.arc(cx,cy,r0*R,-a1,-a0,false);
+      g.closePath();}
+    function zoneLabel(z,x,y){
+      g.fillStyle=activeZones[z]?'#fff':'rgba(255,255,255,.85)';
+      g.fillText(z,x,y);}
+    for(i=0;i<8;i++){
+      a=maiLaneAng(i);
+      var d15=15*Math.PI/180,d225=Math.PI/8;
+      zoneStyle('A'+(i+1));sector(0.68,1.0,a-d15,a+d15);
+      g.fill();g.stroke();
+      var ac=maiSensorXY('A'+(i+1));
+      zoneLabel('A'+(i+1),cx+ac.x*R,cy-ac.y*R);
+      zoneStyle('D'+(i+1));sector(0.68,1.0,a+d15,a+d225*2-d15);
+      g.fill();g.stroke();
+      var dc=maiSensorXY('D'+(i+1));
+      zoneLabel('D'+(i+1),cx+dc.x*R,cy-dc.y*R);
+      zoneStyle('B'+(i+1));sector(0.28,0.68,a-d15,a+d15);
+      g.fill();g.stroke();
+      var bc=maiSensorXY('B'+(i+1));
+      zoneLabel('B'+(i+1),cx+bc.x*R,cy-bc.y*R);
+      var ec=maiSensorXY('E'+(i+1));
+      var ex=cx+ec.x*R,ey=cy-ec.y*R,er=0.115*R;
+      zoneStyle('E'+(i+1));g.beginPath();
+      if((i+1)%2===0){ /* E even: square */
+        g.save();g.translate(ex,ey);g.rotate(-(a+d225));
+        g.rect(-er*0.78,-er*0.78,er*1.56,er*1.56);
+        g.fill();g.stroke();g.restore();
+      }else{ /* E odd: diamond */
+        for(var k2=0;k2<4;k2++){
+          var aa=-(a+d225)+k2*Math.PI/2;
+          var px2=ex+Math.cos(aa)*er,py2=ey+Math.sin(aa)*er;
+          if(k2===0)g.moveTo(px2,py2);else g.lineTo(px2,py2);}
+        g.closePath();g.fill();g.stroke();}
+      zoneLabel('E'+(i+1),ex,ey);
+    }
+    zoneStyle('C');
+    g.beginPath();g.arc(cx,cy,0.28*R,0,7);g.fill();g.stroke();
+    zoneLabel('C',cx,cy);
     g.restore();}
   /* song progress arc */
   if(pos>0){g.strokeStyle='rgba(55,200,232,.85)';g.lineWidth=4;
@@ -7539,15 +7844,27 @@ function maiRemoteApply(msg,r){
   var pside=(msg.play&&(msg.play.side==='L'||msg.play.side==='R'))?
     msg.play.side:null;
   var song=(msg.play&&msg.play.song)?msg.play.song:null;
+  /* v0.10.33 disc sync: select/result/transition phases
+     also claim the disc (spectators see the whole flow) */
+  var ph=(msg.play&&typeof msg.play.ph==='string')?msg.play.ph:null;
+  var uiPhase=(['lv','select','diff','confirm','option','result']
+    .indexOf(ph)>=0)?ph:null;
+  var trEl=(msg.play&&isFinite(msg.play.tr))?+msg.play.tr:null;
   /* clear replay on the cabinet/side this remote left */
-  if(r.maiReplayCab&&(r.maiReplayCab!==pc||r.maiReplaySide!==pside||!song)){
+  if(r.maiReplayCab&&(r.maiReplayCab!==pc||r.maiReplaySide!==pside||
+     (!song&&!uiPhase&&trEl==null))){
     maiRemoteClear(r.maiReplayCab,r.maiReplaySide);
     r.maiReplayCab=null;r.maiReplaySide=null;}
-  if(!pc||PLAY_TYPES[pc.model]!=='maimai'||!pside||!song)return;
+  if(!pc||PLAY_TYPES[pc.model]!=='maimai'||!pside||
+     (!song&&!uiPhase&&trEl==null))return;
   var rp=maiRemoteEnsure(pc,pside);
   if(!rp)return;
   r.maiReplayCab=pc;r.maiReplaySide=pside;
   r.av.maiCab=pc;r.av.maiSide=pside;
+  rp.uiPhase=uiPhase;rp.sel=msg.play.sel||null;
+  rp.res=msg.play.res||null;rp.credit=msg.play.cr;
+  rp.trAt=(trEl!=null)?performance.now()-trEl*1000:null;
+  if(!song){rp.state=uiPhase||'transition';return;}
   rp.state=(song.st==='count'||song.st==='result')?song.st:'playing';
   var _si=(song.si|0)||0,_di=(song.di|0)||0;
   if(rp.songIdx!==_si||rp.diffIdx!==_di||!rp.notes){
@@ -7590,11 +7907,44 @@ function maiRemoteUpdate(now){
          sub-screen throttled to 2fps. Own play unchanged. */
       var dd=distM(player.px,player.py,o.px,o.py);
       var interval=dd<6?33:dd<12?66:dd<20?150:500;
+      var trEl2=(rp.trAt!=null)?(now-rp.trAt)/1000:null;
+      if(trEl2!=null&&trEl2<2.55)interval=Math.min(interval,66);
       rp.distM=+dd.toFixed(1);rp.interval=interval;
       if(now-rp.lastDraw>=interval){
         rp.lastDraw=now;
         var _t0=performance.now();
-        maiSongDraw(rp,rp.pos);
+        if(rp.state==='playing'||rp.state==='count'){
+          maiSongDraw(rp,rp.pos);
+        }else{
+          /* select / result / transition on the disc */
+          var gg=rp.cv.getContext('2d');
+          var phase2=rp.uiPhase||
+            (rp.state==='result'?'result':'select');
+          var sel2=rp.sel||{};
+          if(phase2==='result'&&rp.res&&
+             trEl2!=null&&trEl2<1.15&&rp._lastGameCv){
+            gg.setTransform(1,0,0,1,0,0);
+            gg.drawImage(rp._lastGameCv,0,0,512,512);
+          }else{
+            maiDiscUiDraw(gg,{phase:phase2,
+              si:(sel2.si!=null?sel2.si:rp.songIdx||0),
+              di:(sel2.di!=null?sel2.di:rp.diffIdx||0),
+              lv:sel2.lv,cd:sel2.cd,credit:rp.credit,
+              acc:rp.accPlus,combo:rp.combo,res:rp.res});}
+          if(trEl2!=null&&trEl2<2.55){
+            maiBootEnsure();
+            var tv=maiBoot.trans.video;
+            if(tv.paused&&!maiBoot.trans.active){
+              try{tv.currentTime=Math.min(2.5,trEl2);}catch(e){}
+              var pp=tv.play();if(pp&&pp.catch)pp.catch(function(){});}
+            maiDiscTransComposite(gg,trEl2);}
+          rp.tex.needsUpdate=true;}
+        if(rp.state==='playing'||rp.state==='count'){
+          if(!rp._lastGameCv){
+            rp._lastGameCv=document.createElement('canvas');
+            rp._lastGameCv.width=rp._lastGameCv.height=512;}
+          rp._lastGameCv.getContext('2d')
+            .drawImage(rp.cv,0,0,512,512);}
         rp.drawMs=(rp.drawMs||0)*0.9+
           (performance.now()-_t0)*0.1;
         rp.draws=(rp.draws||0)+1;}
@@ -7606,6 +7956,229 @@ function maiRemoteUpdate(now){
   });
   maiSpecUpdate();
 }
+
+/* ---- v0.10.33 user: 圓屏也要顯示轉場/選曲畫面和結算
+   畫面 -- each side's 3D round disc mirrors that side's
+   transition, full select flow (等級/選歌/選難度/最終
+   確認/OPTION) and result, so spectators see it too.
+   One 512px canvas per busy side, redrawn at 5fps in
+   menus / 2fps on result / ~30fps only during the 2.55s
+   transition; remote sides keep the distance-throttled
+   spectator rate. Gameplay disc unchanged. */
+var maiDiscUiDirty=true,_maiCoverImgs={};
+function maiCoverImg(song){
+  if(!song||!song.cover)return null;
+  var im=_maiCoverImgs[song.id];
+  if(!im){im=new Image();im.src=song.cover;
+    _maiCoverImgs[song.id]=im;}
+  return (im.complete&&im.naturalWidth)?im:null;}
+function maiDiscUiEnsure(o,side){
+  refreshCoinScreen(o);
+  if(!o.screenMesh)return null;
+  var mesh=o.screenMesh.children.filter(function(m){
+    return m.name===side;})[0];
+  if(!mesh)return null;
+  if(!o.discUi)o.discUi={};
+  var ui=o.discUi[side];
+  if(!ui){
+    ui={cv:document.createElement('canvas'),tex:null,mesh:mesh,
+      own:false,lastDraw:0,key:''};
+    ui.cv.width=ui.cv.height=512;
+    ui.tex=maiTexHD(new THREE.CanvasTexture(ui.cv));
+    o.discUi[side]=ui;}
+  ui.mesh=mesh;
+  return ui;}
+function maiDiscRoundRect(g,x,y,w,h,r){
+  g.beginPath();g.moveTo(x+r,y);
+  g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);
+  g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function maiDiscUiDraw(g,info){
+  var song=(typeof MAI_SONGS!=='undefined'&&
+    MAI_SONGS[info.si||0])||null;
+  var di=info.di||0;
+  var dc=song?maiDiffColor(song,di):'#a05cff';
+  g.setTransform(1,0,0,1,0,0);
+  g.save();g.beginPath();g.arc(256,256,252,0,7);g.clip();
+  var grad=g.createLinearGradient(0,0,0,512);
+  if(info.phase==='result'){
+    grad.addColorStop(0,'#2a1450');grad.addColorStop(1,'#120826');
+  }else{
+    grad.addColorStop(0,'#bfe9ff');grad.addColorStop(0.55,'#eaf7ff');
+    grad.addColorStop(1,'#cdeffd');}
+  g.fillStyle=grad;g.fillRect(0,0,512,512);
+  g.textAlign='center';g.textBaseline='middle';
+  if(info.phase==='result'){
+    var res=info.res||{acc:info.acc||0,grade:'',fc:'',
+      combo:info.combo||0,track:1};
+    g.fillStyle='#ffd7ec';g.font='900 30px system-ui,sans-serif';
+    g.fillText('TRACK 0'+(res.track||1),256,58);
+    var clear=(res.acc||0)>=80;
+    g.font='900 54px system-ui,sans-serif';
+    g.fillStyle=clear?'#ffd23e':'#8fb7d8';
+    g.fillText(clear?'CLEAR!':'NOT CLEAR',256,112);
+    if(song){
+      var im=maiCoverImg(song);
+      g.save();maiDiscRoundRect(g,186,140,140,140,14);g.clip();
+      if(im)g.drawImage(im,186,140,140,140);
+      else{g.fillStyle='#3a2a6e';g.fillRect(186,140,140,140);
+        g.fillStyle='#fff';g.font='64px system-ui,sans-serif';
+        g.fillText('♪',256,212);}
+      g.restore();
+      g.strokeStyle=dc;g.lineWidth=6;
+      maiDiscRoundRect(g,186,140,140,140,14);g.stroke();
+      g.fillStyle='#fff';g.font='800 21px system-ui,sans-serif';
+      g.fillText(maiDiffName(song,di)+'  Lv '+
+        (song.diffs?song.diffs[di].lv:'—'),256,302);
+      g.font='700 19px system-ui,sans-serif';g.fillStyle='#cfe4ff';
+      var _rt=song.title;
+      while(_rt.length>4&&g.measureText(_rt).width>400)
+        _rt=_rt.slice(0,-1);
+      g.fillText(_rt,256,330);}
+    g.fillStyle='#9fd8ff';g.font='800 20px system-ui,sans-serif';
+    g.fillText('ACHIEVEMENT',256,364);
+    g.fillStyle='#fff';g.font='900 52px system-ui,sans-serif';
+    g.fillText((res.acc||0).toFixed(4)+'%',256,406);
+    g.font='900 34px system-ui,sans-serif';g.fillStyle='#ffd23e';
+    g.fillText((res.grade||'')+(res.fc?'  '+res.fc:''),256,452);
+    g.fillStyle='#cfe4ff';g.font='700 19px system-ui,sans-serif';
+    g.fillText('MAX COMBO '+(res.combo||0),256,484);
+  }else{
+    var titles={lv:'等級選擇',select:'選歌',diff:'選難度',
+      confirm:'最終確認',option:'OPTION'};
+    g.fillStyle='#2477e0';g.font='900 36px system-ui,sans-serif';
+    g.fillText(titles[info.phase]||'選歌',256,56);
+    if(info.cd!=null&&info.phase!=='option'){
+      g.fillStyle='#f06423';g.font='900 40px system-ui,sans-serif';
+      g.fillText(String(Math.max(0,info.cd|0)),430,56);}
+    if(info.phase==='lv'){
+      g.fillStyle='#1e9bf0';
+      maiDiscRoundRect(g,116,92,280,64,32);g.fill();
+      g.fillStyle='#fff';g.font='900 40px system-ui,sans-serif';
+      g.fillText('LV '+(info.lv!=null?info.lv:'—'),256,125);}
+    if(song){
+      var im2=maiCoverImg(song);
+      g.save();maiDiscRoundRect(g,166,168,180,180,16);g.clip();
+      if(im2)g.drawImage(im2,166,168,180,180);
+      else{var cg=g.createLinearGradient(166,168,346,348);
+        cg.addColorStop(0,'#ff9fd8');cg.addColorStop(1,'#7fd4ff');
+        g.fillStyle=cg;g.fillRect(166,168,180,180);
+        g.fillStyle='#fff';g.font='84px system-ui,sans-serif';
+        g.fillText('♪',256,262);}
+      g.restore();
+      g.strokeStyle='#fff';g.lineWidth=5;
+      maiDiscRoundRect(g,166,168,180,180,16);g.stroke();
+      g.fillStyle=dc;maiDiscRoundRect(g,166,348,180,40,8);g.fill();
+      g.fillStyle='#fff';g.font='900 24px system-ui,sans-serif';
+      g.fillText(maiDiffName(song,di)+'  Lv '+
+        (song.diffs?song.diffs[di].lv:'—'),256,369);
+      g.fillStyle='#17324a';g.font='900 25px system-ui,sans-serif';
+      var _tt=song.title;
+      while(_tt.length>4&&g.measureText(_tt).width>400)
+        _tt=_tt.slice(0,-1);
+      g.fillText(_tt,256,416);
+      g.font='700 20px system-ui,sans-serif';g.fillStyle='#4a6b8c';
+      g.fillText(song.artist+'・BPM '+song.bpm,256,446);}
+    if(info.phase==='option'&&info.opt){
+      g.fillStyle='#17324a';g.font='800 21px system-ui,sans-serif';
+      g.fillText(info.opt,256,478);
+    }else if(info.credit!=null){
+      g.fillStyle='#e06423';g.font='900 22px system-ui,sans-serif';
+      g.fillText('剩 '+info.credit+' 首',256,478);}
+  }
+  g.restore();}
+function maiDiscTransComposite(g,el){
+  /* circular transition over the disc base picture */
+  maiBootEnsure();
+  var tr=maiBoot.trans;
+  if(tr.alphaOK!==false&&tr.video.readyState>=2){
+    g.setTransform(1,0,0,1,0,0);
+    g.drawImage(tr.video,0,0,512,512);return;}
+  var k=maiTransCoverK(el);
+  if(k<=0)return;
+  g.save();g.beginPath();g.arc(256,256,252,0,7);g.clip();
+  var grad=g.createRadialGradient(256,256,10,256,256,256*k);
+  grad.addColorStop(0,'rgba(23,201,192,.97)');
+  grad.addColorStop(0.75,'rgba(255,143,216,.97)');
+  grad.addColorStop(1,'rgba(255,143,216,0)');
+  g.fillStyle=grad;g.fillRect(0,0,512,512);
+  var img=maiCatImg();
+  if(img.complete&&img.naturalWidth){
+    var cs=230*(0.55+0.45*k);
+    g.globalAlpha=Math.min(1,k*1.6);
+    g.drawImage(img,256-cs/2,256-cs/2,cs,cs);}
+  g.restore();}
+function maiDiscUiLocalInfo(){
+  if(typeof maiFP==='undefined'||!maiFP.o||
+     (!maiFP.active&&!maiMenuPhase))return null;
+  var o=maiFP.o,side=maiFP.side;
+  var tr=(typeof maiBoot!=='undefined'&&maiBoot.trans&&
+    maiBoot.trans.active)?maiBoot.trans:null;
+  var st=maiSides(o)[side];
+  var inSong=(typeof maiSong!=='undefined'&&maiSong&&
+    maiSong.o===o&&maiSong.side===side);
+  if(!tr&&!maiMenuPhase&&!(inSong&&maiSong.state==='result'))
+    return null;
+  return {o:o,side:side,tr:tr,st:st,inSong:inSong};}
+setInterval(function(){
+  if(typeof maiDiscUiUpdate==='function')
+    maiDiscUiUpdate(performance.now());},250);
+function maiDiscUiUpdate(now){
+  var info=maiDiscUiLocalInfo();
+  if(!info){
+    /* release any disc we owned back to attract/song */
+    OBJECTS.forEach(function(o){
+      if(!o.discUi)return;
+      ['L','R'].forEach(function(sd){
+        var ui=o.discUi[sd];
+        if(ui&&ui.own){ui.own=false;
+          if(typeof maiSong!=='undefined'&&maiSong&&
+             maiSong.o===o&&maiSong.side===sd&&maiSong.tex){
+            ui.mesh.material.map=maiSong.tex;
+            ui.mesh.material.needsUpdate=true;}
+          else refreshCoinScreen(o);}});});
+    return;}
+  var ui=maiDiscUiEnsure(info.o,info.side);
+  if(!ui)return;
+  var interval=info.tr?33:
+    (maiMenuPhase?200:500);
+  if(!maiDiscUiDirty&&now-ui.lastDraw<interval)return;
+  maiDiscUiDirty=false;ui.lastDraw=now;
+  var g=ui.cv.getContext('2d');
+  var phase=maiMenuPhase||
+    (info.inSong&&maiSong.state==='result'?'result':null);
+  if(info.inSong&&maiSong.state!=='result'&&maiSong.cv){
+    g.setTransform(1,0,0,1,0,0);
+    g.drawImage(maiSong.cv,0,0,512,512);
+  }else if(phase==='result'&&info.inSong&&!maiSong.resShown&&
+      info.tr&&maiSong.cv){
+    /* song-end transition: gameplay stays until covered */
+    g.setTransform(1,0,0,1,0,0);
+    g.drawImage(maiSong.cv,0,0,512,512);
+  }else if(phase){
+    maiDiscUiDraw(g,{phase:phase,
+      si:info.st.songIdx||0,di:maiDiffIdx,lv:maiSelLv,
+      cd:maiSelCount,credit:info.st.credit||0,
+      res:(info.inSong?{acc:maiSong.resAcc||0,
+        grade:maiSong.resGrade||'',fc:maiSong.resFc||'',
+        combo:maiSong.maxCombo||0,track:maiSong.resTrack||1}:null),
+      opt:(phase==='option'?'SENSOR '+
+        (maiSettings.showSensor?'ON':'OFF')+'・SPEED '+
+        maiSpeedLabel(maiSettings.tapSpeed):null)});
+  }else{
+    /* transition into select: attract under the cover */
+    maiBootEnsure();
+    g.setTransform(1,0,0,1,0,0);
+    g.fillStyle='#070818';g.fillRect(0,0,512,512);
+    if(maiBoot.round.video.readyState>=2)
+      g.drawImage(maiBoot.round.video,0,0,512,512);}
+  if(info.tr)
+    maiDiscTransComposite(g,(now-info.tr.t0)/1000);
+  ui.tex.needsUpdate=true;
+  if(ui.mesh.material.map!==ui.tex){
+    ui.mesh.material.map=ui.tex;
+    ui.mesh.material.needsUpdate=true;}
+  ui.mesh.visible=true;ui.own=true;}
+
 /* ---- ScoreResult ---- */
 var maiResDetailOn=false;
 function maiResSetPage(detail){
@@ -7639,7 +8212,7 @@ function maiSongFinish(){
   var prevAcc=prevBest?prevBest.acc:0;
   var newRec=acc>prevAcc;
   maiBestSave(s.song,s.diffIdx,acc,fc);
-  s.resAcc=acc;s.resGrade=grade;s.resFc=fc;
+  s.resAcc=acc;s.resGrade=grade;s.resFc=fc;s.resShown=false;
   /* v0.10.29 result redo (user 結算介面參考 x2, layout only,
      own art, white cat mascot): TRACK + rainbow CLEAR!,
      cover + difficulty bar + Lv + title bar, ACHIEVEMENT +
@@ -7648,6 +8221,7 @@ function maiSongFinish(){
      page (judgement counts, per-category bars, cat badge,
      簡要, MAX COMBO x/total); orange slanted next tag. */
   var track=Math.max(1,Math.min(3,3-creditLeft));
+  s.resTrack=track;
   document.getElementById('maiResTrack').textContent=
     'TRACK 0'+track;
   var clear=acc>=80;
@@ -7718,12 +8292,23 @@ function maiSongFinish(){
     'MAX COMBO <b>'+s.maxCombo+' / '+s.judged+'</b>'+
     '　FAST '+(s.fastCount||0)+'　LATE '+(s.lateCount||0);
   maiResSetPage(false);
-  document.getElementById('maiMenu').style.display='none';
-  document.getElementById('maiHud').style.display='none';
-  document.getElementById('maiResult').style.display='flex';
   document.getElementById('maiCount').style.display='none';
   maiSongDraw();
   if(s.o)maiSubDraw(s.o);
+  /* v0.10.33 user: 譜面結束到結算畫面也要有轉場 -- same
+     round transition covers, result swaps in underneath,
+     then reveals; disc + fullscreen stay in sync via
+     maiDiscUiUpdate / maiTransFullDraw. */
+  maiTransition(function(){
+    if(maiSong!==s||s.state!=='result')return;
+    s.resShown=true;maiDiscUiDirty=true;
+    document.getElementById('maiMenu').style.display='none';
+    document.getElementById('maiHud').style.display='none';
+    document.getElementById('maiResult').style.display='flex';
+    if(s.o)maiSubDraw(s.o);
+    if(typeof mpPublish==='function')mpSendState();
+  },'song-result');
+  if(typeof mpPublish==='function')mpSendState();
 }
 function maiSongUpdate(){
   var s=maiSong;if(!s)return;
@@ -7760,7 +8345,7 @@ function maiSongUpdate(){
     document.getElementById('maiFastLate').style.opacity='0';
     s.judgeText='';
   }
-  /* v0.10.32 user: Miamia畫面能改60fps嗎 -- disc redrawn
+  /* v0.10.33 user: Miamia畫面能改60fps嗎 -- disc redrawn
      every animation frame (was throttled to ~30fps), so
      note motion runs at the display refresh rate up to
      60fps+; judgement was already 60-frame based. Texture
@@ -7929,7 +8514,7 @@ function maiHandSync(side,phase){
   var tp=maiFP.taps[side];if(!tp)return;
   tp.phase=phase;tp.down=hand.held?1:0;
   maiFP.lastTap=tp;
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
 }
 function maiHandDown(side,target,hit,u,v){
   var hand=maiFP.hands[side];
@@ -7947,7 +8532,7 @@ function maiHandDown(side,target,hit,u,v){
     target:target.clone(),since:performance.now(),held:1,age:400};
   localAvatar.maiTap=localAvatar.maiTaps[side];
   localAvatar.maiCab=maiFP.o;localAvatar.maiSide=maiFP.side;
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
 }
 function maiHandMove(side,target,u,v){
   var hand=maiFP.hands[side];
@@ -8305,7 +8890,7 @@ function maiDiffDefault(song){
   var saved=maiSettings.diffBySong&&maiSettings.diffBySong[song.id];
   if(saved!=null&&song.diffs[saved])return saved;
   return song.diffs.length-1; /* default highest */}
-var maiSettings={tapSpeed:1,touchSpeed:1,timingA:0,timingB:0,timingVer:2,scoreMode:'plus',diffBySong:{}};
+var maiSettings={tapSpeed:1,touchSpeed:1,timingA:0,timingB:0,timingVer:2,scoreMode:'plus',showSensor:false,diffBySong:{}};
 /* v0.10.17 speed steps (user: 「可調速度改成 1.0、1.25、
    1.5~10、SONIC」): 1.0,1.25,1.5,...10.0 step 0.25, then
    SONIC (approach 1.25/20=0.0625s, near-instant). */
@@ -8327,7 +8912,9 @@ try{var _ms=JSON.parse(localStorage.getItem('miamiaSettings')||'null');
       Math.round((+_ms.timingB||0)*_mig*10)/10));
     maiSettings.timingVer=2;
     if(['plus','minus','none'].indexOf(_ms.scoreMode)>=0)maiSettings.scoreMode=_ms.scoreMode;
+    maiSettings.showSensor=!!_ms.showSensor;
     if(_ms.diffBySong)maiSettings.diffBySong=_ms.diffBySong;}
+  maiZoneOverlay=maiSettings.showSensor;
 }catch(e){}
 function maiSettingsSave(){
   try{localStorage.setItem('miamiaSettings',
@@ -8633,6 +9220,7 @@ function maiFinalRender(st){
     'SPEED : TAP '+maiSpeedLabel(maiSettings.tapSpeed)+
     ' / TOUCH '+maiSpeedLabel(maiSettings.touchSpeed)+'<br>'+
     'MIRROR : OFF<br>TRACK SKIP : BUTTONS<br>'+
+    'SENSOR : '+(maiSettings.showSensor?'ON':'OFF')+'<br>'+
     'TIMING A '+(maiSettings.timingA>0?'+':'')+
     maiSettings.timingA.toFixed(1)+' / B '+
     (maiSettings.timingB>0?'+':'')+maiSettings.timingB.toFixed(1)+
@@ -8668,6 +9256,7 @@ function maiMenuRender(){
     maiMenuPhase==='option'?'block':'none';
   document.getElementById('maiMenuCard').classList.toggle('selWide',
     ['lv','select','diff','confirm'].indexOf(maiMenuPhase)>=0);
+  maiDiscUiDirty=true;
   if(maiMenuPhase==='lv'||maiMenuPhase==='select')maiSelectRender(st);
   if(maiMenuPhase==='diff')maiDiffRender(st);
   if(maiMenuPhase==='confirm')maiFinalRender(st);
@@ -8707,6 +9296,9 @@ function maiMenuRender(){
     (maiSettings.timingB>0?'+':'')+maiSettings.timingB.toFixed(1)+'幀';
   document.querySelectorAll('.maiScoreModeBtn').forEach(function(b){
     b.classList.toggle('sel',b.dataset.mode===maiSettings.scoreMode);});
+  document.querySelectorAll('.maiSensorBtn').forEach(function(b){
+    b.classList.toggle('sel',
+      (b.dataset.on==='1')===!!maiSettings.showSensor);});
 }
 /* v0.10.16 選曲預覽淡入淡出（使用者原話「選曲預覽要有
    淡入淡出」）：fade in 0.8s to 0.7, fade out 0.6s on
@@ -8754,7 +9346,7 @@ function maiMenuOpen(phase){
   else maiPreviewStop();
   if(maiFP.o){refreshCoinScreen(maiFP.o);maiSubDraw(maiFP.o);}
   maiFullDraw();
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
 }
 function maiMenuClose(){
   maiSelStopCount();
@@ -8807,6 +9399,13 @@ document.querySelectorAll('.maiScoreModeBtn').forEach(function(b){
   b.addEventListener('click',function(){
     maiSettings.scoreMode=b.dataset.mode;
     maiSettingsSave();maiMenuRender();});});
+/* v0.10.33 user: Miamia追加設定介面 顯示sensor */
+document.querySelectorAll('.maiSensorBtn').forEach(function(b){
+  b.addEventListener('click',function(){
+    maiSettings.showSensor=b.dataset.on==='1';
+    maiZoneOverlay=maiSettings.showSensor;
+    maiSettingsSave();maiMenuRender();
+    if(maiSong)maiSongDraw();});});
 document.getElementById('maiConfirmBack').addEventListener('click',
   function(){maiMenuOpen('confirm');});
 document.getElementById('maiConfirmStart').addEventListener('click',
@@ -8817,7 +9416,7 @@ document.getElementById('maiConfirmStart').addEventListener('click',
       maiSongStart(maiFP.o,maiFP.side,st.songIdx||0,maiDiffIdx);
     },'select-play',true); /* immediate: judgement timing unchanged */
     maiFullDraw();
-    if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+    if(typeof mpPublish==='function')mpSendState();
   });
 
 function enterMaimaiFP(o,side){
@@ -9212,7 +9811,7 @@ function doInteract(it){
     player.heading=Math.PI; /* face south, out into the room */
     camYaw=player.heading;camPos=null;
     localAvatar.sitPose=true;localAvatar.emoteId=0;
-    if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+    if(typeof mpPublish==='function')mpSendState();
     return true;
   }
   if(it.kind==='vanity'){
@@ -9285,7 +9884,7 @@ function openDialogue(cfg){
   catClerk.bubbleUntil=0;
   catNpcs.forEach(function(n){if(n.bubble)n.bubble.visible=false;n.bubbleUntil=0;});
   if(dlgKind==='yu'&&typeof mpPublish==='function')
-    mpPublish(mpStatePayload());
+    mpSendState();
   dlgChoicesList=cfg.choices||[];
   document.getElementById('dlgName').textContent=cfg.name||'NPC';
   document.getElementById('dlgSub').textContent=cfg.sub||'';
@@ -9330,7 +9929,7 @@ function closeDialogue(){
   var wasYu=dlgKind==='yu';
   dlgOpen=false;dlgKind=null;dlgChoicesList=[];
   if(wasYu&&typeof mpPublish==='function')
-    mpPublish(mpStatePayload()); /* release Yu lock at once */
+    mpSendState(); /* release Yu lock at once */
   if(dlgTimer){clearInterval(dlgTimer);dlgTimer=null;}
   document.getElementById('dlgBox').classList.remove('open');
   document.getElementById('dlgChoices').classList.remove('open');
@@ -9551,7 +10150,7 @@ function startYuCoinTask(o){
   catClerk.pressCount=0;catClerk.pressTimer=0;
   catClerk.slotPos=yuSlotPos(o);
   yuSay('好喔，我去幫你按六道！',4500);
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
   return true;
 }
 function yuPressOnce(){
@@ -9561,7 +10160,7 @@ function yuPressOnce(){
   maiAddBank(o,1);catClerk.pressCount++; /* credits only */
   yuSay('按道 '+catClerk.pressCount+'/6・存道 '+maiBank(o)+' 道',2600);
   refreshCoinScreen(o);updateRidePrompt();
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
   if(catClerk.pressCount>=6||maiBank(o)>=MAI_BANK_MAX){
     if(maiBank(o)>=MAI_BANK_MAX&&catClerk.pressCount<6)
       yuSay('存滿了！',4500);
@@ -9576,7 +10175,7 @@ function yuStartReturn(){
   var path=rest.concat([YU_EXIT[0],
     [CAT_CLERK_PLAN.px,CAT_CLERK_PLAN.py]]);
   catClerk.mode='return';catClerk.path=path;catClerk.pathI=1;
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
 }
 function updateYuTask(dt){
   if(!catClerk.owner&&catClerk.mode!=='idle'){
@@ -9635,7 +10234,7 @@ function updateYuTask(dt){
       catClerk.heading=-Math.PI/2;catClerk.baseY=0.55;
       yuSay('按好了，慢慢玩喔！',4500);
     }
-    if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+    if(typeof mpPublish==='function')mpSendState();
     return;
   }
   var dx=wp[0]-catClerk.px,dy=wp[1]-catClerk.py;
@@ -9670,7 +10269,7 @@ function standUp(){
   if(!sitting)return;
   sitting=null;localAvatar.sitPose=false;
   player.y=0;player.groundY=0;camPos=null;
-  if(typeof mpPublish==='function')mpPublish(mpStatePayload());
+  if(typeof mpPublish==='function')mpSendState();
 }
 /* wash water: falling droplet points + filtered noise */
 var washFx=null;
@@ -9949,6 +10548,7 @@ function frame(now){
         refreshCoinScreen(o);});
     maiBootUpdate();}
   maiIdleLoopCheck();
+  if(typeof maiDiscUiUpdate==='function')maiDiscUiUpdate(now);
   var rawDt=Math.min(0.5,(now-prev)/1000);
   var dt=Math.min(0.05,rawDt);prev=now; /* NPC/Yu schedule uses real dt */
   if(ADAPTIVE){ /* 2s window: avg>20ms step down, <16.8 up */
@@ -10024,16 +10624,16 @@ function frame(now){
   var maiCam=updateMaimaiFP(dt,now);
   if(!maiCam&&walkFirstPerson){
     /* V: first-person walking, eye at 2.20m facing camYaw */
-    camera.position.set(X(player.px),2.20+player.y,Z(player.py));
+    camera.position.set(X(player.px),2.20*PLAYER_H/2.5+player.y,Z(player.py));
     camera.lookAt(X(player.px)+fx*4,
-      2.20+player.y-(camPitch-0.30)*4,Z(player.py)+fz*4);
+      2.20*PLAYER_H/2.5+player.y-(camPitch-0.30)*4,Z(player.py)+fz*4);
     if(localAvatar.model)localAvatar.model.visible=false;
     mpSelfName.visible=false;mpSelfBubble.visible=false;
     camPos=camera.position.clone();
   }else if(!maiCam){
   camDist+=(camDistTarget-camDist)*Math.min(1,dt*7);
   var horiz=Math.cos(camPitch),vert=Math.sin(camPitch);
-  var tx=X(player.px),tz=Z(player.py),ty=riding?1.92:1.92+player.y*0.65;
+  var tx=X(player.px),tz=Z(player.py),ty=riding?1.92:1.92*PLAYER_H/2.5+player.y*0.65;
   if(riding){tx=X(riding.v.px);tz=Z(riding.v.py);}
   var dirx=-fx*horiz,diry=vert,dirz=-fz*horiz;
   var allowed=cameraAllowedDist(tx,ty,tz,dirx,diry,dirz,camDist);
@@ -10061,7 +10661,7 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.32',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.33',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
@@ -10372,11 +10972,42 @@ window.__store1={version:'v0.10.32',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
     return PLAY_TYPES[x.model]==='maimai'&&x.subCv;})[0];
     return o?o.subCv.toDataURL():null;},
   get maiLaneDeg(){var o=[];for(var i=0;i<8;i++)o.push(+(maiLaneAng(i)*180/Math.PI).toFixed(1));return o;},
-  get heroScale(){return HERO_SCALE;},get heroHeightM(){return +(1.75*HERO_SCALE).toFixed(3);},get yuHeightM(){return +(1.75*YU_SCALE).toFixed(3);},get faceState(){return {player:localAvatar.faceName||'default',yu:catClerk.faceName||'default',npcs:catNpcs.map(function(n){return n.av.faceName||'default';})};},setFace:function(who,name){if(who==='yu')setFace(catClerk,name,6000);else if(who==='npc')catNpcs.forEach(function(n){setFace(n.av,name,6000);});else setFace(localAvatar,name,6000);return name;},get catColorIdx(){return localCatColorIdx;},get interactState(){var it=nearInteract();return {near:it?it.kind+':'+it.label:null,sitting:sitting?sitting.i:null,washing:!!washing,yuLine:catClerk.line||'',yuUntil:catClerk.interactUntil||0};},get catNpcs(){return catNpcs.map(function(n){return {px:+n.px.toFixed(1),py:+n.py.toFixed(1),state:n.state,heading:+n.heading.toFixed(3),act:n.act?n.act.kind:null,sub:n.sub||null,claim:n.claim,songsDone:n.songsDone||0,requestSongIdx:n.requestSongIdx!=null?n.requestSongIdx:null,actSong:n.act&&n.act.songIdx!=null?n.act.songIdx:null,actDiff:n.act&&n.act.diffIdx!=null?n.act.diffIdx:null,actObj:n.act&&n.act.o?OBJECTS.indexOf(n.act.o):null,repaths:n.repathTotal||0,stuck:+(n.stuckTotal||0).toFixed(1),inWall:collidesWall(n.px,n.py,0.2),colorIdx:n.colorIdx,line:n.line||'',visible:n.av.group.visible,loaded:!!n.av.model,phone:!!n.av.phonePose,bubbleVisible:!!(n.bubble&&n.bubble.visible)};});},npcCabTalk:function(i,type,ctx){var n=catNpcs[i];if(!n)return false;n.interactUntil=performance.now()+5200;n.chatHold=true;return openCabTalk(n,{type:type,ctx:ctx||'n'});},cabTalkTypes:function(){return Object.keys(CAB_TALK);},npcForce:function(i,kind){var n=catNpcs[i];if(!n)return false;npcEndAct(n);n.actsDone=0;return npcPickActivity(n,kind);},npcMaiPickDiff:function(i,songIdx){var n=catNpcs[i];if(!n)return null;var o=OBJECTS.filter(function(x){return x.model==='maimai-glb';})[0];npcEndAct(n);n.actsDone=0;n.act={kind:'mai',o:o,side:'L'};n.claim='maiCab'+OBJECTS.indexOf(o);n.sub='select';n.subTimer=99;n.songsDone=0;n.requestSongIdx=songIdx;n.state='act';npcMaiUpdate(n,0.1);var d=n.act?n.act.diffIdx:null;var lv=(d!=null&&MAI_SONGS[songIdx].diffs)?MAI_SONGS[songIdx].diffs[d].lv:null;npcEndAct(n);n.actsDone=0;n.state='idle';n.timer=999;return {diffIdx:d,lv:lv};},
+  get heroScale(){return heroScaleFor(PLAYER_H);},get heroHeightM(){return +PLAYER_H.toFixed(3);},setPlayerHeight:setPlayerHeight,get playerHeight(){return PLAYER_H;},get yuHeightM(){return +(1.75*YU_SCALE).toFixed(3);},get faceState(){return {player:localAvatar.faceName||'default',yu:catClerk.faceName||'default',npcs:catNpcs.map(function(n){return n.av.faceName||'default';})};},setFace:function(who,name){if(who==='yu')setFace(catClerk,name,6000);else if(who==='npc')catNpcs.forEach(function(n){setFace(n.av,name,6000);});else setFace(localAvatar,name,6000);return name;},get catColorIdx(){return localCatColorIdx;},get interactState(){var it=nearInteract();return {near:it?it.kind+':'+it.label:null,sitting:sitting?sitting.i:null,washing:!!washing,yuLine:catClerk.line||'',yuUntil:catClerk.interactUntil||0};},get catNpcs(){return catNpcs.map(function(n){return {px:+n.px.toFixed(1),py:+n.py.toFixed(1),state:n.state,heading:+n.heading.toFixed(3),act:n.act?n.act.kind:null,sub:n.sub||null,claim:n.claim,songsDone:n.songsDone||0,requestSongIdx:n.requestSongIdx!=null?n.requestSongIdx:null,actSong:n.act&&n.act.songIdx!=null?n.act.songIdx:null,actDiff:n.act&&n.act.diffIdx!=null?n.act.diffIdx:null,actObj:n.act&&n.act.o?OBJECTS.indexOf(n.act.o):null,repaths:n.repathTotal||0,stuck:+(n.stuckTotal||0).toFixed(1),inWall:collidesWall(n.px,n.py,0.2),colorIdx:n.colorIdx,line:n.line||'',visible:n.av.group.visible,loaded:!!n.av.model,phone:!!n.av.phonePose,bubbleVisible:!!(n.bubble&&n.bubble.visible)};});},npcCabTalk:function(i,type,ctx){var n=catNpcs[i];if(!n)return false;n.interactUntil=performance.now()+5200;n.chatHold=true;return openCabTalk(n,{type:type,ctx:ctx||'n'});},cabTalkTypes:function(){return Object.keys(CAB_TALK);},npcForce:function(i,kind){var n=catNpcs[i];if(!n)return false;npcEndAct(n);n.actsDone=0;return npcPickActivity(n,kind);},npcMaiPickDiff:function(i,songIdx){var n=catNpcs[i];if(!n)return null;var o=OBJECTS.filter(function(x){return x.model==='maimai-glb';})[0];npcEndAct(n);n.actsDone=0;n.act={kind:'mai',o:o,side:'L'};n.claim='maiCab'+OBJECTS.indexOf(o);n.sub='select';n.subTimer=99;n.songsDone=0;n.requestSongIdx=songIdx;n.state='act';npcMaiUpdate(n,0.1);var d=n.act?n.act.diffIdx:null;var lv=(d!=null&&MAI_SONGS[songIdx].diffs)?MAI_SONGS[songIdx].diffs[d].lv:null;npcEndAct(n);n.actsDone=0;n.state='idle';n.timer=999;return {diffIdx:d,lv:lv};},
   npcPhonePose:function(i){var n=catNpcs[i];if(!n)return false;var stools=OBJECTS.filter(function(o){return o.model==='plastic-stool-glb';});if(!stools.length)return false;npcEndAct(n);n.act={kind:'stool',o:stools[0],heading:Math.PI};n.claim='stool'+OBJECTS.indexOf(stools[0]);n.px=stools[0].px;n.py=stools[0].py;n.state='act';n.heading=Math.PI;n.av.group.rotation.y=0;npcStartAct(n);n.timer=999;setFace(n.av,'curious',999000);return {px:n.px,py:n.py,phone:!!n.av.phonePose,face:n.av.faceName};},
   get lightState(){return {hemi:+hemiLight.intensity.toFixed(3),hemiCol:hemiLight.color.getHexString(),indoor:indoorLights.map(function(l){return {i:+l.intensity.toFixed(1),dist:l.distance,decay:l.decay,pool:l.userData.pool,col:l.color.getHexString()};})};},
   playStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||null);if(!info)return null;return {type:info.type,side:info.side,nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),dist:+info.dist.toFixed(3),lat:+info.lat.toFixed(3),collides:collides(info.nx,info.ny,0.34),collidesIgnoreOwn:collides(info.nx,info.ny,0.34,o),pathFromSpawn:(function(){var p=yuPathFind(42,88.5,info.nx,info.ny);return p?p.length:null;})()};},
-  maiStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||'L');return {gap:PLAY_CTRL.maimai.gap,dist:+info.dist.toFixed(3),nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),fx:+info.fx.toFixed(3),fy:+info.fy.toFixed(3)};},get maiDrawCount(){return maiDrawCount;},maiDrawBench:function(n){if(!maiSong)return null;n=n||60;var t0=performance.now();for(var i=0;i<n;i++)maiSongDraw();var ms=performance.now()-t0;return {n:n,msPerDraw:+(ms/n).toFixed(2),canvasPx:maiSong.cv.width};},get isTouch(){return !!isTouch;},get isTablet(){return isTablet;},get touchRunHeld(){return touchRunHeld;},get modelsLoaded(){return MODELS_LOADED;},setModelsLoaded:setModelsLoaded,setObjectLoaded:setObjectLoaded,get modelOffKeys(){return Object.keys(MODEL_OFF);},get objLoadState(){return OBJECTS.map(function(o,i){return {i:i,key:objLoadKey(o),wanted:objWanted(o),foot:!!o.footBox,clone:objHasModel(o)};});},get footBoxCount(){return OBJECTS.filter(function(o){return !!o.footBox;}).length;},get modelCloneCount(){return OBJECTS.filter(objHasModel).length;},instState:function(){var types=0,draws=0,instances=0;Object.keys(MODELS).forEach(function(id){var d=MODELS[id];if(d.inst){types++;draws+=d.inst.meshes.length;instances+=d.inst.objs.length;}});return {types:types,instancedDraws:draws,instances:instances};},get npcCount(){return catNpcs.length;},maiDistGain:maiDistGain,cabDuckGain:cabDuckGain,cabDuck:CAB_DUCK,get specAudio(){return Object.keys(maiSpecSources).map(function(k){var e=maiSpecSources[k];return {key:k,pending:!!e.pending,songIdx:e.songIdx,gain:+(e.gainVal||0).toFixed(3),dist:+(e.dist||0).toFixed(2),pos:e.startPos!=null&&coinAudio?+(e.startPos+(coinAudio.currentTime-e.startCtx)).toFixed(2):null};});},specGainFor:maiSpecGainFor,get playerRadiusM(){return RADIUS_M;},
+  maiStand:function(i,side){var o=OBJECTS[i];var info=playStandInfo(o,side||'L');return {gap:PLAY_CTRL.maimai.gap,dist:+info.dist.toFixed(3),nx:+info.nx.toFixed(2),ny:+info.ny.toFixed(2),fx:+info.fx.toFixed(3),fy:+info.fy.toFixed(3)};},get maiDrawCount(){return maiDrawCount;},maiDrawBench:function(n){if(!maiSong)return null;n=n||60;var t0=performance.now();for(var i=0;i<n;i++)maiSongDraw();var ms=performance.now()-t0;return {n:n,msPerDraw:+(ms/n).toFixed(2),canvasPx:maiSong.cv.width};},get isTouch(){return !!isTouch;},get isTablet(){return isTablet;},get touchRunHeld(){return touchRunHeld;},get objLoadState(){return OBJECTS.map(function(o,i){return {i:i,foot:!!o.footBox,clone:objHasModel(o)};});},get footBoxCount(){return OBJECTS.filter(function(o){return !!o.footBox;}).length;},get modelCloneCount(){return OBJECTS.filter(objHasModel).length;},instState:function(){var types=0,draws=0,instances=0;Object.keys(MODELS).forEach(function(id){var d=MODELS[id];if(d.inst){types++;draws+=d.inst.meshes.length;instances+=d.inst.objs.length;}});return {types:types,instancedDraws:draws,instances:instances};},get npcCount(){return catNpcs.length;},maiDistGain:maiDistGain,cabDuckGain:cabDuckGain,cabDuck:CAB_DUCK,get specAudio(){return Object.keys(maiSpecSources).map(function(k){var e=maiSpecSources[k];return {key:k,pending:!!e.pending,songIdx:e.songIdx,gain:+(e.gainVal||0).toFixed(3),dist:+(e.dist||0).toFixed(2),pos:e.startPos!=null&&coinAudio?+(e.startPos+(coinAudio.currentTime-e.startCtx)).toFixed(2):null};});},specGainFor:maiSpecGainFor,get playerRadiusM(){return RADIUS_M;},get rtcState(){return {supported:rtcSupported(),peers:Object.keys(rtcPeers).map(function(id){var p=rtcPeers[id];return {id:id,dc:p.dc?p.dc.readyState:null,conn:p.pc?p.pc.connectionState:null,ice:p.pc?p.pc.iceConnectionState:null,sig:p.pc?p.pc.signalingState:null,rtt:p.rtt!=null?p.rtt:null,failed:!!p.failedAt};}),connText:mpEl.mpConn?mpEl.mpConn.textContent:null};},get sensorOverlay(){return maiZoneOverlay;},
+  get maiDiscUi(){var out=[];OBJECTS.forEach(function(o,i){
+    if(o.discUi)['L','R'].forEach(function(sd){var ui=o.discUi[sd];
+      if(ui)out.push({cab:i,side:sd,own:ui.own});});
+    if(o.maiRemote)['L','R'].forEach(function(sd){
+      var rp=o.maiRemote[sd];
+      if(rp)out.push({cab:i,side:sd,remote:rp.state,
+        uiPhase:rp.uiPhase||null,tr:rp.trAt!=null});});});
+    return out;},
+  get maiTrans(){return (typeof maiBoot!=='undefined'&&maiBoot.trans)?
+    {active:maiBoot.trans.active,label:maiBoot.trans.label,
+     el:maiBoot.trans.active?
+       +((performance.now()-maiBoot.trans.t0)/1000).toFixed(2):null,
+     cover:maiBoot.trans.active?
+       +maiTransCoverK((performance.now()-maiBoot.trans.t0)/1000)
+         .toFixed(2):0}:null;},
+  maiDiscUiForce:function(){maiDiscUiDirty=true;
+    maiDiscUiUpdate(performance.now());return this.maiDiscUi;},
+  maiRemoteDiscPng:function(){var out=null;
+    OBJECTS.forEach(function(o){if(o.maiRemote)['L','R']
+      .forEach(function(sd){var rp=o.maiRemote[sd];
+        if(rp&&rp.cv)out=rp.cv.toDataURL();});});
+    return out;},
+  maiTransFullShot:function(el){var cv=document.getElementById('maiTrans');
+    cv.style.display='block';cv.width=window.innerWidth;
+    cv.height=window.innerHeight;
+    maiTransFullDraw(cv.getContext('2d'),cv.width,cv.height,el||1.35);
+    return cv.toDataURL();},
+  maiDiscUiPng:function(){var o=OBJECTS.filter(function(x){
+      return x.discUi&&(x.discUi.L||x.discUi.R);})[0];
+    if(!o)return null;var ui=o.discUi.L||o.discUi.R;
+    return ui.cv.toDataURL();},maiFlashSensor:function(z){maiSensorFlash[z]=performance.now();if(maiSong)maiSongDraw();return z;},
   get maiSong(){if(!maiSong)return null;
     var pos=maiSongPos(),next=null;
     for(var i=0;i<maiSong.notes.length;i++){
@@ -10403,7 +11034,7 @@ window.__store1={version:'v0.10.32',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
       var b=localAvatar.bones[k];if(b){var v=new THREE.Vector3();b.getWorldPosition(v);
         o[k]=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2)];}});
     return o;}};
-console.log('[靜音堂一號店 v0.10.32 正式版（自定義模型載入：逐台勾選）]');
+console.log('[靜音堂一號店 v0.10.33 正式版（Konami區優化+角色身高+WebRTC P2P）]');
 })();
 </script>
 </body>
