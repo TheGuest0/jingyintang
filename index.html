@@ -5860,7 +5860,7 @@ var MAI_RING_R=0.92,MAI_ZONE_SCALE=MAI_RING_R/0.88;
    fade in at the C-zone outer edge (r=0.28*zoneScale disc
    units) small, grow to original size while expanding
    outward to the judgement ring. */
-var MAI_NOTE_BIRTH_R=0.28*MAI_ZONE_SCALE;
+var MAI_NOTE_BIRTH_R=0.281; /* C-zone apothem, measured v0.10.36 */
 var MAI_NOTE_BIRTH_F=MAI_NOTE_BIRTH_R/MAI_RING_R;
 function maiJudgeWindow(n){
   if(n.ex&&n.slideStartTap)return MAI_JUDGE; /* EX star head +-9f */
@@ -6032,36 +6032,108 @@ var MAI_DEMON={"title": "DEMON'S SHOT", "artist": "Aiobahn +81/DEMONDICE", "bpm"
    between adjacent A (D1 top between A8/A1, half-step offset),
    E between adjacent B (E2/4/6/8 squares, E1/3/5/7 diamonds).
    D/E centres sit +22.5deg from their A/B number. */
+/* v0.10.36 user sensor reference image calibration
+   (workspace/user/media_library/image/3F_3F_3F_3F.webp,
+   250x242, ring centre ~(123,119.5) r=118px = 0.92 disc
+   units; all values below measured px/118*0.92):
+   B centres r=54px->0.421, octagon half-width 19px->0.148,
+   radial half 17px->0.133, inner flat at 36px->0.281;
+   E centres r=76px->0.596, diamond half-diagonal
+   17.5px->0.136 (odd E, cardinal), square half-side
+   13px->0.101 (even E, diagonal, sides axis-aligned);
+   C octagon apothem 0.281 (B inner flats);
+   A/D dotted inner arc r=80px->0.624, A half-width
+   13.5deg (boundaries at lane+-13.5), D half-width 9deg.
+   One shared polygon geometry drives BOTH maiSensorAt
+   (touch judgement) and the 顯示sensor overlay, so what
+   is drawn is exactly what is judged. Ring stays 0.92R. */
+var MAI_SENSOR={cR:0.281,bR:0.421,eR:0.596,aR:0.772,
+  outerR0:0.624,aHalf:13.5*Math.PI/180,dHalf:9*Math.PI/180,
+  eDiamond:0.136,eSquare:0.101};
 function maiSensorXY(sensor){
   if(sensor==='C')return {x:0,y:0};
   var zone=sensor[0],dir=(+sensor[1])-1;
-  var r={A:0.80,B:0.44,D:0.85,E:0.60}[zone]*MAI_ZONE_SCALE;
+  var r={A:MAI_SENSOR.aR,B:MAI_SENSOR.bR,
+    D:MAI_SENSOR.aR,E:MAI_SENSOR.eR}[zone];
   var a=maiLaneAng(dir)+((zone==='D'||zone==='E')?Math.PI/8:0);
   return {x:Math.cos(a)*r,y:Math.sin(a)*r};
 }
+function maiSensorPolygon(sensor){
+  var pts=[],i,a,c;
+  if(sensor==='C'){
+    var vr=MAI_SENSOR.cR/Math.cos(Math.PI/8);
+    for(i=0;i<8;i++){a=maiLaneAng(0)+Math.PI/8-i*Math.PI/4;
+      pts.push({x:Math.cos(a)*vr,y:Math.sin(a)*vr});}
+    return pts;}
+  var zone=sensor[0],dir=(+sensor[1])-1;
+  c=maiSensorXY(sensor);
+  if(zone==='B'){
+    a=maiLaneAng(dir);
+    var rx=Math.cos(a),ry=Math.sin(a),tx=-ry,ty=rx;
+    /* octagon: inner flat, side flats, outer slants */
+    var local=[[-0.105,-0.133],[0.105,-0.133],[0.148,-0.055],
+      [0.148,0.045],[0.062,0.133],[-0.062,0.133],
+      [-0.148,0.045],[-0.148,-0.055]];
+    local.forEach(function(q){
+      pts.push({x:c.x+tx*q[0]+rx*q[1],y:c.y+ty*q[0]+ry*q[1]});});
+    return pts;}
+  if(zone==='E'){
+    if((dir+1)%2===1){ /* odd: diamond, vertices cardinal */
+      var d=MAI_SENSOR.eDiamond;
+      [[d,0],[0,d],[-d,0],[0,-d]].forEach(function(q){
+        pts.push({x:c.x+q[0],y:c.y+q[1]});});
+    }else{ /* even: square, sides axis-aligned */
+      var h=MAI_SENSOR.eSquare;
+      [[h,h],[-h,h],[-h,-h],[h,-h]].forEach(function(q){
+        pts.push({x:c.x+q[0],y:c.y+q[1]});});}
+    return pts;}
+  /* A/D outer sector: inner dotted arc to past the ring */
+  a=maiLaneAng(dir)+((zone==='D')?Math.PI/8:0);
+  var half=(zone==='D')?MAI_SENSOR.dHalf:MAI_SENSOR.aHalf;
+  var r0=MAI_SENSOR.outerR0,r1=1.02,seg=10;
+  for(i=0;i<=seg;i++){var aa=a-half+2*half*i/seg;
+    pts.push({x:Math.cos(aa)*r1,y:Math.sin(aa)*r1});}
+  for(i=seg;i>=0;i--){var ab=a-half+2*half*i/seg;
+    pts.push({x:Math.cos(ab)*r0,y:Math.sin(ab)*r0});}
+  return pts;
+}
+function maiPointInPoly(u,v,pts){
+  var inside=false;
+  for(var i=0,j=pts.length-1;i<pts.length;j=i++){
+    var xi=pts[i].x,yi=pts[i].y,xj=pts[j].x,yj=pts[j].y;
+    if(((yi>v)!==(yj>v))&&
+       (u<(xj-xi)*(v-yi)/(yj-yi)+xi))inside=!inside;}
+  return inside;
+}
 function maiSensorAt(u,v){
-  var r=Math.hypot(u,v);
-  if(r<0.28*MAI_ZONE_SCALE)return 'C';
+  var r=Math.hypot(u,v),k,z;
+  /* E first: diamonds/squares protrude into the A/D ring;
+     then B octagons, then C octagon -- exact polygons. */
+  for(k=1;k<=8;k++)if(maiPointInPoly(u,v,maiSensorPolygon('E'+k)))
+    return 'E'+k;
+  for(k=1;k<=8;k++)if(maiPointInPoly(u,v,maiSensorPolygon('B'+k)))
+    return 'B'+k;
+  if(maiPointInPoly(u,v,maiSensorPolygon('C')))return 'C';
   var ang=Math.atan2(v,u);
-  /* lane index whose A centre is nearest (clockwise from A1) */
   var rel=((67.5-ang*180/Math.PI)%360+360)%360;
   var lane=Math.round(rel/45)%8; /* 0=A1 */
-  var off=((rel-lane*45+540)%360)-180; /* deg, + = toward D of lane+1 side */
-  if(r>=0.68*MAI_ZONE_SCALE){
-    /* D wedge centred 22.5deg anticlockwise of A(lane+1):
-       off near -22.5 (toward previous lane) is D(lane+1),
-       off near +22.5 is D(lane) */
-    if(off<=-15)return 'D'+(lane+1);
-    if(off>=15)return 'D'+(((lane+7)%8)+1);
+  var off=((rel-lane*45+540)%360)-180;
+  if(r>=MAI_SENSOR.outerR0){
+    /* D(n) centre sits +22.5deg from A(n) (maiSensorXY),
+       so clockwise past A(lane+1) is D(lane+2), the other
+       side is D(lane+1) -- labels match the drawn zones */
+    if(off<=-13.5)return 'D'+(lane+1);
+    if(off>=13.5)return 'D'+(((lane+1)%8)+1);
     return 'A'+(lane+1);
   }
-  /* inner: nearest of B(lane) centre vs E centres at +-22.5 */
-  var best=null,bd=1e9;
-  ['B','E'].forEach(function(z){
-    for(var k=0;k<8;k++){
-      var c=maiSensorXY(z+(k+1));
-      var d=Math.hypot(u-c.x,v-c.y);
-      if(d<bd){bd=d;best=z+(k+1);}}});
+  /* dead gaps between B/E/C in the reference: nearest
+     centre wins so slide tracking never loses the finger */
+  var best='C',bd=Math.hypot(u,v);
+  ['B','E'].forEach(function(zz){
+    for(var kk=1;kk<=8;kk++){
+      var cc=maiSensorXY(zz+kk);
+      var dd=Math.hypot(u-cc.x,v-cc.y);
+      if(dd<bd){bd=dd;best=zz+kk;}}});
   return best;
 }
 var maiZoneOverlay=false;
@@ -7296,9 +7368,8 @@ function maiSongDraw(song,posOverride){
   if(maiZoneOverlay){
     /* v0.10.33 user: 顯示sensor -- A/B/C/D/E touch zones
        overlaid in their real shapes (same boundaries as
-       maiSensorAt: C r<0.28; A/D outer ring r>=0.68 split
-       at +-15deg around each lane; B inner sectors; E
-       squares (even) / diamonds (odd) between B zones),
+       maiSensorPolygon geometry calibrated to the user
+       reference image v0.10.36),
        translucent + labelled; a zone being touched or
        just triggered highlights. Judgement unchanged. */
     g.save();g.font='700 15px system-ui,sans-serif';
@@ -7315,46 +7386,28 @@ function maiSongDraw(song,posOverride){
       g.fillStyle='rgba('+zoneCols[z[0]]+','+(on?0.62:0.20)+')';
       g.strokeStyle='rgba(255,255,255,'+(on?0.95:0.45)+')';
       g.lineWidth=on?2.6:1.2;}
-    function sector(r0,r1,a0,a1){
-      g.beginPath();
-      g.arc(cx,cy,r1*R,-a0,-a1,true);
-      g.arc(cx,cy,r0*R,-a1,-a0,false);
-      g.closePath();}
     function zoneLabel(z,x,y){
       g.fillStyle=activeZones[z]?'#fff':'rgba(255,255,255,.85)';
       g.fillText(z,x,y);}
-    for(i=0;i<8;i++){
-      a=maiLaneAng(i);
-      var d15=15*Math.PI/180,d225=Math.PI/8;
-      zoneStyle('A'+(i+1));sector(0.68*MAI_ZONE_SCALE,1.0,a-d15,a+d15);
-      g.fill();g.stroke();
-      var ac=maiSensorXY('A'+(i+1));
-      zoneLabel('A'+(i+1),cx+ac.x*R,cy-ac.y*R);
-      zoneStyle('D'+(i+1));sector(0.68*MAI_ZONE_SCALE,1.0,a+d15,a+d225*2-d15);
-      g.fill();g.stroke();
-      var dc=maiSensorXY('D'+(i+1));
-      zoneLabel('D'+(i+1),cx+dc.x*R,cy-dc.y*R);
-      zoneStyle('B'+(i+1));sector(0.28*MAI_ZONE_SCALE,0.68*MAI_ZONE_SCALE,a-d15,a+d15);
-      g.fill();g.stroke();
-      var bc=maiSensorXY('B'+(i+1));
-      zoneLabel('B'+(i+1),cx+bc.x*R,cy-bc.y*R);
-      var ec=maiSensorXY('E'+(i+1));
-      var ex=cx+ec.x*R,ey=cy-ec.y*R,er=0.115*MAI_ZONE_SCALE*R;
-      zoneStyle('E'+(i+1));g.beginPath();
-      if((i+1)%2===0){ /* E even: square */
-        g.save();g.translate(ex,ey);g.rotate(-(a+d225));
-        g.rect(-er*0.78,-er*0.78,er*1.56,er*1.56);
-        g.fill();g.stroke();g.restore();
-      }else{ /* E odd: diamond */
-        for(var k2=0;k2<4;k2++){
-          var aa=-(a+d225)+k2*Math.PI/2;
-          var px2=ex+Math.cos(aa)*er,py2=ey+Math.sin(aa)*er;
-          if(k2===0)g.moveTo(px2,py2);else g.lineTo(px2,py2);}
-        g.closePath();g.fill();g.stroke();}
-      zoneLabel('E'+(i+1),ex,ey);
-    }
-    zoneStyle('C');
-    g.beginPath();g.arc(cx,cy,0.28*MAI_ZONE_SCALE*R,0,7);g.fill();g.stroke();
+    function zonePoly(z){
+      var pts=maiSensorPolygon(z);
+      g.beginPath();
+      pts.forEach(function(q,qi){
+        var px=cx+q.x*R,py=cy-q.y*R;
+        if(qi===0)g.moveTo(px,py);else g.lineTo(px,py);});
+      g.closePath();g.fill();g.stroke();}
+    /* v0.10.36: overlay draws the exact maiSensorPolygon
+       geometry used by maiSensorAt (reference-image
+       calibration): A/D sectors from r=0.624, B octagons,
+       E diamonds (odd) / axis-aligned squares (even),
+       C octagon. */
+    ['A','D','B','E'].forEach(function(zz){
+      for(i=0;i<8;i++){
+        var z=zz+(i+1);
+        zoneStyle(z);zonePoly(z);
+        var cc=maiSensorXY(z);
+        zoneLabel(z,cx+cc.x*R,cy-cc.y*R);}});
+    zoneStyle('C');zonePoly('C');
     zoneLabel('C',cx,cy);
     g.restore();}
   /* song progress arc */
@@ -11116,7 +11169,7 @@ function frame(now){
   if(!mapOpen&&!modelsGone)renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-window.__store1={version:'v0.10.35',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
+window.__store1={version:'v0.10.36',player:player,OBJECTS:OBJECTS,MODELS:MODELS,
   autoDoor:autoDoor,mpRemotes:mpRemotes,
   get objectsLoaded(){return objectsLoaded;},
   get objectsFailed(){return objectsFailed;},
