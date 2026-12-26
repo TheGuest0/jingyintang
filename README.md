@@ -1,4 +1,8 @@
-# 靜音堂一號店 v0.10.38 正式版
+# 靜音堂一號店 v0.10.40 正式版
+
+v0.10.40：新增三首使用者譜包進 miamia XD 選歌清單——PANDORA PARADOXXX／削除（834.zip，BPM150，demo 2.5s 起 7.92s，五難度 Lv7.7/11.5/13.9/14.9/15.0 Re:MASTER）、Xaleid◆scopiX／xi（11820.zip，BPM180，demo 3.86s 起 19.608s，Lv7.9/11.0/13.7/14.9/15.0 Re:MASTER）、系ぎて／rintaro soma（11663.zip，BPM88 低速變速 38.8~177.6，demo 2.615s 起 12.595s，Lv7.0/10.5/13.8/14.7/15.0 Re:MASTER）。照前例：曲繪、demo 預覽淡入淡出循環、最佳成績本機保存、五難度可選（難度名 BASIC/ADVANCED/EXPERT/MASTER/Re:MASTER）。譜面書式（[#秒]/[x##y] 自訂時長、EX/BREAK/firework、變速）由既有解析器/判定支援，三首十五難度解析 errors 全空。其他不動。
+
+v0.10.39：路人貓 v3 五套衣物進遊戲、路人隨機穿（離店再進換套）、玩家換定案衣服版 v3、手臂自然垂下。
 
 v0.10.38：路人玩各機台動作設計（使用者「路人玩遊戲動作設計」＋「把手臂和手能動的骨架都用上」）——23 骨中手臂/手部全骨（Shoulder/UpperArm/LowerArm/Hand 左右共 8 骨）全用上：肩滾動/抬升、肘彎曲、手腕 pitch/roll/yaw 與手掌朝向逐台設計（miamia 雙爪跟譜面拍屏＋Slide 爪沿軌跡滑＋HOLD 按住、chunisum 滑條掌貼滑＋AIR 手腕上 flick、太鼓肩抬＋手腕 snap 敲鼓面/鼓邊、DDR 肩反滾＋手腕甩動踩箭頭、dancewalk 雙爪握把踏步、Voltex 旋鈕手手腕連續 roll＋按鍵手腕 tap、chubeat/dod'u 手腕拍格/連打、MOTADORA 鼓手腕 snap＋吉他左腕繞琴頸右腕刷弦）。投幣彎腰伸爪插入、熱身伸展肩滾手腕畫圈、選曲爪指選項、結算舉爪慶祝/垂耳失落（含耳骨）。腳部全骨（Thigh/Shin/Foot/Toe）也全用上：DDR 踏板踝蹬趾推、dancewalk 踏步、太鼓站姿腳跟交替、一般機台重心腳跟-腳尖滾動、MOTADORA 踏板踝泵。走路/跑步真實步態重做（玩家/路人/Yu 共用）：腳跟落地→腳掌滾動→腳尖蹬地、膝彎相位、髖左右擺上下起伏與 yaw、胸肩反向扭轉、手臂反向擺含肘腕 lag、步頻與速度/步幅鎖定不滑步、起停緩入緩出。
 
